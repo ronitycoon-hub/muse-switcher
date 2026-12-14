@@ -4,6 +4,7 @@ mod manager;
 mod models;
 mod muse_scripts;
 mod relay;
+mod team_engine;
 mod updater;
 
 use manager::AppManager;

@@ -11,6 +11,9 @@ import type {
   ProxyTestResult,
   ScheduledTaskItem,
   SkillScope,
+  TeamMemberProfile,
+  TeamTaskPriority,
+  TeamTaskStatus,
   SyncImportSummary,
   WebDavConfig,
   WebDavPushResult,
@@ -119,6 +122,60 @@ export interface MuseDesktopApi {
     autoChannels?: MemberKind[];
   }) => Promise<ManagerSnapshot>;
   retryGroupMessage: (groupId: string, messageId: string) => Promise<ManagerSnapshot>;
+
+  selectTeam: (teamId: string | null) => Promise<ManagerSnapshot>;
+  createTeam: (payload: {
+    name: string;
+    members: MemberKey[];
+    orchestrator: MemberKey;
+  }) => Promise<ManagerSnapshot>;
+  updateTeam: (payload: {
+    teamId: string;
+    name: string;
+    members: MemberKey[];
+    orchestrator: MemberKey;
+    memberProfiles: TeamMemberProfile[];
+  }) => Promise<ManagerSnapshot>;
+  deleteTeam: (teamId: string) => Promise<ManagerSnapshot>;
+  sendTeamMessage: (payload: {
+    teamId: string;
+    content: string;
+    mentions: MemberKey[];
+    replyToId?: string | null;
+    attachments: Array<{ name: string; mimeType: string; dataBase64: string }>;
+  }) => Promise<ManagerSnapshot>;
+  deleteTeamMessage: (teamId: string, messageId: string) => Promise<ManagerSnapshot>;
+  toggleTeamReaction: (
+    teamId: string,
+    messageId: string,
+    emoji: string
+  ) => Promise<ManagerSnapshot>;
+  retryTeamMessage: (teamId: string, messageId: string) => Promise<ManagerSnapshot>;
+  createTeamTask: (payload: {
+    teamId: string;
+    title: string;
+    description: string;
+    owner: MemberKey | null;
+    status: TeamTaskStatus;
+    priority: TeamTaskPriority;
+    projectTag: string | null;
+  }) => Promise<ManagerSnapshot>;
+  updateTeamTask: (payload: {
+    teamId: string;
+    taskId: string;
+    title?: string;
+    description?: string;
+    owner?: MemberKey | null;
+    status?: TeamTaskStatus;
+    priority?: TeamTaskPriority;
+    projectTag?: string | null;
+  }) => Promise<ManagerSnapshot>;
+  deleteTeamTask: (teamId: string, taskId: string) => Promise<ManagerSnapshot>;
+  answerTeamTask: (payload: {
+    teamId: string;
+    taskId: string;
+    answer: string;
+  }) => Promise<ManagerSnapshot>;
 
   upsertExternalAgent: (payload: {
     id?: string;
@@ -303,6 +360,20 @@ export function createNativeMuseApi(): MuseDesktopApi {
       invoke("startGroupNewTopic", groupId, keepSharedContext),
     sendGroupMessage: (payload) => invoke("sendGroupMessage", payload),
     retryGroupMessage: (groupId, messageId) => invoke("retryGroupMessage", groupId, messageId),
+
+    selectTeam: (teamId) => invoke("selectTeam", teamId),
+    createTeam: (payload) => invoke("createTeam", payload),
+    updateTeam: (payload) => invoke("updateTeam", payload),
+    deleteTeam: (teamId) => invoke("deleteTeam", teamId),
+    sendTeamMessage: (payload) => invoke("sendTeamMessage", payload),
+    deleteTeamMessage: (teamId, messageId) => invoke("deleteTeamMessage", teamId, messageId),
+    toggleTeamReaction: (teamId, messageId, emoji) =>
+      invoke("toggleTeamReaction", teamId, messageId, emoji),
+    retryTeamMessage: (teamId, messageId) => invoke("retryTeamMessage", teamId, messageId),
+    createTeamTask: (payload) => invoke("createTeamTask", payload),
+    updateTeamTask: (payload) => invoke("updateTeamTask", payload),
+    deleteTeamTask: (teamId, taskId) => invoke("deleteTeamTask", teamId, taskId),
+    answerTeamTask: (payload) => invoke("answerTeamTask", payload),
 
     upsertExternalAgent: (payload) => invoke("upsertExternalAgent", payload),
     deleteExternalAgent: (id) => invoke("deleteExternalAgent", id),

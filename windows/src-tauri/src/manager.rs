@@ -17,10 +17,14 @@ use crate::models::{
   AccountPageError, AutoApproveLogEntry, BackupPayload, CookieSpec, DownloadItemRecord, ExternalAgentRecord,
   GroupChatMessage, GroupChatRecord, GroupMemberRole, GroupSharedSkill, ManagerSnapshot, MemberKey,
   MuseAccountRecord, MuseStoreFile, PluginSlashCommand, QuickPromptRecord, QuotaDetail, RelayState,
-  SiteAdapterConfig, SiteAdaptersSnapshot, SkillRecord, SyncImportSummary, UpdateState,
-  WebDavConfig,
+  SiteAdapterConfig, SiteAdaptersSnapshot, SkillRecord, SyncImportSummary, TeamAttachment,
+  TeamMemberProfile, TeamReaction, TeamTask, TeamTaskActivity, UpdateState, WebDavConfig,
 };
 use crate::muse_scripts;
+use crate::team_engine::{
+  apply_team_actions, apply_team_reactions, build_team_prompt, default_team_profiles,
+  member_display_name, parse_team_reply, TEAM_COLORS,
+};
 use crate::updater::{download_and_launch_windows_installer, fetch_latest_github_release};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -2331,6 +2335,10 @@ impl AppManager {
               workflow_mode: "parallel".into(),
               max_relay_hops: 2,
               thread_bindings: HashMap::new(),
+              orchestrator: None,
+              member_profiles: vec![],
+              tasks: vec![],
+              task_activity: vec![],
             },
           );
           st.active_group_id = Some(gid);
@@ -2452,6 +2460,351 @@ impl AppManager {
         let gid = arg0.as_str().ok_or("缺少 groupId")?.to_string();
         let mid = arg1.as_str().ok_or("缺少 messageId")?.to_string();
         let snap = self.retry_group_message(app, gid, mid).await?;
+        Ok(serde_json::to_value(snap).unwrap())
+      }
+
+
+      // ---- Team room ----
+      "selectTeam" => {
+        let team_id = arg0.as_str().map(String::from);
+        {
+          let mut st = self.inner.lock().await;
+          st.active_group_id = team_id;
+          st.active_section = "team".into();
+          Self::apply_layout_locked(app, &mut st);
+        }
+        Ok(serde_json::to_value(self.emit_snapshot(app).await).unwrap())
+      }
+
+      "createTeam" => {
+        let name = arg0.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let members: Vec<MemberKey> = serde_json::from_value(arg0.get("members").cloned().unwrap_or(json!([]))).unwrap_or_default();
+        let orchestrator: Option<MemberKey> = serde_json::from_value(arg0.get("orchestrator").cloned().unwrap_or(Value::Null)).ok().flatten();
+        if name.is_empty() || members.is_empty() {
+          return Err("Team name and members are required".into());
+        }
+        let orchestrator = orchestrator
+          .filter(|key| key.kind == "muse" && members.contains(key))
+          .or_else(|| members.iter().find(|key| key.kind == "muse").cloned())
+          .ok_or("Choose a Muse account as orchestrator")?;
+        let mut st = self.inner.lock().await;
+        Self::validate_team_members_locked(&st, &members)?;
+        let names: HashMap<String, String> = members
+          .iter()
+          .map(|key| (key.key_id(), Self::member_base_name_locked(&st, key)))
+          .collect();
+        let profiles = default_team_profiles(&members, &|key| {
+          names.get(&key.key_id()).cloned().unwrap_or_else(|| "Agent".into())
+        });
+        let team_id = uuid::Uuid::new_v4().to_string();
+        st.store.group_chats.insert(0, GroupChatRecord {
+          id: team_id.clone(),
+          name,
+          members: members.clone(),
+          created_at_ms: now_ms(),
+          messages: vec![],
+          shared_context: String::new(),
+          shared_skills: vec![],
+          member_roles: vec![],
+          workflow_mode: "room".into(),
+          max_relay_hops: 8,
+          thread_bindings: HashMap::new(),
+          orchestrator: Some(orchestrator),
+          member_profiles: profiles,
+          tasks: vec![],
+          task_activity: vec![],
+        });
+        st.active_group_id = Some(team_id);
+        st.active_section = "team".into();
+        Self::apply_layout_locked(app, &mut st);
+        drop(st);
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "updateTeam" => {
+        let team_id = arg0.get("teamId").and_then(Value::as_str).ok_or("Missing teamId")?.to_string();
+        let name = arg0.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let members: Vec<MemberKey> = serde_json::from_value(arg0.get("members").cloned().unwrap_or(json!([]))).unwrap_or_default();
+        let orchestrator: Option<MemberKey> = serde_json::from_value(arg0.get("orchestrator").cloned().unwrap_or(Value::Null)).ok().flatten();
+        let mut profiles: Vec<TeamMemberProfile> = serde_json::from_value(arg0.get("memberProfiles").cloned().unwrap_or(json!([]))).unwrap_or_default();
+        if members.is_empty() {
+          return Err("A team needs at least one member".into());
+        }
+        let orchestrator = orchestrator
+          .filter(|key| key.kind == "muse" && members.contains(key))
+          .or_else(|| members.iter().find(|key| key.kind == "muse").cloned())
+          .ok_or("Choose a Muse account as orchestrator")?;
+        let mut st = self.inner.lock().await;
+        Self::validate_team_members_locked(&st, &members)?;
+        let base_names: HashMap<String, String> = members
+          .iter()
+          .map(|key| (key.key_id(), Self::member_base_name_locked(&st, key)))
+          .collect();
+        profiles.retain(|profile| members.contains(&profile.member));
+        for (idx, member) in members.iter().enumerate() {
+          if !profiles.iter().any(|profile| &profile.member == member) {
+            profiles.push(TeamMemberProfile {
+              member: member.clone(),
+              display_name: base_names.get(&member.key_id()).cloned().unwrap_or_else(|| "Agent".into()),
+              role: String::new(),
+              description: String::new(),
+              color: TEAM_COLORS[idx % TEAM_COLORS.len()].into(),
+            });
+          }
+        }
+        for profile in &mut profiles {
+          profile.display_name = profile.display_name.trim().chars().take(60).collect();
+          if profile.display_name.is_empty() {
+            profile.display_name = base_names.get(&profile.member.key_id()).cloned().unwrap_or_else(|| "Agent".into());
+          }
+          profile.role = profile.role.trim().chars().take(120).collect();
+          profile.description = profile.description.trim().chars().take(1000).collect();
+          let color = profile.color.trim();
+          let valid_color = color.len() == 7
+            && color.starts_with('#')
+            && color[1..].chars().all(|c| c.is_ascii_hexdigit());
+          if !valid_color {
+            profile.color = "#2563eb".into();
+          }
+        }
+        let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+        if !name.is_empty() {
+          team.name = name;
+        }
+        team.members = members;
+        team.orchestrator = Some(orchestrator);
+        team.member_profiles = profiles;
+        team.member_roles = team.member_profiles.iter().map(|profile| GroupMemberRole {
+          member: profile.member.clone(),
+          role: profile.role.clone(),
+        }).collect();
+        drop(st);
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "deleteTeam" => {
+        let team_id = arg0.as_str().ok_or("Missing team id")?.to_string();
+        let attachment_paths = {
+          let mut st = self.inner.lock().await;
+          let paths = st.store.group_chats.iter()
+            .find(|g| g.id == team_id && g.workflow_mode == "room")
+            .map(|team| team.messages.iter().flat_map(|m| m.attachments.iter().map(|a| a.path.clone())).collect::<Vec<_>>())
+            .unwrap_or_default();
+          st.store.group_chats.retain(|g| !(g.id == team_id && g.workflow_mode == "room"));
+          if st.active_group_id.as_deref() == Some(team_id.as_str()) {
+            st.active_group_id = st.store.group_chats.iter().find(|g| g.workflow_mode == "room").map(|g| g.id.clone());
+          }
+          paths
+        };
+        for path in attachment_paths {
+          let _ = fs::remove_file(path);
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "sendTeamMessage" => {
+        let snap = self.send_team_message(app, arg0.clone()).await?;
+        Ok(serde_json::to_value(snap).unwrap())
+      }
+
+      "deleteTeamMessage" => {
+        let team_id = arg0.as_str().ok_or("Missing team id")?.to_string();
+        let message_id = arg1.as_str().ok_or("Missing message id")?.to_string();
+        let attachment_paths = {
+          let mut st = self.inner.lock().await;
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+          let idx = team.messages.iter().position(|m| m.id == message_id && m.role == "user").ok_or("Only your own messages can be deleted")?;
+          let removed = team.messages.remove(idx);
+          removed.attachments.iter().map(|a| a.path.clone()).collect::<Vec<_>>()
+        };
+        for path in attachment_paths {
+          let _ = fs::remove_file(path);
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "toggleTeamReaction" => {
+        let team_id = arg0.as_str().ok_or("Missing team id")?.to_string();
+        let message_id = arg1.as_str().ok_or("Missing message id")?.to_string();
+        let emoji = arg2.as_str().unwrap_or("").trim().to_string();
+        if emoji.is_empty() || emoji.chars().count() > 8 {
+          return Err("Choose a reaction".into());
+        }
+        {
+          let mut st = self.inner.lock().await;
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+          let message = team.messages.iter_mut().find(|m| m.id == message_id).ok_or("Message not found")?;
+          if let Some(idx) = message.reactions.iter().position(|r| r.actor.is_none() && r.emoji == emoji) {
+            message.reactions.remove(idx);
+          } else {
+            message.reactions.push(TeamReaction {
+              emoji,
+              actor: None,
+              actor_name: "You".into(),
+              created_at_ms: now_ms(),
+            });
+          }
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "retryTeamMessage" => {
+        let team_id = arg0.as_str().ok_or("Missing team id")?.to_string();
+        let message_id = arg1.as_str().ok_or("Missing message id")?.to_string();
+        let snap = self.retry_team_message(app, team_id, message_id).await?;
+        Ok(serde_json::to_value(snap).unwrap())
+      }
+
+      "createTeamTask" => {
+        let team_id = arg0.get("teamId").and_then(Value::as_str).ok_or("Missing teamId")?.to_string();
+        let title = arg0.get("title").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if title.is_empty() {
+          return Err("Task title is required".into());
+        }
+        let owner: Option<MemberKey> = serde_json::from_value(arg0.get("owner").cloned().unwrap_or(Value::Null)).ok().flatten();
+        let now = now_ms();
+        let status = Self::clean_task_status(arg0.get("status").and_then(Value::as_str)).unwrap_or_else(|| "backlog".into());
+        let task = TeamTask {
+          id: uuid::Uuid::new_v4().to_string(),
+          title: title.clone(),
+          description: arg0.get("description").and_then(Value::as_str).unwrap_or("").trim().to_string(),
+          completed_at_ms: (status == "done").then_some(now),
+          status,
+          owner,
+          created_by: None,
+          created_by_name: "You".into(),
+          priority: Self::clean_task_priority(arg0.get("priority").and_then(Value::as_str)).unwrap_or_else(|| "normal".into()),
+          project_tag: arg0.get("projectTag").and_then(Value::as_str).map(str::trim).filter(|tag| !tag.is_empty()).map(String::from),
+          created_at_ms: now,
+          updated_at_ms: now,
+        };
+        {
+          let mut st = self.inner.lock().await;
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+          if let Some(owner) = &task.owner {
+            if !team.members.contains(owner) {
+              return Err("Task owner is not in this team".into());
+            }
+          }
+          let task_id = task.id.clone();
+          team.tasks.push(task);
+          team.task_activity.push(TeamTaskActivity {
+            id: uuid::Uuid::new_v4().to_string(),
+            task_id,
+            r#type: "created".into(),
+            actor: None,
+            actor_name: "You".into(),
+            summary: format!("Created task \"{title}\""),
+            created_at_ms: now,
+          });
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "updateTeamTask" => {
+        let team_id = arg0.get("teamId").and_then(Value::as_str).ok_or("Missing teamId")?.to_string();
+        let task_id = arg0.get("taskId").and_then(Value::as_str).ok_or("Missing taskId")?.to_string();
+        let now = now_ms();
+        {
+          let mut st = self.inner.lock().await;
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+          let members = team.members.clone();
+          let task = team.tasks.iter_mut().find(|t| t.id == task_id).ok_or("Task not found")?;
+          if let Some(title) = arg0.get("title").and_then(Value::as_str) {
+            let title = title.trim();
+            if title.is_empty() {
+              return Err("Task title is required".into());
+            }
+            task.title = title.to_string();
+          }
+          if let Some(description) = arg0.get("description").and_then(Value::as_str) {
+            task.description = description.trim().to_string();
+          }
+          if arg0.get("owner").is_some() {
+            let owner: Option<MemberKey> = serde_json::from_value(arg0.get("owner").cloned().unwrap_or(Value::Null)).ok().flatten();
+            if let Some(owner) = &owner {
+              if !members.contains(owner) {
+                return Err("Task owner is not in this team".into());
+              }
+            }
+            task.owner = owner;
+          }
+          if let Some(status) = Self::clean_task_status(arg0.get("status").and_then(Value::as_str)) {
+            task.completed_at_ms = (status == "done").then_some(now);
+            task.status = status;
+          }
+          if let Some(priority) = Self::clean_task_priority(arg0.get("priority").and_then(Value::as_str)) {
+            task.priority = priority;
+          }
+          if arg0.get("projectTag").is_some() {
+            task.project_tag = arg0.get("projectTag").and_then(Value::as_str).map(str::trim).filter(|tag| !tag.is_empty()).map(String::from);
+          }
+          task.updated_at_ms = now;
+          let title = task.title.clone();
+          team.task_activity.push(TeamTaskActivity {
+            id: uuid::Uuid::new_v4().to_string(),
+            task_id: task_id.clone(),
+            r#type: "updated".into(),
+            actor: None,
+            actor_name: "You".into(),
+            summary: format!("Updated task \"{title}\""),
+            created_at_ms: now,
+          });
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "deleteTeamTask" => {
+        let team_id = arg0.as_str().ok_or("Missing team id")?.to_string();
+        let task_id = arg1.as_str().ok_or("Missing task id")?.to_string();
+        {
+          let mut st = self.inner.lock().await;
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id && g.workflow_mode == "room").ok_or("Team not found")?;
+          team.tasks.retain(|task| task.id != task_id);
+          team.task_activity.retain(|activity| activity.task_id != task_id);
+        }
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
+      }
+
+      "answerTeamTask" => {
+        let team_id = arg0.get("teamId").and_then(Value::as_str).ok_or("Missing teamId")?.to_string();
+        let task_id = arg0.get("taskId").and_then(Value::as_str).ok_or("Missing taskId")?.to_string();
+        let answer = arg0.get("answer").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        if answer.is_empty() {
+          return Err("Write an answer first".into());
+        }
+        let (owner_name, title) = {
+          let mut st = self.inner.lock().await;
+          let team_clone = st.store.group_chats.iter().find(|g| g.id == team_id && g.workflow_mode == "room").cloned().ok_or("Team not found")?;
+          let eligible = Self::team_eligible_locked(&st, &team_clone);
+          let team = st.store.group_chats.iter_mut().find(|g| g.id == team_id).unwrap();
+          let task = team.tasks.iter_mut().find(|t| t.id == task_id).ok_or("Task not found")?;
+          task.status = "in_progress".into();
+          task.updated_at_ms = now_ms();
+          let title = task.title.clone();
+          let owner = task.owner.clone().or_else(|| team.orchestrator.clone());
+          let owner_name = owner.as_ref()
+            .and_then(|key| eligible.iter().find(|m| &m.key == key))
+            .map(|m| member_display_name(&team_clone, m))
+            .unwrap_or_else(|| "team".into());
+          team.task_activity.push(TeamTaskActivity {
+            id: uuid::Uuid::new_v4().to_string(),
+            task_id: task_id.clone(),
+            r#type: "answered".into(),
+            actor: None,
+            actor_name: "You".into(),
+            summary: answer.clone(),
+            created_at_ms: now_ms(),
+          });
+          (owner_name, title)
+        };
+        let payload = json!({
+          "teamId": team_id,
+          "content": format!("@{owner_name} Decision for task \"{title}\": {answer}"),
+          "mentions": [],
+          "attachments": [],
+        });
+        let snap = self.send_team_message(app, payload).await?;
         Ok(serde_json::to_value(snap).unwrap())
       }
 
@@ -3244,6 +3597,530 @@ impl AppManager {
     Ok(usable[0].0.clone())
   }
 
+
+  fn member_base_name_locked(st: &InnerState, key: &MemberKey) -> String {
+    if key.kind == "muse" {
+      st.store
+        .accounts
+        .iter()
+        .find(|account| account.id == key.id)
+        .map(|account| account.alias.clone())
+        .unwrap_or_else(|| "Muse".into())
+    } else {
+      st.store
+        .external_agents
+        .iter()
+        .find(|agent| agent.id == key.id)
+        .map(|agent| agent.name.clone())
+        .unwrap_or_else(|| "Agent".into())
+    }
+  }
+
+  fn validate_team_members_locked(st: &InnerState, members: &[MemberKey]) -> Result<(), String> {
+    for member in members {
+      let exists = if member.kind == "muse" {
+        st.store.accounts.iter().any(|account| account.id == member.id)
+      } else {
+        st.store.external_agents.iter().any(|agent| agent.id == member.id)
+      };
+      if !exists {
+        return Err("One selected team member no longer exists".into());
+      }
+    }
+    Ok(())
+  }
+
+  fn team_eligible_locked(st: &InnerState, team: &GroupChatRecord) -> Vec<EligibleMember> {
+    Self::eligible_members_locked(st, team)
+      .into_iter()
+      .map(|member| EligibleMember {
+        alias: member_display_name(team, &member),
+        key: member.key,
+      })
+      .collect()
+  }
+
+  fn clean_task_status(value: Option<&str>) -> Option<String> {
+    match value.unwrap_or("") {
+      "backlog" | "in_progress" | "waiting_user" | "review" | "done" | "cancelled" => {
+        Some(value.unwrap().to_string())
+      }
+      _ => None,
+    }
+  }
+
+  fn clean_task_priority(value: Option<&str>) -> Option<String> {
+    match value.unwrap_or("") {
+      "low" | "normal" | "high" => Some(value.unwrap().to_string()),
+      _ => None,
+    }
+  }
+
+  async fn store_team_attachments(
+    &self,
+    team_id: &str,
+    raw: &[Value],
+  ) -> Result<Vec<TeamAttachment>, String> {
+    use base64::Engine;
+    if raw.len() > 10 {
+      return Err("Attach at most 10 files at once".into());
+    }
+    let user_data_dir = self.inner.lock().await.user_data_dir.clone();
+    let dir = user_data_dir.join("team-attachments").join(team_id);
+    fs::create_dir_all(&dir).map_err(|e| format!("Attachment folder could not be created: {e}"))?;
+    let mut total = 0usize;
+    let mut out = Vec::new();
+    for item in raw {
+      let name = item.get("name").and_then(Value::as_str).unwrap_or("attachment").trim();
+      let safe_name: String = name
+        .chars()
+        .map(|c| match c {
+          '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+          _ => c,
+        })
+        .take(140)
+        .collect();
+      let safe_name = if safe_name.is_empty() { "attachment".into() } else { safe_name };
+      let mime_type = item
+        .get("mimeType")
+        .and_then(Value::as_str)
+        .unwrap_or("application/octet-stream")
+        .to_string();
+      let encoded = item.get("dataBase64").and_then(Value::as_str).unwrap_or("");
+      let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| format!("Attachment {safe_name} could not be read"))?;
+      if bytes.len() > 20 * 1024 * 1024 {
+        return Err(format!("{safe_name} is larger than 20 MB"));
+      }
+      total += bytes.len();
+      if total > 50 * 1024 * 1024 {
+        return Err("Attachments are larger than 50 MB in total".into());
+      }
+      let id = uuid::Uuid::new_v4().to_string();
+      let path = dir.join(format!("{id}-{safe_name}"));
+      fs::write(&path, &bytes).map_err(|e| format!("Attachment could not be saved: {e}"))?;
+      let preview_data_url = if mime_type.starts_with("image/") && bytes.len() <= 1024 * 1024 {
+        Some(format!(
+          "data:{mime_type};base64,{}",
+          base64::engine::general_purpose::STANDARD.encode(&bytes)
+        ))
+      } else {
+        None
+      };
+      out.push(TeamAttachment {
+        id,
+        name: safe_name,
+        mime_type,
+        size_bytes: bytes.len() as i64,
+        path: path.to_string_lossy().to_string(),
+        preview_data_url,
+      });
+    }
+    Ok(out)
+  }
+
+  async fn send_team_message(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    payload: Value,
+  ) -> Result<ManagerSnapshot, String> {
+    let team_id = payload
+      .get("teamId")
+      .and_then(Value::as_str)
+      .ok_or("Missing teamId")?
+      .to_string();
+    let content = payload
+      .get("content")
+      .and_then(Value::as_str)
+      .unwrap_or("")
+      .trim()
+      .to_string();
+    let explicit_mentions: Vec<MemberKey> =
+      serde_json::from_value(payload.get("mentions").cloned().unwrap_or(json!([])))
+        .unwrap_or_default();
+    let reply_to_id = payload
+      .get("replyToId")
+      .and_then(Value::as_str)
+      .filter(|id| !id.is_empty())
+      .map(String::from);
+    let raw_attachments = payload
+      .get("attachments")
+      .and_then(Value::as_array)
+      .cloned()
+      .unwrap_or_default();
+    if content.is_empty() && raw_attachments.is_empty() {
+      return Err("Write a message or attach a file first".into());
+    }
+    let attachments = self.store_team_attachments(&team_id, &raw_attachments).await?;
+
+    let (jobs, trigger_id) = {
+      let mut st = self.inner.lock().await;
+      let team_idx = st
+        .store
+        .group_chats
+        .iter()
+        .position(|g| g.id == team_id && g.workflow_mode == "room")
+        .ok_or("Team not found")?;
+      let team_clone = st.store.group_chats[team_idx].clone();
+      let eligible = Self::team_eligible_locked(&st, &team_clone);
+      if eligible.is_empty() {
+        return Err("No team member is available right now".into());
+      }
+      let parsed = parse_at_mentions(&content, &eligible);
+      let mut targets: Vec<EligibleMember> = Vec::new();
+      if parsed.mention_all {
+        targets = eligible.clone();
+      } else {
+        let wanted = if !explicit_mentions.is_empty() {
+          explicit_mentions
+        } else {
+          parsed.keys
+        };
+        for key in wanted {
+          if let Some(member) = eligible.iter().find(|m| m.key == key) {
+            if !targets.iter().any(|target| target.key == key) {
+              targets.push(member.clone());
+            }
+          }
+        }
+        if targets.is_empty() {
+          let orchestrator = team_clone
+            .orchestrator
+            .as_ref()
+            .and_then(|key| eligible.iter().find(|m| &m.key == key))
+            .cloned()
+            .unwrap_or_else(|| eligible[0].clone());
+          targets.push(orchestrator);
+        }
+      }
+
+      let trigger_id = uuid::Uuid::new_v4().to_string();
+      let target_keys: Vec<MemberKey> = targets.iter().map(|m| m.key.clone()).collect();
+      st.store.group_chats[team_idx].messages.push(GroupChatMessage {
+        id: trigger_id.clone(),
+        role: "user".into(),
+        sender: None,
+        sender_name: "You".into(),
+        content: content.clone(),
+        created_at_ms: now_ms(),
+        status: "done".into(),
+        targets: target_keys.clone(),
+        error: None,
+        stage_label: None,
+        hop_depth: 0,
+        auto_routed_channel: None,
+        reply_to_id,
+        mentions: target_keys,
+        reactions: vec![],
+        attachments: attachments.clone(),
+      });
+
+      let mut jobs = Vec::new();
+      for member in targets {
+        let message_id = uuid::Uuid::new_v4().to_string();
+        st.store.group_chats[team_idx].messages.push(GroupChatMessage {
+          id: message_id.clone(),
+          role: "assistant".into(),
+          sender: Some(member.key.clone()),
+          sender_name: member.alias.clone(),
+          content: String::new(),
+          created_at_ms: now_ms(),
+          status: "queued".into(),
+          targets: vec![],
+          error: None,
+          stage_label: None,
+          hop_depth: 0,
+          auto_routed_channel: None,
+          reply_to_id: Some(trigger_id.clone()),
+          mentions: vec![],
+          reactions: vec![],
+          attachments: vec![],
+        });
+        jobs.push((member, message_id, 0));
+      }
+      (jobs, trigger_id)
+    };
+
+    let snap = self.persist_and_emit(app).await;
+    let mgr = Arc::clone(self);
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn(async move {
+      mgr
+        .run_team_queue(&app_clone, &team_id, &trigger_id, jobs, attachments)
+        .await;
+    });
+    Ok(snap)
+  }
+
+  async fn retry_team_message(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    team_id: String,
+    message_id: String,
+  ) -> Result<ManagerSnapshot, String> {
+    let (member, trigger_id, attachments) = {
+      let mut st = self.inner.lock().await;
+      let team_idx = st
+        .store
+        .group_chats
+        .iter()
+        .position(|g| g.id == team_id && g.workflow_mode == "room")
+        .ok_or("Team not found")?;
+      let team_clone = st.store.group_chats[team_idx].clone();
+      let eligible = Self::team_eligible_locked(&st, &team_clone);
+      let message = st.store.group_chats[team_idx]
+        .messages
+        .iter_mut()
+        .find(|m| m.id == message_id && m.role == "assistant")
+        .ok_or("Message cannot be retried")?;
+      let sender = message.sender.clone().ok_or("Message has no sender")?;
+      let member = eligible
+        .iter()
+        .find(|m| m.key == sender)
+        .cloned()
+        .ok_or("That team member is not available")?;
+      let trigger_id = message
+        .reply_to_id
+        .clone()
+        .or_else(|| {
+          team_clone
+            .messages
+            .iter()
+            .rev()
+            .find(|m| m.role == "user")
+            .map(|m| m.id.clone())
+        })
+        .ok_or("Original message not found")?;
+      let attachments = team_clone
+        .messages
+        .iter()
+        .find(|m| m.id == trigger_id)
+        .map(|m| m.attachments.clone())
+        .unwrap_or_default();
+      message.status = "queued".into();
+      message.content.clear();
+      message.error = None;
+      (member, trigger_id, attachments)
+    };
+    let snap = self.persist_and_emit(app).await;
+    let mgr = Arc::clone(self);
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn(async move {
+      mgr
+        .run_team_queue(
+          &app_clone,
+          &team_id,
+          &trigger_id,
+          vec![(member, message_id, 0)],
+          attachments,
+        )
+        .await;
+    });
+    Ok(snap)
+  }
+
+  async fn run_team_queue(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    team_id: &str,
+    trigger_id: &str,
+    initial_jobs: Vec<(EligibleMember, String, i32)>,
+    attachments: Vec<TeamAttachment>,
+  ) {
+    let mut queue: VecDeque<(EligibleMember, String, i32)> = initial_jobs.into();
+    let mut turns = 0usize;
+    let mut turns_by_member: HashMap<String, usize> = HashMap::new();
+
+    while let Some((member, message_id, hop_depth)) = queue.pop_front() {
+      if turns >= 8 {
+        self
+          .update_msg(
+            app,
+            team_id,
+            &message_id,
+            Some("error"),
+            None,
+            Some(Some("Team turn limit reached for this message".into())),
+            true,
+          )
+          .await;
+        continue;
+      }
+      let member_turns = turns_by_member.entry(member.key.key_id()).or_insert(0);
+      if *member_turns >= 3 {
+        self
+          .update_msg(
+            app,
+            team_id,
+            &message_id,
+            Some("error"),
+            None,
+            Some(Some("This teammate already took three turns for this message".into())),
+            true,
+          )
+          .await;
+        continue;
+      }
+      *member_turns += 1;
+      turns += 1;
+
+      let prompt = {
+        let st = self.inner.lock().await;
+        let Some(team) = st
+          .store
+          .group_chats
+          .iter()
+          .find(|g| g.id == team_id && g.workflow_mode == "room")
+        else {
+          return;
+        };
+        let eligible = Self::team_eligible_locked(&st, team);
+        build_team_prompt(team, &member, &eligible, trigger_id)
+      };
+      let trigger_text = {
+        let st = self.inner.lock().await;
+        st.store
+          .group_chats
+          .iter()
+          .find(|g| g.id == team_id)
+          .and_then(|team| team.messages.iter().find(|m| m.id == trigger_id))
+          .map(|m| m.content.clone())
+          .unwrap_or_default()
+      };
+
+      let Some((actual_member, raw_reply)) = self
+        .run_member_turn_with_options(
+          app,
+          team_id,
+          member.clone(),
+          &message_id,
+          &trigger_text,
+          None,
+          hop_depth,
+          None,
+          Some(&prompt),
+          &attachments,
+        )
+        .await
+      else {
+        continue;
+      };
+
+      let parsed = parse_team_reply(&raw_reply);
+      let visible = if parsed.visible.trim().is_empty() {
+        "Done.".to_string()
+      } else {
+        parsed.visible.clone()
+      };
+      let mentioned = {
+        let mut st = self.inner.lock().await;
+        let Some(team_idx) = st
+          .store
+          .group_chats
+          .iter()
+          .position(|g| g.id == team_id && g.workflow_mode == "room")
+        else {
+          return;
+        };
+        let team_clone = st.store.group_chats[team_idx].clone();
+        let eligible = Self::team_eligible_locked(&st, &team_clone);
+        let actor_name = member_display_name(&team_clone, &actual_member);
+        {
+          let team = &mut st.store.group_chats[team_idx];
+          if let Some(message) = team.messages.iter_mut().find(|m| m.id == message_id) {
+            message.content = visible.clone();
+            message.status = "done".into();
+            message.error = None;
+          }
+          apply_team_actions(
+            team,
+            &eligible,
+            &actual_member.key,
+            &actor_name,
+            &parsed.actions,
+            now_ms(),
+          );
+          apply_team_reactions(
+            team,
+            &actual_member.key,
+            &actor_name,
+            &parsed.reactions,
+            now_ms(),
+          );
+        }
+        let mentions = parse_at_mentions(&visible, &eligible);
+        let mut next = Vec::new();
+        if mentions.mention_all {
+          next = eligible
+            .iter()
+            .filter(|m| m.key != actual_member.key)
+            .cloned()
+            .collect();
+        } else {
+          for key in mentions.keys {
+            if key == actual_member.key {
+              continue;
+            }
+            if let Some(next_member) = eligible.iter().find(|m| m.key == key) {
+              if !next.iter().any(|m: &EligibleMember| m.key == key) {
+                next.push(next_member.clone());
+              }
+            }
+          }
+        }
+        if let Some(message) = st.store.group_chats[team_idx]
+          .messages
+          .iter_mut()
+          .find(|m| m.id == message_id)
+        {
+          message.mentions = next.iter().map(|m| m.key.clone()).collect();
+        }
+        next
+      };
+      self.persist_and_emit(app).await;
+
+      if hop_depth >= 8 {
+        continue;
+      }
+      for next_member in mentioned {
+        let next_message_id = uuid::Uuid::new_v4().to_string();
+        {
+          let mut st = self.inner.lock().await;
+          if let Some(team) = st
+            .store
+            .group_chats
+            .iter_mut()
+            .find(|g| g.id == team_id && g.workflow_mode == "room")
+          {
+            team.messages.push(GroupChatMessage {
+              id: next_message_id.clone(),
+              role: "assistant".into(),
+              sender: Some(next_member.key.clone()),
+              sender_name: next_member.alias.clone(),
+              content: String::new(),
+              created_at_ms: now_ms(),
+              status: "queued".into(),
+              targets: vec![],
+              error: None,
+              stage_label: None,
+              hop_depth: hop_depth + 1,
+              auto_routed_channel: None,
+              reply_to_id: Some(message_id.clone()),
+              mentions: vec![],
+              reactions: vec![],
+              attachments: vec![],
+            });
+          }
+        }
+        queue.push_back((next_member, next_message_id, hop_depth + 1));
+      }
+      if !queue.is_empty() {
+        self.persist_and_emit(app).await;
+      }
+    }
+  }
+
   async fn send_group_message(
     self: &Arc<Self>,
     app: &AppHandle,
@@ -3308,6 +4185,10 @@ impl AppManager {
         stage_label: None,
         hop_depth: 0,
         auto_routed_channel: None,
+        reply_to_id: None,
+        mentions: vec![],
+        reactions: vec![],
+        attachments: vec![],
       });
 
       let total = dispatch_list.len();
@@ -3334,6 +4215,10 @@ impl AppManager {
           stage_label: stage,
           hop_depth: 0,
           auto_routed_channel: auto_ch.clone(),
+          reply_to_id: None,
+          mentions: vec![],
+          reactions: vec![],
+          attachments: vec![],
         });
         jobs.push((m, mid, auto_ch));
       }
@@ -3493,8 +4378,39 @@ impl AppManager {
     hop_depth: i32,
     auto_ch: Option<String>,
   ) -> Option<(EligibleMember, String)> {
+    self
+      .run_member_turn_with_options(
+        app, group_id, member, msg_id, raw_content, stage_instr, hop_depth, auto_ch, None, &[],
+      )
+      .await
+  }
+
+  #[allow(clippy::too_many_arguments)]
+  async fn run_member_turn_with_options(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    group_id: &str,
+    member: EligibleMember,
+    msg_id: &str,
+    raw_content: &str,
+    stage_instr: Option<&str>,
+    hop_depth: i32,
+    auto_ch: Option<String>,
+    prompt_override: Option<&str>,
+    attachments: &[TeamAttachment],
+  ) -> Option<(EligibleMember, String)> {
     if let Some(reply) = self
-      .run_single_member_turn(app, group_id, &member, msg_id, raw_content, stage_instr, hop_depth)
+      .run_single_member_turn(
+        app,
+        group_id,
+        &member,
+        msg_id,
+        raw_content,
+        stage_instr,
+        hop_depth,
+        prompt_override,
+        attachments,
+      )
       .await
     {
       let mut st = self.inner.lock().await;
@@ -3526,7 +4442,17 @@ impl AppManager {
     };
     self.persist_and_emit(app).await;
     if let Some(reply2) = self
-      .run_single_member_turn(app, group_id, &next_m, msg_id, raw_content, stage_instr, hop_depth)
+      .run_single_member_turn(
+        app,
+        group_id,
+        &next_m,
+        msg_id,
+        raw_content,
+        stage_instr,
+        hop_depth,
+        prompt_override,
+        attachments,
+      )
       .await
     {
       return Some((next_m, reply2));
@@ -3534,6 +4460,7 @@ impl AppManager {
     None
   }
 
+  #[allow(clippy::too_many_arguments)]
   #[allow(clippy::too_many_arguments)]
   async fn run_single_member_turn(
     self: &Arc<Self>,
@@ -3544,6 +4471,8 @@ impl AppManager {
     raw_content: &str,
     stage_instr: Option<&str>,
     hop_depth: i32,
+    prompt_override: Option<&str>,
+    attachments: &[TeamAttachment],
   ) -> Option<String> {
     let busy_key = member.key.key_id();
     {
@@ -3566,7 +4495,17 @@ impl AppManager {
     }
 
     let result = self
-      .execute_member_turn_inner(app, group_id, member, msg_id, raw_content, stage_instr, hop_depth)
+      .execute_member_turn_inner(
+        app,
+        group_id,
+        member,
+        msg_id,
+        raw_content,
+        stage_instr,
+        hop_depth,
+        prompt_override,
+        attachments,
+      )
       .await;
 
     {
@@ -3585,6 +4524,7 @@ impl AppManager {
   }
 
   #[allow(clippy::too_many_arguments)]
+  #[allow(clippy::too_many_arguments)]
   async fn execute_member_turn_inner(
     self: &Arc<Self>,
     app: &AppHandle,
@@ -3594,6 +4534,8 @@ impl AppManager {
     raw_content: &str,
     stage_instr: Option<&str>,
     hop_depth: i32,
+    prompt_override: Option<&str>,
+    attachments: &[TeamAttachment],
   ) -> Option<String> {
     let (prompts, fp, sync_key, ext_agent, adapter_overrides) = {
       let st = self.inner.lock().await;
@@ -3604,7 +4546,12 @@ impl AppManager {
       let fp = format!("{}|{skills_fp}|{role}", g.shared_context);
       let sync_key = format!("{group_id}|{}", member.key.key_id());
       let include_k = member.key.kind != "muse" || st.group_context_synced.get(&sync_key).map(String::as_str) != Some(fp.as_str());
-      let prompts = build_group_member_prompt(&g, &member.key, &member.alias, &eligible, raw_content, stage_instr, include_k, hop_depth);
+      let mut prompts = build_group_member_prompt(&g, &member.key, &member.alias, &eligible, raw_content, stage_instr, include_k, hop_depth);
+      if let Some(prompt) = prompt_override {
+        prompts.system_prompt = prompt.to_string();
+        prompts.user_prompt = raw_content.to_string();
+        prompts.combined_web_prompt = prompt.to_string();
+      }
       let ext = st.store.external_agents.iter().find(|e| e.id == member.key.id).cloned();
       (prompts, fp, sync_key, ext, st.store.site_adapter_overrides.clone())
     };
@@ -3616,10 +4563,37 @@ impl AppManager {
         self.update_msg(app, group_id, msg_id, Some("error"), None, Some(Some("外部成员已被删除".into())), true).await;
         return None;
       };
+      let mut attachment_text = String::new();
+      for attachment in attachments {
+        let is_text = attachment.mime_type.starts_with("text/")
+          || attachment.name.ends_with(".md")
+          || attachment.name.ends_with(".json")
+          || attachment.name.ends_with(".csv");
+        if is_text {
+          if let Ok(text) = fs::read_to_string(&attachment.path) {
+            attachment_text.push_str(&format!(
+              "\n\n[Attachment: {}]\n{}",
+              attachment.name,
+              text.chars().take(30_000).collect::<String>()
+            ));
+          }
+        }
+      }
       let res = if ext.kind == "openai_api" {
-        execute_openai_api_turn(&ext, &prompts.system_prompt, &prompts.user_prompt, |_| {}).await
+        execute_openai_api_turn(
+          &ext,
+          &prompts.system_prompt,
+          &format!("{}{attachment_text}", prompts.user_prompt),
+          |_| {},
+        )
+        .await
       } else {
-        execute_local_cli_turn(&ext, &prompts.combined_web_prompt, |_| {}).await
+        execute_local_cli_turn(
+          &ext,
+          &format!("{}{attachment_text}", prompts.combined_web_prompt),
+          |_| {},
+        )
+        .await
       };
       match res {
         Ok(reply) => {
@@ -3653,6 +4627,55 @@ impl AppManager {
     tokio::time::sleep(Duration::from_millis(380)).await;
     let host = wv.url().ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_else(|| "muse.ai".into());
     let adapter = resolve_adapter_for_host(&adapter_overrides, &host);
+    if !attachments.is_empty() {
+      use base64::Engine;
+      let mut payload = Vec::new();
+      for attachment in attachments {
+        match fs::read(&attachment.path) {
+          Ok(bytes) => payload.push(json!({
+            "name": attachment.name,
+            "mimeType": attachment.mime_type,
+            "dataBase64": base64::engine::general_purpose::STANDARD.encode(bytes),
+          })),
+          Err(error) => {
+            self
+              .update_msg(
+                app,
+                group_id,
+                msg_id,
+                Some("error"),
+                None,
+                Some(Some(format!("Attachment could not be read: {error}"))),
+                true,
+              )
+              .await;
+            return None;
+          }
+        }
+      }
+      let files_json = serde_json::to_string(&payload).unwrap_or_else(|_| "[]".into());
+      let attach_js = muse_scripts::build_attach_files_js(&files_json);
+      let attached = Self::eval_json(&wv, &attach_js).await;
+      if attached
+        .as_ref()
+        .and_then(|value| value.get("ok"))
+        .and_then(Value::as_bool)
+        != Some(true)
+      {
+        let error = attached
+          .as_ref()
+          .and_then(|value| value.get("error"))
+          .and_then(Value::as_str)
+          .unwrap_or("The Muse composer did not accept the attachments")
+          .to_string();
+        self
+          .update_msg(app, group_id, msg_id, Some("error"), None, Some(Some(error)), true)
+          .await;
+        return None;
+      }
+      tokio::time::sleep(Duration::from_millis(900)).await;
+    }
+
     let job_id = format!("job_{}", &uuid::Uuid::new_v4().to_string()[..8]);
     let send_js = muse_scripts::build_group_send_js(&adapter, &job_id, &prompts.combined_web_prompt);
 

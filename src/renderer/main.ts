@@ -1,4 +1,5 @@
 import qrcode from "qrcode-generator";
+import { renderMarkdown } from "../shared/markdown";
 import { evaluateAccountQuota, formatRemainingExpiry } from "../shared/quota";
 import { BUILTIN_SKILL_PRESETS, SAMPLE_CUSTOM_PLUGIN_MANIFEST } from "../shared/skills-plugins";
 import type {
@@ -14,6 +15,10 @@ import type {
   MemberKind,
   MuseAccountRecord,
   ScheduledTaskItem,
+  TeamMemberProfile,
+  TeamTask,
+  TeamTaskPriority,
+  TeamTaskStatus,
   SharedCapabilityItem,
   SkillScope,
 } from "../shared/types";
@@ -229,6 +234,14 @@ function mergeSharedCapabilities(incoming: SharedCapabilityItem[]): number {
 let selectedGroupTargets: MemberKey[] = [];
 let selectedAutoChannels: MemberKind[] = [];
 let groupDraftInput = "";
+let teamDraftInput = "";
+let teamReplyToId: string | null = null;
+let teamPendingFiles: File[] = [];
+let teamMentionQuery: string | null = null;
+let teamMentionIndex = 0;
+let teamOpenMenuId: string | null = null;
+let teamReactionPickerId: string | null = null;
+let teamSending = false;
 let syncPassphrase = "";
 
 const AVATAR_GRADIENTS = [
@@ -274,6 +287,31 @@ type ModalState =
       editingId: string | null;
       name: string;
       members: MemberKey[];
+    }
+  | {
+      kind: "team";
+      editingId: string | null;
+      name: string;
+      members: MemberKey[];
+      orchestrator: MemberKey | null;
+      profiles: TeamMemberProfile[];
+    }
+  | {
+      kind: "team_task";
+      teamId: string;
+      editingId: string | null;
+      title: string;
+      description: string;
+      owner: string;
+      status: TeamTaskStatus;
+      priority: TeamTaskPriority;
+      projectTag: string;
+    }
+  | {
+      kind: "team_task_detail";
+      teamId: string;
+      taskId: string;
+      answer: string;
     }
   | {
       kind: "external_agents";
@@ -577,7 +615,61 @@ function resolveMemberName(k: MemberKey): string {
 
 function getActiveGroup(): GroupChatRecord | null {
   if (!snapshot || !snapshot.activeGroupId) return null;
-  return snapshot.groupChats.find((g) => g.id === snapshot!.activeGroupId) || null;
+  return (
+    snapshot.groupChats.find(
+      (g) => g.id === snapshot!.activeGroupId && g.workflowMode !== "room"
+    ) || null
+  );
+}
+
+function teams(): GroupChatRecord[] {
+  return snapshot?.groupChats.filter((g) => g.workflowMode === "room") || [];
+}
+
+function groupChatsOnly(): GroupChatRecord[] {
+  return snapshot?.groupChats.filter((g) => g.workflowMode !== "room") || [];
+}
+
+function getActiveTeam(): GroupChatRecord | null {
+  const list = teams();
+  return list.find((g) => g.id === snapshot?.activeGroupId) || list[0] || null;
+}
+
+function teamProfile(team: GroupChatRecord, key: MemberKey): TeamMemberProfile {
+  const found = (team.memberProfiles || []).find((p) => memberId(p.member) === memberId(key));
+  if (found) return found;
+  const index = Math.max(0, team.members.findIndex((m) => memberId(m) === memberId(key)));
+  const colors = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626", "#4f46e5"];
+  return {
+    member: key,
+    displayName: resolveMemberName(key),
+    role: team.memberRoles.find((r) => memberId(r.member) === memberId(key))?.role || "",
+    description: "",
+    color: colors[index % colors.length],
+  };
+}
+
+function teamMemberName(team: GroupChatRecord, key: MemberKey): string {
+  return teamProfile(team, key).displayName || resolveMemberName(key);
+}
+
+function teamAvatarHtml(team: GroupChatRecord, key: MemberKey, size = 34): string {
+  const profile = teamProfile(team, key);
+  const account = key.kind === "muse" ? snapshot?.accounts.find((a) => a.id === key.id) : null;
+  if (account?.avatarUrl) {
+    return `<span class="team-avatar" style="width:${size}px;height:${size}px"><img src="${esc(account.avatarUrl)}" alt="" /></span>`;
+  }
+  const initial = (profile.displayName || resolveMemberName(key) || "A").trim().slice(0, 1).toUpperCase();
+  return `<span class="team-avatar fallback" style="width:${size}px;height:${size}px;background:${esc(profile.color)}">${esc(initial)}</span>`;
+}
+
+function formatTeamTime(ms: number): string {
+  const date = new Date(ms);
+  const today = new Date();
+  const sameDay = date.toDateString() === today.toDateString();
+  return sameDay
+    ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function getActiveAccount(): MuseAccountRecord | null {
@@ -651,7 +743,7 @@ function renderSidebarDownloadPill(): string {
 }
 
 function sectionHasSidebar(sec: AppSection): boolean {
-  return sec === "dashboard" || sec === "accounts" || sec === "groups" || sec === "skills_plugins";
+  return sec === "dashboard" || sec === "accounts" || sec === "team" || sec === "tasks" || sec === "groups" || sec === "skills_plugins";
 }
 
 // ------------------------------------------------------------------ Unified Top Bar
@@ -700,6 +792,10 @@ function renderTopBar(): string {
   let primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("addAccount", languagePref)}</button>`;
   if (sec === "groups") {
     primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("newGroup", languagePref)}</button>`;
+  } else if (sec === "team") {
+    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} New team</button>`;
+  } else if (sec === "tasks") {
+    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} New task</button>`;
   } else if (sec === "skills_plugins") {
     primaryCta =
       skillsTab === "skills"
@@ -707,7 +803,7 @@ function renderTopBar(): string {
         : skillsTab === "plugins"
           ? `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("installPlugin", languagePref)}</button>`
           : `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.refresh} ${bi("盘点当前账号", "Audit Active Account")}</button>`;
-  } else if (sec === "sync" || sec === "settings") {
+  } else if (sec === "sync" || sec === "settings" || sec === "help") {
     primaryCta = `<button class="btn sm" id="btn-back-workspace" data-no-drag="1">${t("backWorkspace", languagePref)}</button>`;
   }
 
@@ -746,10 +842,19 @@ function renderTopBar(): string {
                 : ""
           }
         </button>
+        <button class="nav-pill ${sec === "team" ? "active" : ""}" data-nav="team">
+          ${ICO.users}
+          <span>Team chat</span>
+          ${teams().length > 0 ? `<span class="nav-count">${teams().length}</span>` : ""}
+        </button>
+        <button class="nav-pill ${sec === "tasks" ? "active" : ""}" data-nav="tasks">
+          ${ICO.kanban}
+          <span>Tasks</span>
+        </button>
         <button class="nav-pill ${sec === "groups" ? "active" : ""}" data-nav="groups">
           ${ICO.groups}
           <span>${t("navGroups", languagePref)}</span>
-          ${snapshot.groupChats.length > 0 ? `<span class="nav-count">${snapshot.groupChats.length}</span>` : ""}
+          ${groupChatsOnly().length > 0 ? `<span class="nav-count">${groupChatsOnly().length}</span>` : ""}
         </button>
         <button class="nav-pill ${sec === "skills_plugins" ? "active" : ""}" data-nav="skills_plugins">
           ${ICO.puzzle}
@@ -764,6 +869,7 @@ function renderTopBar(): string {
         <button class="top-icon-btn" id="btn-toggle-mini-mode" data-no-drag="1" title="${t("miniModeTitle", languagePref)}">${ICO.miniWin}</button>
         ${privacyPin ? `<button class="top-icon-btn" id="btn-lock-now" data-no-drag="1" title="${t("settingsPinLockNow", languagePref)}">${ICO.lock}</button>` : ""}
         <button class="top-icon-btn ${snapshot.relayState?.running ? "has-online-dot" : ""}" id="btn-open-relay-modal" data-no-drag="1" title="${snapshot.relayState?.running ? bi("手机互联运行中 · 点击查看扫码配对", "Phone Link running · Click to view QR pairing") : bi("手机互联（Muse Relay）· 手机扫码连接多个 Muse 账号", "Phone Link (Muse Relay) · Scan with your phone to connect multiple Muse accounts")}">${ICO.phone}</button>
+        <button class="top-icon-btn ${sec === "help" ? "active" : ""}" data-nav="help" data-no-drag="1" title="Help">${ICO.help}</button>
         <button class="top-icon-btn ${sec === "sync" ? "active" : ""}" data-nav="sync" data-no-drag="1" title="${bi("加密备份与 WebDAV 同步", "Encrypted backup & WebDAV sync")}">${ICO.sync}</button>
         <button class="top-icon-btn ${sec === "settings" ? "active" : ""}" data-nav="settings" data-no-drag="1" title="${bi("偏好设置与检查更新", "Preferences & check for updates")}">${ICO.settings}</button>
         <button class="top-icon-btn" id="btn-toggle-theme" data-no-drag="1" title="${bi("切换深浅色主题", "Switch light/dark theme")}">${isDark ? ICO.sun : ICO.moon}</button>
@@ -1140,11 +1246,54 @@ function renderSidebar(): string {
     `;
   }
 
+  if (snapshot.activeSection === "team" || snapshot.activeSection === "tasks") {
+    const activeTeam = getActiveTeam();
+    const teamCards =
+      teams().length === 0
+        ? `<div class="hint-text" style="padding:18px 8px;text-align:center">No team yet.<br/>Create a team, pick an orchestrator, then coordinate in one room.</div>`
+        : teams()
+            .map((team) => {
+              const active = activeTeam?.id === team.id;
+              const openTasks = (team.tasks || []).filter(
+                (task) => task.status !== "done" && task.status !== "cancelled"
+              ).length;
+              const orchestrator = team.orchestrator
+                ? teamMemberName(team, team.orchestrator)
+                : "Not set";
+              return `
+                <div class="acc-card team-side-card ${active ? "active" : ""}" data-select-team="${esc(team.id)}">
+                  <div class="acc-name-row">
+                    <span class="acc-name">${esc(team.name)}</span>
+                    <span class="badge">Room</span>
+                  </div>
+                  <div class="acc-sub">${team.members.length} members · Orchestrator ${esc(orchestrator)}</div>
+                  <div class="acc-sub">${team.messages.length} messages · ${openTasks} open tasks</div>
+                  <div class="acc-ops" data-stop-prop="1">
+                    <button class="btn xs ghost" data-edit-team="${esc(team.id)}">${ICO.edit} Manage</button>
+                    <div class="spacer"></div>
+                    <button class="icon-op danger" data-delete-team="${esc(team.id)}" title="Delete team">${ICO.trash}</button>
+                  </div>
+                </div>`;
+            })
+            .join("");
+    return `
+      <aside class="sidebar ${collapsedCls}">
+        <div class="sidebar-section-head">
+          <span class="sidebar-section-title">Teams</span>
+          <button class="btn xs" id="btn-new-team">${ICO.plus} New</button>
+        </div>
+        ${noticeHtml}
+        <div class="sidebar-body">${teamCards}</div>
+        ${renderSidebarDownloadPill()}
+        <div class="sidebar-foot"><span>${teams().length} teams · stored locally</span></div>
+      </aside>`;
+  }
+
   if (snapshot.activeSection === "groups") {
     const groupCards =
-      snapshot.groupChats.length === 0
+      groupChatsOnly().length === 0
         ? `<div class="hint-text" style="padding:18px 8px;text-align:center">No group chats yet.<br/>Add multiple Muse accounts or external agents to one group chat to collaborate.</div>`
-        : snapshot.groupChats
+        : groupChatsOnly()
             .map((g) => {
               const active = snapshot!.activeGroupId === g.id;
               const modeLabel =
@@ -1181,7 +1330,7 @@ function renderSidebar(): string {
         <div class="sidebar-body">${groupCards}</div>
         ${renderSidebarDownloadPill()}
         <div class="sidebar-foot">
-          <span>${snapshot.groupChats.length} group chats · ${snapshot.externalAgents.length} external members</span>
+          <span>${groupChatsOnly().length} group chats · ${snapshot.externalAgents.length} external members</span>
         </div>
       </aside>
     `;
@@ -1625,6 +1774,297 @@ function renderGroupStage(): string {
   `;
 }
 
+const TEAM_REACTIONS = ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"];
+const TEAM_TASK_COLUMNS: Array<{ status: TeamTaskStatus; label: string }> = [
+  { status: "backlog", label: "Backlog" },
+  { status: "in_progress", label: "In progress" },
+  { status: "waiting_user", label: "Waiting for you" },
+  { status: "review", label: "In review" },
+  { status: "done", label: "Done" },
+];
+
+function teamTaskStatusLabel(status: TeamTaskStatus): string {
+  if (status === "cancelled") return "Cancelled";
+  return TEAM_TASK_COLUMNS.find((column) => column.status === status)?.label || status;
+}
+
+function teamTaskPriorityLabel(priority: TeamTaskPriority): string {
+  return priority === "high" ? "High" : priority === "low" ? "Low" : "Normal";
+}
+
+function renderTeamEmpty(): string {
+  return `
+    <main class="stage dotted">
+      <div class="stage-empty-simple">
+        <div class="team-empty-icon">${ICO.users}</div>
+        <h2>Create your team room</h2>
+        <p>Pick your Muse accounts and external agents, choose one Muse account as orchestrator, then coordinate in one room. Messages without a mention go to the orchestrator.</p>
+        <button class="btn primary" id="btn-empty-team">${ICO.plus} Create team</button>
+      </div>
+    </main>`;
+}
+
+function renderTeamMessage(team: GroupChatRecord, msg: GroupChatRecord["messages"][number]): string {
+  const isUser = msg.role === "user";
+  const member = msg.sender || null;
+  const profile = member ? teamProfile(team, member) : null;
+  const color = profile?.color || "#2563eb";
+  const reply = msg.replyToId ? team.messages.find((item) => item.id === msg.replyToId) : null;
+  const mentionNames = team.members.map((key) => teamMemberName(team, key));
+  const statusText =
+    msg.status === "queued"
+      ? "Queued"
+      : msg.status === "sending"
+        ? "Sending"
+        : msg.status === "streaming"
+          ? "Working"
+          : msg.status === "needs_auth"
+            ? "Needs sign-in"
+            : msg.status === "error"
+              ? "Failed"
+              : "";
+  const attachments = (msg.attachments || [])
+    .map((file) =>
+      file.previewDataUrl
+        ? `<figure class="team-attachment image"><img src="${esc(file.previewDataUrl)}" alt="${esc(file.name)}" /><figcaption>${esc(file.name)}</figcaption></figure>`
+        : `<div class="team-attachment file">${ICO.fileText}<span><strong>${esc(file.name)}</strong><small>${esc(formatDownloadSize(file.sizeBytes))}</small></span></div>`
+    )
+    .join("");
+  const reactions = (msg.reactions || [])
+    .map((reaction) => {
+      const mine = reaction.actor === null;
+      return `<button class="team-reaction ${mine ? "mine" : ""}" data-team-reaction="${esc(msg.id)}" data-emoji="${esc(reaction.emoji)}" title="${esc(reaction.actorName)}">${esc(reaction.emoji)}</button>`;
+    })
+    .join("");
+  const menuOpen = teamOpenMenuId === msg.id;
+  const pickerOpen = teamReactionPickerId === msg.id;
+  const actions = isUser
+    ? `<button class="team-msg-action" data-team-reply="${esc(msg.id)}" title="Reply" aria-label="Reply">${ICO.reply}</button>
+       <button class="team-msg-action" data-team-copy="${esc(msg.id)}" title="Copy" aria-label="Copy">${ICO.copy}</button>
+       <span class="team-menu-wrap">
+         <button class="team-msg-action" data-team-menu="${esc(msg.id)}" title="More" aria-label="More">${ICO.more}</button>
+         ${menuOpen ? `<span class="team-menu"><button class="danger" data-team-delete-message="${esc(msg.id)}">${ICO.trash} Delete</button></span>` : ""}
+       </span>`
+    : `<button class="team-msg-action" data-team-reply="${esc(msg.id)}" title="Reply" aria-label="Reply">${ICO.reply}</button>
+       <span class="team-menu-wrap">
+         <button class="team-msg-action" data-team-react="${esc(msg.id)}" title="React" aria-label="React">${ICO.smile}</button>
+         ${pickerOpen ? `<span class="team-reaction-picker">${TEAM_REACTIONS.map((emoji) => `<button data-team-reaction="${esc(msg.id)}" data-emoji="${emoji}">${emoji}</button>`).join("")}</span>` : ""}
+       </span>
+       <span class="team-menu-wrap">
+         <button class="team-msg-action" data-team-menu="${esc(msg.id)}" title="More" aria-label="More">${ICO.more}</button>
+         ${menuOpen ? `<span class="team-menu"><button data-team-copy="${esc(msg.id)}">${ICO.copy} Copy</button></span>` : ""}
+       </span>`;
+
+  return `
+    <article class="team-message ${isUser ? "user" : "agent"}" style="--member-color:${esc(color)}">
+      ${isUser ? "" : member ? teamAvatarHtml(team, member) : `<span class="team-avatar fallback" style="background:${esc(color)}">A</span>`}
+      <div class="team-bubble-wrap">
+        <div class="team-message-head">
+          ${
+            isUser
+              ? `<strong>You</strong>`
+              : `<strong style="color:${esc(color)}">${esc(profile?.displayName || msg.senderName)}</strong>
+                 ${profile?.role ? `<span class="team-role">${esc(profile.role)}</span>` : ""}
+                 ${team.orchestrator && member && memberId(team.orchestrator) === memberId(member) ? `<span class="badge team-orchestrator-badge">Orchestrator</span>` : ""}`
+          }
+          <time>${esc(formatTeamTime(msg.createdAtMs))}</time>
+          ${statusText ? `<span class="badge ${msg.status === "error" || msg.status === "needs_auth" ? "danger" : "warn"}">${statusText}</span>` : ""}
+          <span class="team-message-actions">${actions}</span>
+        </div>
+        <div class="team-bubble">
+          ${
+            reply
+              ? `<div class="team-reply-quote"><strong>${esc(reply.role === "user" ? "You" : reply.senderName)}</strong><span>${esc((reply.content || "Attachment").slice(0, 180))}</span></div>`
+              : ""
+          }
+          ${attachments ? `<div class="team-attachments">${attachments}</div>` : ""}
+          ${
+            msg.content
+              ? `<div class="team-markdown">${renderMarkdown(msg.content, mentionNames)}</div>`
+              : msg.status === "queued" || msg.status === "sending" || msg.status === "streaming"
+                ? `<div class="team-thinking"><span></span><span></span><span></span></div>`
+                : ""
+          }
+          ${msg.error ? `<div class="msg-err">${esc(msg.error)}</div>` : ""}
+          ${
+            !isUser && (msg.status === "error" || msg.status === "needs_auth")
+              ? `<button class="btn xs" data-team-retry="${esc(msg.id)}">${ICO.refresh} Retry</button>`
+              : ""
+          }
+        </div>
+        ${reactions ? `<div class="team-reactions">${reactions}</div>` : ""}
+      </div>
+    </article>`;
+}
+
+function renderTeamStage(): string {
+  const team = getActiveTeam();
+  if (!team || !snapshot) return renderTeamEmpty();
+  const reply = teamReplyToId ? team.messages.find((msg) => msg.id === teamReplyToId) : null;
+  const mentionMatches =
+    teamMentionQuery === null
+      ? []
+      : team.members
+          .map((key) => ({ key, profile: teamProfile(team, key) }))
+          .filter(({ profile }) =>
+            profile.displayName.toLowerCase().includes(teamMentionQuery!.toLowerCase())
+          )
+          .slice(0, 8);
+  const pending = teamPendingFiles
+    .map(
+      (file, index) => `
+        <span class="team-pending-file">
+          ${file.type.startsWith("image/") ? ICO.image : ICO.fileText}
+          <span>${esc(file.name)}</span>
+          <small>${esc(formatDownloadSize(file.size))}</small>
+          <button data-team-remove-file="${index}" title="Remove" aria-label="Remove">${ICO.close}</button>
+        </span>`
+    )
+    .join("");
+  const messages =
+    team.messages.length === 0
+      ? `<div class="team-room-empty">
+           <h3>${esc(team.name)}</h3>
+           <p>Send a message to start. Without a mention, ${esc(team.orchestrator ? teamMemberName(team, team.orchestrator) : "the orchestrator")} replies and can brief the team. Type @ to mention someone.</p>
+         </div>`
+      : team.messages.map((msg) => renderTeamMessage(team, msg)).join("");
+
+  return `
+    <main class="stage team-stage">
+      <div class="team-wrap">
+        <div class="subbar team-subbar">
+          <span class="subbar-title">${ICO.users} ${esc(team.name)}</span>
+          <span class="badge">Room</span>
+          <span class="badge muted">${team.members.length} members</span>
+          <div class="team-member-stack">
+            ${team.members.slice(0, 8).map((key) => teamAvatarHtml(team, key, 26)).join("")}
+          </div>
+          <div class="spacer"></div>
+          <button class="btn sm" data-nav="tasks">${ICO.kanban} Tasks</button>
+          <button class="btn sm" data-edit-team="${esc(team.id)}">${ICO.edit} Manage team</button>
+        </div>
+        <div class="team-feed" id="team-feed">${messages}</div>
+        <div class="team-composer-shell" id="team-composer-shell">
+          ${
+            reply
+              ? `<div class="team-composer-reply">
+                   ${ICO.reply}
+                   <span><strong>Replying to ${esc(reply.role === "user" ? "You" : reply.senderName)}</strong><small>${esc((reply.content || "Attachment").slice(0, 140))}</small></span>
+                   <button id="btn-team-cancel-reply" title="Cancel reply" aria-label="Cancel reply">${ICO.close}</button>
+                 </div>`
+              : ""
+          }
+          ${pending ? `<div class="team-pending-files">${pending}</div>` : ""}
+          <div class="team-composer">
+            ${
+              mentionMatches.length
+                ? `<div class="team-mention-menu">
+                     ${mentionMatches
+                       .map(
+                         ({ key, profile }, index) => `
+                           <button class="${index === teamMentionIndex ? "active" : ""}" data-team-mention="${esc(profile.displayName)}">
+                             ${teamAvatarHtml(team, key, 28)}
+                             <span><strong style="color:${esc(profile.color)}">${esc(profile.displayName)}</strong><small>${esc(profile.role || "Team member")}</small></span>
+                           </button>`
+                       )
+                       .join("")}
+                   </div>`
+                : ""
+            }
+            <textarea id="team-input" rows="2" placeholder="Message the team…  @ to mention, Enter to send, Shift + Enter for a new line">${esc(teamDraftInput)}</textarea>
+            <div class="team-composer-bar">
+              <button class="team-composer-icon" id="btn-team-attach" title="Attach files" aria-label="Attach files">${ICO.paperclip}</button>
+              <input id="team-file-input" type="file" multiple hidden />
+              <span class="hint-text">Drop or paste files here</span>
+              <div class="spacer"></div>
+              <button class="team-send" id="btn-team-send" title="Send" aria-label="Send" ${teamSending ? "disabled" : ""}>${ICO.send}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>`;
+}
+
+function renderTeamTaskCard(team: GroupChatRecord, task: TeamTask): string {
+  const owner = task.owner ? teamProfile(team, task.owner) : null;
+  return `
+    <article class="team-task-card">
+      <div class="team-task-card-top">
+        <span class="badge ${task.priority === "high" ? "danger" : task.priority === "low" ? "muted" : ""}">${teamTaskPriorityLabel(task.priority)}</span>
+        ${task.projectTag ? `<span class="badge muted team-task-tag">${esc(task.projectTag)}</span>` : ""}
+      </div>
+      <h4>${esc(task.title)}</h4>
+      <p>${esc(task.description || "No description")}</p>
+      <div class="team-task-owner">
+        ${task.owner ? teamAvatarHtml(team, task.owner, 24) : `<span class="team-avatar fallback unassigned">?</span>`}
+        <span>${esc(owner?.displayName || "Unassigned")}</span>
+        <time>${esc(formatTeamTime(task.updatedAtMs))}</time>
+      </div>
+      <div class="team-task-actions">
+        <button class="btn xs" data-team-task-detail="${esc(task.id)}">Details</button>
+        <button class="btn xs ghost" data-team-task-edit="${esc(task.id)}">${ICO.edit} Edit</button>
+      </div>
+    </article>`;
+}
+
+function renderTasksStage(): string {
+  const team = getActiveTeam();
+  if (!team || !snapshot) return renderTeamEmpty();
+  const tasks = team.tasks || [];
+  const cancelled = tasks.filter((task) => task.status === "cancelled");
+  const columns = TEAM_TASK_COLUMNS.map((column) => {
+    const items = tasks.filter((task) => task.status === column.status);
+    return `
+      <section class="team-task-column">
+        <header><span>${column.label}</span><span class="badge muted">${items.length}</span></header>
+        <div class="team-task-list">
+          ${items.length ? items.map((task) => renderTeamTaskCard(team, task)).join("") : `<div class="team-task-empty">No tasks</div>`}
+        </div>
+      </section>`;
+  }).join("");
+  return `
+    <main class="stage team-stage">
+      <div class="team-wrap">
+        <div class="subbar team-subbar">
+          <span class="subbar-title">${ICO.kanban} ${esc(team.name)} tasks</span>
+          <span class="badge muted">${tasks.filter((task) => task.status !== "done" && task.status !== "cancelled").length} open</span>
+          <div class="spacer"></div>
+          <button class="btn sm" data-nav="team">${ICO.users} Team chat</button>
+          <button class="btn sm primary" id="btn-new-team-task">${ICO.plus} New task</button>
+        </div>
+        <div class="team-board">${columns}</div>
+        ${
+          cancelled.length
+            ? `<details class="team-cancelled">
+                 <summary>Cancelled (${cancelled.length})</summary>
+                 <div class="team-cancelled-grid">${cancelled.map((task) => renderTeamTaskCard(team, task)).join("")}</div>
+               </details>`
+            : ""
+        }
+      </div>
+    </main>`;
+}
+
+function renderHelpStage(): string {
+  return `
+    <main class="stage">
+      <div class="stage-body help-page">
+        <h2>Help</h2>
+        <p class="help-lead">Short answers for the things people usually get stuck on.</p>
+        <div class="help-grid">
+          <section><h3>Team chat</h3><p>Create a team from Team chat, add Muse accounts or external agents, and choose one Muse account as orchestrator. A message without a mention goes to the orchestrator. Type @ to mention a specific member.</p></section>
+          <section><h3>Orchestrator</h3><p>The orchestrator reads the room, replies to you, briefs teammates by mentioning them, and keeps the task board up to date. You can change the orchestrator in Manage team.</p></section>
+          <section><h3>Attachments</h3><p>Use the paperclip, drag files into the composer, or paste them. Attachments are stored locally with the team history and sent to the member who gets the turn.</p></section>
+          <section><h3>Tasks</h3><p>The orchestrator normally creates and moves tasks. Manual editing is there as a fallback. Open Details to see history, change status, or answer a task that is waiting for you.</p></section>
+          <section><h3>Accounts</h3><p>Each Muse account keeps its own isolated session. Add accounts from Accounts, then include them in a team or group chat.</p></section>
+          <section><h3>Group chats</h3><p>The original group chats are still here for parallel answers, review flow, and A2A handoff. Team chat is the room for ongoing coordination.</p></section>
+          <section><h3>Backup and sync</h3><p>Use Sync for encrypted backup and WebDAV. Team chat and tasks are local data and travel with the app backup where the backup format supports them.</p></section>
+          <section><h3>Linux</h3><p>Arch and Omarchy users can install the native package. Other distributions can use AppImage, deb, or rpm. If the window stays blank, check that WebKitGTK is installed and up to date.</p></section>
+        </div>
+      </div>
+    </main>`;
+}
+
 function renderSkillsPluginsStage(): string {
   if (!snapshot) return `<main class="stage"></main>`;
 
@@ -1644,7 +2084,7 @@ function renderSkillsPluginsStage(): string {
       return `<button class="btn xs" data-add-preset-skill="${idx}" ${exists ? "disabled" : ""}>${exists ? "✓" : "+"} ${esc(p.name)}</button>`;
     }).join("");
 
-    const groupOpts = snapshot.groupChats
+    const groupOpts = groupChatsOnly()
       .map((g) => `<option value="${esc(g.id)}">${esc(g.name)}</option>`)
       .join("");
 
@@ -1668,7 +2108,7 @@ function renderSkillsPluginsStage(): string {
             <div class="card-actions">
               <button class="btn xs primary" data-inject-skill="${esc(sk.id)}" title="Insert into the current Muse chat box">${ICO.send} Send to Muse</button>
               ${
-                snapshot!.groupChats.length > 0
+                groupChatsOnly().length > 0
                   ? `<button class="btn xs" data-attach-skill-group="${esc(sk.id)}">${ICO.plus} Add to group chat</button>`
                   : ""
               }
@@ -2187,6 +2627,171 @@ function renderModal(): string {
   if (!modal || !snapshot) return "";
 
   const modalBoxCls = modalNeedsAnim ? "modal-box animate-in" : "modal-box";
+
+  if (modal.kind === "team") {
+    const tm = modal;
+    const allMembers: MemberKey[] = [
+      ...snapshot.accounts.map((account) => ({ kind: "muse" as const, id: account.id })),
+      ...snapshot.externalAgents.map((agent) => ({ kind: (agent.kind === "openai_api" ? "api" : "cli") as MemberKind, id: agent.id })),
+    ];
+    const profileFor = (key: MemberKey): TeamMemberProfile =>
+      tm.profiles.find((profile) => memberId(profile.member) === memberId(key)) || {
+        member: key,
+        displayName: resolveMemberName(key),
+        role: "",
+        description: "",
+        color: "#2563eb",
+      };
+    const memberRows = allMembers
+      .map((key) => {
+        const checked = tm.members.some((member) => memberId(member) === memberId(key));
+        const profile = profileFor(key);
+        const fakeTeam = { memberProfiles: tm.profiles, members: tm.members, memberRoles: [] } as unknown as GroupChatRecord;
+        return `
+          <div class="team-editor-member">
+            <div class="team-editor-member-head">
+              <label>
+                <input type="checkbox" data-team-editor-member="${esc(memberId(key))}" ${checked ? "checked" : ""} />
+                ${teamAvatarHtml(fakeTeam, key, 30)}
+                <span>${esc(resolveMemberName(key))}</span>
+                <span class="badge muted">${key.kind === "muse" ? "Muse" : "External"}</span>
+              </label>
+              ${
+                key.kind === "muse"
+                  ? `<label class="hint-text"><input type="radio" name="team-orchestrator" data-team-editor-orchestrator="${esc(memberId(key))}" ${tm.orchestrator && memberId(tm.orchestrator) === memberId(key) ? "checked" : ""} ${checked ? "" : "disabled"} /> Orchestrator</label>`
+                  : ""
+              }
+            </div>
+            ${
+              checked
+                ? `<div class="team-editor-fields">
+                     <input class="input" data-team-profile-name="${esc(memberId(key))}" value="${esc(profile.displayName)}" placeholder="Display name" />
+                     <input class="input role-field" data-team-profile-role="${esc(memberId(key))}" value="${esc(profile.role)}" placeholder="Role, e.g. Frontend" />
+                     <input class="team-color-input" type="color" data-team-profile-color="${esc(memberId(key))}" value="${esc(profile.color)}" title="Bubble color" />
+                     <input class="input wide" data-team-profile-description="${esc(memberId(key))}" value="${esc(profile.description)}" placeholder="Short description for the team" />
+                   </div>`
+                : ""
+            }
+          </div>`;
+      })
+      .join("");
+    return `
+      <div class="modal-backdrop" id="modal-backdrop">
+        <div class="${modalBoxCls}" style="max-width:760px">
+          <div class="modal-head"><span>${ICO.users} ${tm.editingId ? "Manage team" : "Create team"}</span><button class="icon-op" id="btn-close-modal">${ICO.close}</button></div>
+          <div class="modal-body">
+            <div class="field"><label>Team name</label><input id="m-team-name" class="input" value="${esc(tm.name)}" placeholder="e.g. Product team" /></div>
+            <div class="hint-text">Choose members and one Muse account as orchestrator. The orchestrator replies when you do not mention anyone and keeps the task board updated.</div>
+            <div class="team-editor-members">${memberRows || `<div class="hint-text">Add a Muse account first.</div>`}</div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn" id="btn-cancel-modal">Cancel</button>
+            <button class="btn primary" id="btn-save-team">${tm.editingId ? "Save team" : "Create team"}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  if (modal.kind === "team_task") {
+    const tt = modal;
+    const team = teams().find((item) => item.id === tt.teamId);
+    const ownerOptions = [
+      `<option value="" ${tt.owner ? "" : "selected"}>Unassigned</option>`,
+      ...(team?.members || []).map((key) => {
+        const value = memberId(key);
+        return `<option value="${esc(value)}" ${tt.owner === value ? "selected" : ""}>${esc(team ? teamMemberName(team, key) : resolveMemberName(key))}</option>`;
+      }),
+    ].join("");
+    const statusOptions = [...TEAM_TASK_COLUMNS, { status: "cancelled" as TeamTaskStatus, label: "Cancelled" }]
+      .map((item) => `<option value="${item.status}" ${tt.status === item.status ? "selected" : ""}>${item.label}</option>`)
+      .join("");
+    return `
+      <div class="modal-backdrop" id="modal-backdrop">
+        <div class="${modalBoxCls}" style="max-width:620px">
+          <div class="modal-head"><span>${ICO.kanban} ${tt.editingId ? "Edit task" : "New task"}</span><button class="icon-op" id="btn-close-modal">${ICO.close}</button></div>
+          <div class="modal-body">
+            <div class="field"><label>Title</label><input id="m-task-title" class="input" value="${esc(tt.title)}" placeholder="What needs to be done?" /></div>
+            <div class="field"><label>Description</label><textarea id="m-task-description" class="textarea" rows="5" placeholder="Context, acceptance criteria, links…">${esc(tt.description)}</textarea></div>
+            <div class="field-row">
+              <div class="field" style="flex:1"><label>Owner</label><select id="m-task-owner" class="select">${ownerOptions}</select></div>
+              <div class="field" style="flex:1"><label>Status</label><select id="m-task-status" class="select">${statusOptions}</select></div>
+            </div>
+            <div class="field-row">
+              <div class="field" style="flex:1"><label>Priority</label><select id="m-task-priority" class="select">
+                <option value="low" ${tt.priority === "low" ? "selected" : ""}>Low</option>
+                <option value="normal" ${tt.priority === "normal" ? "selected" : ""}>Normal</option>
+                <option value="high" ${tt.priority === "high" ? "selected" : ""}>High</option>
+              </select></div>
+              <div class="field" style="flex:1"><label>Project tag</label><input id="m-task-project" class="input" value="${esc(tt.projectTag)}" placeholder="Optional" /></div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            ${tt.editingId ? `<button class="btn danger" id="btn-delete-team-task">${ICO.trash} Delete</button><div class="spacer"></div>` : ""}
+            <button class="btn" id="btn-cancel-modal">Cancel</button>
+            <button class="btn primary" id="btn-save-team-task">${tt.editingId ? "Save task" : "Create task"}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  if (modal.kind === "team_task_detail") {
+    const td = modal;
+    const team = teams().find((item) => item.id === td.teamId);
+    const task = team?.tasks?.find((item) => item.id === td.taskId);
+    if (!team || !task) return "";
+    const activity = (team.taskActivity || [])
+      .filter((item) => item.taskId === task.id)
+      .slice()
+      .reverse();
+    const statusButtons = [...TEAM_TASK_COLUMNS, { status: "cancelled" as TeamTaskStatus, label: "Cancelled" }]
+      .map(
+        (item) =>
+          `<button class="btn xs ${task.status === item.status ? "primary" : ""}" data-team-task-status="${item.status}">${item.label}</button>`
+      )
+      .join("");
+    return `
+      <div class="modal-backdrop" id="modal-backdrop">
+        <div class="${modalBoxCls}" style="max-width:700px">
+          <div class="modal-head"><span>${ICO.kanban} Task details</span><button class="icon-op" id="btn-close-modal">${ICO.close}</button></div>
+          <div class="modal-body">
+            <div>
+              <h3 style="margin:0 0 7px;font-size:19px">${esc(task.title)}</h3>
+              <div class="team-markdown">${renderMarkdown(task.description || "No description")}</div>
+            </div>
+            <div class="task-detail-grid">
+              <div class="task-detail-item"><small>Status</small><strong>${teamTaskStatusLabel(task.status)}</strong></div>
+              <div class="task-detail-item"><small>Owner</small><strong>${esc(task.owner ? teamMemberName(team, task.owner) : "Unassigned")}</strong></div>
+              <div class="task-detail-item"><small>Priority</small><strong>${teamTaskPriorityLabel(task.priority)}</strong></div>
+              <div class="task-detail-item"><small>Project</small><strong>${esc(task.projectTag || "—")}</strong></div>
+              <div class="task-detail-item"><small>Created by</small><strong>${esc(task.createdByName || "—")}</strong></div>
+              <div class="task-detail-item"><small>Created</small><strong>${esc(new Date(task.createdAtMs).toLocaleString())}</strong></div>
+              <div class="task-detail-item"><small>Updated</small><strong>${esc(new Date(task.updatedAtMs).toLocaleString())}</strong></div>
+              <div class="task-detail-item"><small>Completed</small><strong>${task.completedAtMs ? esc(new Date(task.completedAtMs).toLocaleString()) : "—"}</strong></div>
+            </div>
+            <div class="field"><label>Move to</label><div class="field-row" style="flex-wrap:wrap">${statusButtons}</div></div>
+            ${
+              task.status === "waiting_user"
+                ? `<div class="field"><label>Your answer</label>
+                     <textarea id="m-task-answer" class="textarea" rows="4" placeholder="Answer the owner. This also posts in team chat and mentions them.">${esc(td.answer)}</textarea>
+                     <button class="btn primary" id="btn-answer-team-task" style="align-self:flex-start">${ICO.send} Send answer</button>
+                   </div>`
+                : ""
+            }
+            <div class="field"><label>History</label>
+              <div class="task-activity">
+                ${activity.length ? activity.map((item) => `<div class="task-activity-item"><time>${esc(formatTeamTime(item.createdAtMs))}</time><span><strong>${esc(item.actorName)}</strong> ${esc(item.summary)}</span></div>`).join("") : `<div class="hint-text">No history yet.</div>`}
+              </div>
+            </div>
+          </div>
+          <div class="modal-foot">
+            <button class="btn danger" id="btn-detail-cancel-task">Cancel task</button>
+            <div class="spacer"></div>
+            <button class="btn" data-team-task-edit="${esc(task.id)}">${ICO.edit} Edit</button>
+            <button class="btn primary" id="btn-cancel-modal">Done</button>
+          </div>
+        </div>
+      </div>`;
+  }
 
   if (modal.kind === "relay") {
     const rm = modal;
@@ -3224,6 +3829,9 @@ function render(): void {
   if (miniMode) stageHtml = `<main class="stage"></main>`;
   else if (snapshot.activeSection === "dashboard") stageHtml = renderDashboardStage();
   else if (snapshot.activeSection === "accounts") stageHtml = renderAccountsStage();
+  else if (snapshot.activeSection === "team") stageHtml = renderTeamStage();
+  else if (snapshot.activeSection === "tasks") stageHtml = renderTasksStage();
+  else if (snapshot.activeSection === "help") stageHtml = renderHelpStage();
   else if (snapshot.activeSection === "groups") stageHtml = renderGroupStage();
   else if (snapshot.activeSection === "skills_plugins") stageHtml = renderSkillsPluginsStage();
   else if (snapshot.activeSection === "sync") stageHtml = renderSyncStage();
@@ -3254,6 +3862,8 @@ function render(): void {
   if (nextStage && prevStageScroll > 0) nextStage.scrollTop = prevStageScroll;
   const feed = document.getElementById("chat-feed");
   if (feed) feed.scrollTop = feed.scrollHeight;
+  const teamFeed = document.getElementById("team-feed");
+  if (teamFeed) teamFeed.scrollTop = teamFeed.scrollHeight;
 }
 
 // ------------------------------------------------------------------ Event Binding
@@ -3296,6 +3906,90 @@ function openNewSkillModal(): Promise<void> {
   });
 }
 
+function defaultTeamProfiles(members: MemberKey[]): TeamMemberProfile[] {
+  const colors = ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#0891b2", "#dc2626", "#4f46e5"];
+  return members.map((member, index) => ({
+    member,
+    displayName: resolveMemberName(member),
+    role: "",
+    description: "",
+    color: colors[index % colors.length],
+  }));
+}
+
+function openCreateTeamModal(): Promise<void> {
+  const members = snapshot?.accounts.slice(0, 6).map((account) => ({ kind: "muse" as const, id: account.id })) || [];
+  return openModal({
+    kind: "team",
+    editingId: null,
+    name: "",
+    members,
+    orchestrator: members[0] || null,
+    profiles: defaultTeamProfiles(members),
+  });
+}
+
+function openEditTeamModal(team: GroupChatRecord): Promise<void> {
+  return openModal({
+    kind: "team",
+    editingId: team.id,
+    name: team.name,
+    members: [...team.members],
+    orchestrator: team.orchestrator || team.members.find((member) => member.kind === "muse") || null,
+    profiles: team.members.map((member) => ({ ...teamProfile(team, member) })),
+  });
+}
+
+function openTeamTaskModal(team: GroupChatRecord, task?: TeamTask): Promise<void> {
+  return openModal({
+    kind: "team_task",
+    teamId: team.id,
+    editingId: task?.id || null,
+    title: task?.title || "",
+    description: task?.description || "",
+    owner: task?.owner ? memberId(task.owner) : "",
+    status: task?.status || "backlog",
+    priority: task?.priority || "normal",
+    projectTag: task?.projectTag || "",
+  });
+}
+
+function parseMemberId(value: string): MemberKey | null {
+  const index = value.indexOf(":");
+  if (index < 1) return null;
+  return { kind: value.slice(0, index) as MemberKind, id: value.slice(index + 1) };
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function syncTeamEditorInputs(): void {
+  if (modal?.kind !== "team") return;
+  modal.name = (document.getElementById("m-team-name") as HTMLInputElement | null)?.value ?? modal.name;
+  for (const profile of modal.profiles) {
+    const id = memberId(profile.member);
+    profile.displayName =
+      document.querySelector<HTMLInputElement>(`[data-team-profile-name="${CSS.escape(id)}"]`)?.value ??
+      profile.displayName;
+    profile.role =
+      document.querySelector<HTMLInputElement>(`[data-team-profile-role="${CSS.escape(id)}"]`)?.value ??
+      profile.role;
+    profile.description =
+      document.querySelector<HTMLInputElement>(`[data-team-profile-description="${CSS.escape(id)}"]`)?.value ??
+      profile.description;
+    profile.color =
+      document.querySelector<HTMLInputElement>(`[data-team-profile-color="${CSS.escape(id)}"]`)?.value ??
+      profile.color;
+  }
+}
+
 function bindEvents(): void {
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((el) => {
     el.onclick = () => {
@@ -3310,6 +4004,376 @@ function bindEvents(): void {
       const url = el.dataset.openUrl;
       if (url) void runAction(() => api.openExternalUrl(url));
     };
+  });
+
+  document.getElementById("btn-new-team")?.addEventListener("click", () => void openCreateTeamModal());
+  document.getElementById("btn-empty-team")?.addEventListener("click", () => void openCreateTeamModal());
+  document.querySelectorAll<HTMLElement>("[data-select-team]").forEach((el) => {
+    el.onclick = () => {
+      teamDraftInput = "";
+      teamReplyToId = null;
+      teamPendingFiles = [];
+      void runAction(() => api.selectTeam(el.dataset.selectTeam!));
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-edit-team]").forEach((el) => {
+    el.onclick = (event) => {
+      event.stopPropagation();
+      const team = teams().find((item) => item.id === el.dataset.editTeam);
+      if (team) void openEditTeamModal(team);
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-delete-team]").forEach((el) => {
+    el.onclick = (event) => {
+      event.stopPropagation();
+      if (!confirm("Delete this team, its room history, tasks, and local attachments?")) return;
+      void runAction(() => api.deleteTeam(el.dataset.deleteTeam!));
+    };
+  });
+
+  document.querySelectorAll<HTMLInputElement>("[data-team-editor-member]").forEach((input) => {
+    input.onchange = () => {
+      if (modal?.kind !== "team") return;
+      syncTeamEditorInputs();
+      const key = parseMemberId(input.dataset.teamEditorMember!);
+      if (!key) return;
+      if (input.checked) {
+        if (!modal.members.some((member) => memberId(member) === memberId(key))) modal.members.push(key);
+        if (!modal.profiles.some((profile) => memberId(profile.member) === memberId(key))) {
+          modal.profiles.push(defaultTeamProfiles([key])[0]);
+        }
+        if (!modal.orchestrator && key.kind === "muse") modal.orchestrator = key;
+      } else {
+        modal.members = modal.members.filter((member) => memberId(member) !== memberId(key));
+        if (modal.orchestrator && memberId(modal.orchestrator) === memberId(key)) {
+          modal.orchestrator = modal.members.find((member) => member.kind === "muse") || null;
+        }
+      }
+      render();
+    };
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-team-editor-orchestrator]").forEach((input) => {
+    input.onchange = () => {
+      if (modal?.kind !== "team") return;
+      syncTeamEditorInputs();
+      modal.orchestrator = parseMemberId(input.dataset.teamEditorOrchestrator!);
+      render();
+    };
+  });
+  document.getElementById("btn-save-team")?.addEventListener("click", () => {
+    if (modal?.kind !== "team") return;
+    syncTeamEditorInputs();
+    const current = modal;
+    if (!current.name.trim()) return showToast("Give the team a name first.", true);
+    if (!current.members.length) return showToast("Choose at least one team member.", true);
+    if (!current.orchestrator) return showToast("Choose a Muse account as orchestrator.", true);
+    void runAction(async () => {
+      if (current.editingId) {
+        await api.updateTeam({
+          teamId: current.editingId,
+          name: current.name.trim(),
+          members: current.members,
+          orchestrator: current.orchestrator!,
+          memberProfiles: current.profiles.filter((profile) =>
+            current.members.some((member) => memberId(member) === memberId(profile.member))
+          ),
+        });
+      } else {
+        await api.createTeam({
+          name: current.name.trim(),
+          members: current.members,
+          orchestrator: current.orchestrator!,
+        });
+        const created = getActiveTeam();
+        if (created) {
+          await api.updateTeam({
+            teamId: created.id,
+            name: current.name.trim(),
+            members: current.members,
+            orchestrator: current.orchestrator!,
+            memberProfiles: current.profiles,
+          });
+        }
+      }
+      await openModal(null);
+    }, current.editingId ? "Team saved" : "Team created");
+  });
+
+  const teamInput = document.getElementById("team-input") as HTMLTextAreaElement | null;
+  const updateTeamMentionState = () => {
+    if (!teamInput) return;
+    teamDraftInput = teamInput.value;
+    const before = teamInput.value.slice(0, teamInput.selectionStart || 0);
+    const match = before.match(/(^|\s)@([^\s@]*)$/);
+    teamMentionQuery = match ? match[2] : null;
+    teamMentionIndex = 0;
+  };
+  teamInput?.addEventListener("input", () => {
+    updateTeamMentionState();
+    const start = teamInput.selectionStart;
+    render();
+    const next = document.getElementById("team-input") as HTMLTextAreaElement | null;
+    next?.focus();
+    if (next && start !== null) next.setSelectionRange(start, start);
+  });
+  teamInput?.addEventListener("keydown", (event) => {
+    const team = getActiveTeam();
+    const matches =
+      team && teamMentionQuery !== null
+        ? team.members
+            .map((key) => teamProfile(team, key))
+            .filter((profile) => profile.displayName.toLowerCase().includes(teamMentionQuery!.toLowerCase()))
+            .slice(0, 8)
+        : [];
+    if (matches.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      teamMentionIndex =
+        event.key === "ArrowDown"
+          ? (teamMentionIndex + 1) % matches.length
+          : (teamMentionIndex - 1 + matches.length) % matches.length;
+      render();
+      document.getElementById("team-input")?.focus();
+      return;
+    }
+    if (matches.length && (event.key === "Enter" || event.key === "Tab")) {
+      event.preventDefault();
+      document.querySelector<HTMLElement>(`[data-team-mention="${CSS.escape(matches[teamMentionIndex].displayName)}"]`)?.click();
+      return;
+    }
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      document.getElementById("btn-team-send")?.click();
+    }
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-mention]").forEach((el) => {
+    el.onclick = () => {
+      const input = document.getElementById("team-input") as HTMLTextAreaElement | null;
+      if (!input) return;
+      const cursor = input.selectionStart || input.value.length;
+      const before = input.value.slice(0, cursor).replace(/(^|\s)@[^\s@]*$/, `$1@${el.dataset.teamMention} `);
+      teamDraftInput = before + input.value.slice(cursor);
+      teamMentionQuery = null;
+      render();
+      const next = document.getElementById("team-input") as HTMLTextAreaElement | null;
+      next?.focus();
+      next?.setSelectionRange(before.length, before.length);
+    };
+  });
+
+  const addTeamFiles = (files: FileList | File[]) => {
+    const incoming = Array.from(files);
+    if (!incoming.length) return;
+    teamPendingFiles = [...teamPendingFiles, ...incoming].slice(0, 10);
+    render();
+    document.getElementById("team-input")?.focus();
+  };
+  document.getElementById("btn-team-attach")?.addEventListener("click", () => {
+    document.getElementById("team-file-input")?.click();
+  });
+  document.getElementById("team-file-input")?.addEventListener("change", (event) => {
+    const input = event.target as HTMLInputElement;
+    if (input.files) addTeamFiles(input.files);
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-remove-file]").forEach((el) => {
+    el.onclick = () => {
+      teamPendingFiles.splice(Number(el.dataset.teamRemoveFile), 1);
+      render();
+    };
+  });
+  const composerShell = document.getElementById("team-composer-shell");
+  composerShell?.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    document.querySelector(".team-composer")?.classList.add("drag-over");
+  });
+  composerShell?.addEventListener("dragleave", () => {
+    document.querySelector(".team-composer")?.classList.remove("drag-over");
+  });
+  composerShell?.addEventListener("drop", (event) => {
+    event.preventDefault();
+    document.querySelector(".team-composer")?.classList.remove("drag-over");
+    if (event.dataTransfer?.files.length) addTeamFiles(event.dataTransfer.files);
+  });
+  teamInput?.addEventListener("paste", (event) => {
+    const files = Array.from(event.clipboardData?.files || []);
+    if (files.length) {
+      event.preventDefault();
+      addTeamFiles(files);
+    }
+  });
+  document.getElementById("btn-team-cancel-reply")?.addEventListener("click", () => {
+    teamReplyToId = null;
+    render();
+    document.getElementById("team-input")?.focus();
+  });
+  document.getElementById("btn-team-send")?.addEventListener("click", () => {
+    const team = getActiveTeam();
+    const input = document.getElementById("team-input") as HTMLTextAreaElement | null;
+    if (!team || !input || teamSending) return;
+    const content = input.value.trim();
+    if (!content && !teamPendingFiles.length) return;
+    const files = [...teamPendingFiles];
+    const replyToId = teamReplyToId;
+    teamSending = true;
+    render();
+    void runAction(async () => {
+      const attachments = await Promise.all(
+        files.map(async (file) => ({
+          name: file.name || "pasted-file",
+          mimeType: file.type || "application/octet-stream",
+          dataBase64: await fileToBase64(file),
+        }))
+      );
+      await api.sendTeamMessage({ teamId: team.id, content, mentions: [], replyToId, attachments });
+      teamDraftInput = "";
+      teamPendingFiles = [];
+      teamReplyToId = null;
+      teamMentionQuery = null;
+    }).finally(() => {
+      teamSending = false;
+      render();
+      document.getElementById("team-input")?.focus();
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-team-reply]").forEach((el) => {
+    el.onclick = () => {
+      teamReplyToId = el.dataset.teamReply!;
+      teamOpenMenuId = null;
+      teamReactionPickerId = null;
+      render();
+      document.getElementById("team-input")?.focus();
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-copy]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      const msg = team?.messages.find((item) => item.id === el.dataset.teamCopy);
+      if (!msg) return;
+      void navigator.clipboard.writeText(msg.content).then(() => showToast("Copied"));
+      teamOpenMenuId = null;
+      render();
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-copy-code]").forEach((el) => {
+    el.onclick = () => {
+      const code = el.closest(".md-code")?.querySelector("code")?.textContent || "";
+      void navigator.clipboard.writeText(code).then(() => showToast("Code copied"));
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-menu]").forEach((el) => {
+    el.onclick = () => {
+      teamOpenMenuId = teamOpenMenuId === el.dataset.teamMenu ? null : el.dataset.teamMenu!;
+      teamReactionPickerId = null;
+      render();
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-react]").forEach((el) => {
+    el.onclick = () => {
+      teamReactionPickerId = teamReactionPickerId === el.dataset.teamReact ? null : el.dataset.teamReact!;
+      teamOpenMenuId = null;
+      render();
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-reaction]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      if (!team) return;
+      teamReactionPickerId = null;
+      void runAction(() => api.toggleTeamReaction(team.id, el.dataset.teamReaction!, el.dataset.emoji!));
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-delete-message]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      if (!team || !confirm("Delete this message from the local room history?")) return;
+      teamOpenMenuId = null;
+      void runAction(() => api.deleteTeamMessage(team.id, el.dataset.teamDeleteMessage!));
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-retry]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      if (team) void runAction(() => api.retryTeamMessage(team.id, el.dataset.teamRetry!));
+    };
+  });
+
+  document.getElementById("btn-new-team-task")?.addEventListener("click", () => {
+    const team = getActiveTeam();
+    if (team) void openTeamTaskModal(team);
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-task-detail]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      if (team) void openModal({ kind: "team_task_detail", teamId: team.id, taskId: el.dataset.teamTaskDetail!, answer: "" });
+    };
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-task-edit]").forEach((el) => {
+    el.onclick = () => {
+      const team = getActiveTeam();
+      const task = team?.tasks?.find((item) => item.id === el.dataset.teamTaskEdit);
+      if (team && task) void openTeamTaskModal(team, task);
+    };
+  });
+  document.getElementById("btn-save-team-task")?.addEventListener("click", () => {
+    if (modal?.kind !== "team_task") return;
+    const current = modal;
+    const title = (document.getElementById("m-task-title") as HTMLInputElement | null)?.value.trim() || "";
+    if (!title) return showToast("Give the task a title first.", true);
+    const payload = {
+      teamId: current.teamId,
+      title,
+      description: (document.getElementById("m-task-description") as HTMLTextAreaElement | null)?.value || "",
+      owner: parseMemberId((document.getElementById("m-task-owner") as HTMLSelectElement | null)?.value || ""),
+      status: ((document.getElementById("m-task-status") as HTMLSelectElement | null)?.value || "backlog") as TeamTaskStatus,
+      priority: ((document.getElementById("m-task-priority") as HTMLSelectElement | null)?.value || "normal") as TeamTaskPriority,
+      projectTag: (document.getElementById("m-task-project") as HTMLInputElement | null)?.value.trim() || null,
+    };
+    void runAction(async () => {
+      if (current.editingId) await api.updateTeamTask({ ...payload, taskId: current.editingId });
+      else await api.createTeamTask(payload);
+      await openModal(null);
+    }, current.editingId ? "Task saved" : "Task created");
+  });
+  document.getElementById("btn-delete-team-task")?.addEventListener("click", () => {
+    if (modal?.kind !== "team_task" || !modal.editingId) return;
+    if (!confirm("Delete this task permanently?")) return;
+    const current = modal;
+    void runAction(async () => {
+      await api.deleteTeamTask(current.teamId, current.editingId!);
+      await openModal(null);
+    }, "Task deleted");
+  });
+  document.querySelectorAll<HTMLElement>("[data-team-task-status]").forEach((el) => {
+    el.onclick = () => {
+      if (modal?.kind !== "team_task_detail") return;
+      const current = modal;
+      void runAction(() =>
+        api.updateTeamTask({
+          teamId: current.teamId,
+          taskId: current.taskId,
+          status: el.dataset.teamTaskStatus as TeamTaskStatus,
+        })
+      );
+    };
+  });
+  document.getElementById("btn-detail-cancel-task")?.addEventListener("click", () => {
+    if (modal?.kind !== "team_task_detail") return;
+    if (!confirm("Cancel this task? It will move to the cancelled list.")) return;
+    const current = modal;
+    void runAction(() =>
+      api.updateTeamTask({ teamId: current.teamId, taskId: current.taskId, status: "cancelled" })
+    );
+  });
+  document.getElementById("btn-answer-team-task")?.addEventListener("click", () => {
+    if (modal?.kind !== "team_task_detail") return;
+    const current = modal;
+    const answer = (document.getElementById("m-task-answer") as HTMLTextAreaElement | null)?.value.trim() || "";
+    if (!answer) return showToast("Write your answer first.", true);
+    void runAction(async () => {
+      await api.answerTeamTask({ teamId: current.teamId, taskId: current.taskId, answer });
+      await openModal(null);
+      await api.setSection("team");
+    }, "Answer sent to the team");
   });
 
   document.getElementById("btn-back-workspace")?.addEventListener("click", () => {
@@ -3608,6 +4672,12 @@ function bindEvents(): void {
   document.getElementById("btn-top-primary-cta")?.addEventListener("click", () => {
     const sec = snapshot?.activeSection ?? "accounts";
     if (sec === "accounts") void openAddAccountModal();
+    else if (sec === "team") void openCreateTeamModal();
+    else if (sec === "tasks") {
+      const team = getActiveTeam();
+      if (team) void openTeamTaskModal(team);
+      else void openCreateTeamModal();
+    }
     else if (sec === "groups") void openCreateGroupModal();
     else if (sec === "skills_plugins") {
       if (skillsTab === "skills") void openNewSkillModal();

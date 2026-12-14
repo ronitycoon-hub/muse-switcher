@@ -140,6 +140,92 @@ pub struct GroupMemberRole {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TeamMemberProfile {
+  pub member: MemberKey,
+  #[serde(default)]
+  pub display_name: String,
+  #[serde(default)]
+  pub role: String,
+  #[serde(default)]
+  pub description: String,
+  #[serde(default)]
+  pub color: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamReaction {
+  pub emoji: String,
+  pub actor: Option<MemberKey>,
+  #[serde(default)]
+  pub actor_name: String,
+  #[serde(default = "now_ms")]
+  pub created_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamAttachment {
+  pub id: String,
+  pub name: String,
+  #[serde(default)]
+  pub mime_type: String,
+  #[serde(default)]
+  pub size_bytes: i64,
+  #[serde(default)]
+  pub path: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub preview_data_url: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamTask {
+  pub id: String,
+  pub title: String,
+  #[serde(default)]
+  pub description: String,
+  #[serde(default = "default_task_status")]
+  pub status: String,
+  pub owner: Option<MemberKey>,
+  pub created_by: Option<MemberKey>,
+  #[serde(default)]
+  pub created_by_name: String,
+  #[serde(default = "default_task_priority")]
+  pub priority: String,
+  pub project_tag: Option<String>,
+  #[serde(default = "now_ms")]
+  pub created_at_ms: i64,
+  #[serde(default = "now_ms")]
+  pub updated_at_ms: i64,
+  pub completed_at_ms: Option<i64>,
+}
+
+fn default_task_status() -> String {
+  "backlog".to_string()
+}
+fn default_task_priority() -> String {
+  "normal".to_string()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamTaskActivity {
+  pub id: String,
+  pub task_id: String,
+  #[serde(default)]
+  pub r#type: String,
+  pub actor: Option<MemberKey>,
+  #[serde(default)]
+  pub actor_name: String,
+  #[serde(default)]
+  pub summary: String,
+  #[serde(default = "now_ms")]
+  pub created_at_ms: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct GroupChatMessage {
   pub id: String,
   pub role: String,
@@ -158,6 +244,14 @@ pub struct GroupChatMessage {
   #[serde(default)]
   pub hop_depth: i32,
   pub auto_routed_channel: Option<String>,
+  #[serde(default)]
+  pub reply_to_id: Option<String>,
+  #[serde(default)]
+  pub mentions: Vec<MemberKey>,
+  #[serde(default)]
+  pub reactions: Vec<TeamReaction>,
+  #[serde(default)]
+  pub attachments: Vec<TeamAttachment>,
 }
 
 fn default_done() -> String {
@@ -187,6 +281,14 @@ pub struct GroupChatRecord {
   pub max_relay_hops: i32,
   #[serde(default)]
   pub thread_bindings: HashMap<String, String>,
+  #[serde(default)]
+  pub orchestrator: Option<MemberKey>,
+  #[serde(default)]
+  pub member_profiles: Vec<TeamMemberProfile>,
+  #[serde(default)]
+  pub tasks: Vec<TeamTask>,
+  #[serde(default)]
+  pub task_activity: Vec<TeamTaskActivity>,
 }
 
 fn default_parallel() -> String {
