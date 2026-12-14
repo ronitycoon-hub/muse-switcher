@@ -1,0 +1,53 @@
+# Maintainer: Wisnu Rafi Hidayaturrahma
+pkgname=muse-switcher
+pkgver=1.8.1
+pkgrel=1
+pkgdesc="Multi-account client for Meta Muse"
+arch=('x86_64')
+url="https://github.com/wisnurafi/muse-switcher"
+license=('MIT')
+depends=('webkit2gtk-4.1' 'gtk3' 'libayatana-appindicator' 'librsvg')
+options=('!lto' '!debug')
+makedepends=('rust' 'nodejs' 'npm' 'git' 'pkgconf')
+
+# CI can point this at the checkout it already has. A normal makepkg run
+# downloads the matching release tag instead.
+if [[ -n "${MUSE_SWITCHER_LOCAL_SOURCE:-}" ]]; then
+  source=()
+  sha256sums=()
+  _source_dir="$MUSE_SWITCHER_LOCAL_SOURCE"
+else
+  source=("git+https://github.com/wisnurafi/muse-switcher.git#tag=v$pkgver")
+  sha256sums=('SKIP')
+  _source_dir="$srcdir/muse-switcher"
+fi
+
+build() {
+  cd "$_source_dir"
+  npm ci
+  npm run build:ui
+  npm run build:mobile
+  cd windows
+  npx --yes @tauri-apps/cli@2 build --config ../linux/tauri.conf.json --no-bundle
+}
+
+package() {
+  cd "$_source_dir"
+  install -Dm755 windows/src-tauri/target/release/muse-switcher \
+    "$pkgdir/usr/bin/muse-switcher"
+  install -Dm644 linux/muse-switcher.desktop \
+    "$pkgdir/usr/share/applications/muse-switcher.desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+
+  install -Dm644 windows/src-tauri/icons/32x32.png \
+    "$pkgdir/usr/share/icons/hicolor/32x32/apps/muse-switcher.png"
+  install -Dm644 windows/src-tauri/icons/128x128.png \
+    "$pkgdir/usr/share/icons/hicolor/128x128/apps/muse-switcher.png"
+  install -Dm644 windows/src-tauri/icons/128x128@2x.png \
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/muse-switcher.png"
+  install -Dm644 windows/src-tauri/icons/icon.png \
+    "$pkgdir/usr/share/icons/hicolor/512x512/apps/muse-switcher.png"
+
+  install -d "$pkgdir/usr/share/muse-switcher/mobile"
+  cp -a dist-mobile/. "$pkgdir/usr/share/muse-switcher/mobile/"
+}

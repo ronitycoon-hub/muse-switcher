@@ -998,8 +998,8 @@ function renderAccountCard(acc: MuseAccountRecord, idx: number): string {
   `;
 }
 
-const GITHUB_REPO_URL = "https://github.com/fallahibagaskara/muse-switcher";
-const GITHUB_ISSUE_URL = "https://github.com/fallahibagaskara/muse-switcher/issues/new";
+const GITHUB_REPO_URL = "https://github.com/wisnurafi/muse-switcher";
+const GITHUB_ISSUE_URL = "https://github.com/wisnurafi/muse-switcher/issues/new";
 
 function renderSidebarCommunityBanner(): string {
   return `
@@ -1021,12 +1021,24 @@ function isWinPlatform(): boolean {
   return snapshot?.platform === "win32";
 }
 
+function isLinuxPlatform(): boolean {
+  return snapshot?.platform === "linux";
+}
+
 function modKeyLabel(): string {
-  return isWinPlatform() ? "Ctrl+" : "⌘";
+  return isWinPlatform() || isLinuxPlatform() ? "Ctrl+" : "⌘";
 }
 
 function revealInFolderLabel(): string {
-  return isWinPlatform() ? "Show in Explorer" : "Show in Finder";
+  if (isWinPlatform()) return "Show in Explorer";
+  if (isLinuxPlatform()) return "Show in file manager";
+  return "Show in Finder";
+}
+
+function platformRuntimeLabel(): string {
+  if (isWinPlatform()) return "Native Windows Tauri + WebView2";
+  if (isLinuxPlatform()) return "Native Linux Tauri + WebKitGTK";
+  return "Native macOS AppKit + WKWebView";
 }
 
 function renderSidebar(): string {
@@ -1971,7 +1983,7 @@ function renderSettingsStage(): string {
           <div class="canvas-header">
             <div>
               <h1>${t("settingsTitle", languagePref)}</h1>
-              <p>Muse Switcher v${esc(snapshot.appVersion)} · ${isWinPlatform() ? "Native Windows Tauri + WebView2" : "Native macOS AppKit + WKWebView"}</p>
+              <p>Muse Switcher v${esc(snapshot.appVersion)} · ${platformRuntimeLabel()}</p>
             </div>
           </div>
           ${noticeHtml}
@@ -2068,7 +2080,7 @@ function renderSettingsStage(): string {
             </div>
             <div class="toggle-row">
               <div>
-                <strong>Background task & authorization alerts (macOS notifications)</strong>
+                <strong>Background task & authorization alerts (system notifications)</strong>
                 <small>Sends a system notification when a background or minimized Muse account finishes replying or is awaiting authorization — click to jump straight to that account.</small>
               </div>
               <input type="checkbox" class="switch" id="set-desktop-notify" ${st.desktopNotifications !== false ? "checked" : ""} />

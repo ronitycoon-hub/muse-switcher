@@ -11,7 +11,8 @@
     "build:dmg": "bash scripts/build-dmg.sh",
     "build:win": "npm run build:ui && cd windows && npx --yes @tauri-apps/cli@2 build --bundles nsis",
     "start": "npm run build:app && open \"dist/Muse Switcher.app\"",
-    "test": "tsc -p tsconfig.tests.json && node --test dist-tests/tests/*.test.js"
+    "test": "tsc -p tsconfig.tests.json && node --test dist-tests/tests/*.test.js",
+    "build:linux": "npm run build:ui && npm run build:mobile && cd windows && npx --yes @tauri-apps/cli@2 build --config ../linux/tauri.conf.json --bundles deb,rpm,appimage"
   },
   "keywords": [
     "muse",
@@ -22,7 +23,10 @@
     "plugins",
     "macos",
     "swift",
-    "wkwebview"
+    "wkwebview",
+    "linux",
+    "arch-linux",
+    "tauri"
   ],
   "license": "MIT",
   "devDependencies": {

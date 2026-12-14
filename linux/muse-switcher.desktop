@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Muse Switcher
+Comment=Multi-account client for Meta Muse
+Exec=muse-switcher
+Icon=muse-switcher
+Terminal=false
+Categories=Utility;Network;
+StartupWMClass=muse-switcher

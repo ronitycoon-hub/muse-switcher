@@ -151,7 +151,14 @@ impl AppManager {
       serde_json::to_string_pretty(&st.store.site_adapter_overrides).unwrap_or_default()
     };
     ManagerSnapshot {
-      platform: if cfg!(windows) { "win32" } else { "darwin" }.into(),
+      platform: if cfg!(windows) {
+        "win32"
+      } else if cfg!(target_os = "linux") {
+        "linux"
+      } else {
+        "darwin"
+      }
+      .into(),
       app_version: st.update_state.current_version.clone(),
       active_section: st.active_section.clone(),
       accounts: st.store.accounts.clone(),
@@ -2872,11 +2879,11 @@ impl AppManager {
             .download_url
             .clone()
             .filter(|u| !u.is_empty())
-            .ok_or("当前 Release 暂未包含 Windows 安装包，请点「前往 GitHub」手动下载")?;
+            .ok_or("当前 Release 暂未包含适用于此系统的安装包，请点「前往 GitHub」手动下载")?;
           let sz = st.update_state.asset_size;
           st.update_state.status = "downloading".into();
           st.update_state.progress = 0.05;
-          st.update_state.message = Some("正在下载 Windows 安装包…".into());
+          st.update_state.message = Some("正在下载更新包…".into());
           (url, sz)
         };
         self.emit_snapshot(app).await;

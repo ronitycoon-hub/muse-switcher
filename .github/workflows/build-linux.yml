@@ -1,0 +1,185 @@
+name: Build Linux Client
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach Linux packages to"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "src/**"
+      - "windows/src-tauri/**"
+      - "linux/**"
+      - "windows/src-tauri/icons/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-linux.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "windows/src-tauri/**"
+      - "linux/**"
+      - "windows/src-tauri/icons/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-linux.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-packages:
+    name: AppImage, deb, and rpm
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust build cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: windows/src-tauri
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - name: Test shared code
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Build Linux packages
+        run: npm run build:linux
+
+      - name: Collect packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          ver="$(node -p "require('./package.json').version")"
+          mkdir -p dist-linux
+          bundle="windows/src-tauri/target/release/bundle"
+          appimage="$(find "$bundle/appimage" -maxdepth 1 -name '*.AppImage' -print -quit)"
+          deb="$(find "$bundle/deb" -maxdepth 1 -name '*.deb' -print -quit)"
+          rpm="$(find "$bundle/rpm" -maxdepth 1 -name '*.rpm' -print -quit)"
+          test -n "$appimage"
+          test -n "$deb"
+          test -n "$rpm"
+          cp "$appimage" "dist-linux/Muse-Switcher-$ver-Linux-x64.AppImage"
+          cp "$deb" "dist-linux/Muse-Switcher-$ver-Linux-x64.deb"
+          cp "$rpm" "dist-linux/Muse-Switcher-$ver-Linux-x64.rpm"
+          cd dist-linux
+          sha256sum Muse-Switcher-* > SHA256SUMS-linux.txt
+          ls -lh
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-switcher-linux-x64
+          path: dist-linux/*
+          if-no-files-found: error
+
+      - name: Attach packages to GitHub Release
+        if: github.ref_type == 'tag' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "Muse Switcher $RELEASE_TAG" \
+              --notes "Muse Switcher $RELEASE_TAG"
+          fi
+          gh release upload "$RELEASE_TAG" dist-linux/* --clobber
+
+  arch-package:
+    name: Arch Linux package
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel \
+            rust \
+            nodejs \
+            npm \
+            git \
+            pkgconf \
+            webkit2gtk-4.1 \
+            gtk3 \
+            libayatana-appindicator \
+            librsvg
+
+      - name: Build Arch package
+        shell: bash
+        run: |
+          set -euo pipefail
+          useradd -m builder
+          cp -a "$GITHUB_WORKSPACE" /tmp/muse-switcher-src
+          chown -R builder:builder /tmp/muse-switcher-src
+          su builder -c 'cd /tmp/muse-switcher-src/linux && MUSE_SWITCHER_LOCAL_SOURCE=/tmp/muse-switcher-src makepkg --noconfirm --cleanbuild'
+          ver="$(node -p "require('/tmp/muse-switcher-src/package.json').version")"
+          mkdir -p dist-arch
+          pkg="$(find /tmp/muse-switcher-src/linux -maxdepth 1 -name 'muse-switcher-[0-9]*.pkg.tar.zst' -print -quit)"
+          test -n "$pkg"
+          cp "$pkg" "dist-arch/Muse-Switcher-$ver-Linux-x64.pkg.tar.zst"
+          cd dist-arch
+          sha256sum Muse-Switcher-* > SHA256SUMS-arch.txt
+          ls -lh
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-switcher-arch-x64
+          path: dist-arch/*
+          if-no-files-found: error
+
+      - name: Attach Arch package to GitHub Release
+        if: github.ref_type == 'tag' || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pacman -Sy --noconfirm --needed github-cli
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --title "Muse Switcher $RELEASE_TAG" \
+              --notes "Muse Switcher $RELEASE_TAG"
+          fi
+          gh release upload "$RELEASE_TAG" dist-arch/* --clobber

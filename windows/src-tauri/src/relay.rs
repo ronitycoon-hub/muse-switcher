@@ -80,6 +80,14 @@ fn resolve_mobile_dist_dir(app: &AppHandle) -> PathBuf {
       return cand;
     }
   }
+  for cand in [
+    PathBuf::from("/usr/share/muse-switcher/mobile"),
+    PathBuf::from("/usr/lib/muse-switcher/mobile"),
+  ] {
+    if cand.join("index.html").exists() {
+      return cand;
+    }
+  }
   if let Ok(cwd) = std::env::current_dir() {
     for rel in ["dist-mobile", "../dist-mobile", "docs/mobile", "../docs/mobile"] {
       let cand = cwd.join(rel);
