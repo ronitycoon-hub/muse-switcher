@@ -8,7 +8,7 @@ use std::process::Command;
 use std::time::Duration;
 
 const GITHUB_RELEASE_API: &str =
-  "https://api.github.com/repos/fallahibagaskara/muse-switcher/releases/latest";
+  "https://api.github.com/repos/wisnurafi/muse-switcher/releases/latest";
 
 fn compare_semver(a: &str, b: &str) -> std::cmp::Ordering {
   let parse = |s: &str| -> Vec<u32> {
@@ -36,7 +36,13 @@ pub async fn fetch_latest_github_release(current_version: &str) -> UpdateState {
   st.checked_at_ms = Some(now_ms());
   let client = match reqwest::Client::builder()
     .timeout(Duration::from_secs(15))
-    .user_agent("Muse-Switcher-Windows")
+    .user_agent(if cfg!(windows) {
+      "Muse-Switcher-Windows"
+    } else if cfg!(target_os = "linux") {
+      "Muse-Switcher-Linux"
+    } else {
+      "Muse-Switcher"
+    })
     .build()
   {
     Ok(c) => c,
@@ -79,21 +85,23 @@ pub async fn fetch_latest_github_release(current_version: &str) -> UpdateState {
   let mut asset_name: Option<String> = None;
   let mut asset_size: Option<i64> = None;
   if let Some(assets) = val.get("assets").and_then(|a| a.as_array()) {
-    let pick = assets
-      .iter()
-      .find(|a| {
-        let n = a.get("name").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
-        n.ends_with(".exe") && (n.contains("windows") || n.contains("setup"))
-      })
-      .or_else(|| {
-        assets.iter().find(|a| {
-          a.get("name")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_lowercase()
-            .ends_with(".exe")
-        })
-      });
+    let wanted_ext = if cfg!(windows) {
+      ".exe"
+    } else if cfg!(target_os = "linux") {
+      ".appimage"
+    } else {
+      ".dmg"
+    };
+    let pick = assets.iter().find(|a| {
+      let n = a
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_lowercase();
+      n.ends_with(wanted_ext)
+        && (!cfg!(windows) || n.contains("windows") || n.contains("setup"))
+        && (!cfg!(target_os = "linux") || n.contains("linux"))
+    });
     if let Some(a) = pick {
       dl_url = a.get("browser_download_url").and_then(|v| v.as_str()).map(String::from);
       asset_name = a.get("name").and_then(|v| v.as_str()).map(String::from);
@@ -131,7 +139,8 @@ pub async fn download_and_launch_windows_installer<F>(
 where
   F: FnMut(f64, String),
 {
-  let out_path = std::env::temp_dir().join(format!("Muse-Switcher-Update-{}.exe", now_ms()));
+  let ext = if cfg!(windows) { "exe" } else { "AppImage" };
+  let out_path = std::env::temp_dir().join(format!("Muse-Switcher-Update-{}.{ext}", now_ms()));
   let mut last_err = String::from("下载更新包失败");
   let mut downloaded_ok = false;
 
@@ -144,7 +153,13 @@ where
     let client = match reqwest::Client::builder()
       .timeout(Duration::from_secs(300))
       .http1_only()
-      .user_agent("Muse-Switcher-Windows")
+      .user_agent(if cfg!(windows) {
+        "Muse-Switcher-Windows"
+      } else if cfg!(target_os = "linux") {
+        "Muse-Switcher-Linux"
+      } else {
+        "Muse-Switcher"
+      })
       .build()
     {
       Ok(c) => c,
@@ -190,7 +205,7 @@ where
             0.5
           };
           let mb = (downloaded as f64) / (1024.0 * 1024.0);
-          on_progress(prog, format!("正在下载 Windows 安装包（{mb:.1} MB）…"));
+          on_progress(prog, format!("正在下载更新包（{mb:.1} MB）…"));
         }
         Err(e) => {
           stream_err = Some(format!("下载中断：{e}"));
@@ -215,6 +230,11 @@ where
     return Err(last_err);
   }
   on_progress(1.0, "正在启动安装程序…".into());
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(&out_path, std::fs::Permissions::from_mode(0o755));
+  }
   Command::new(&out_path)
     .spawn()
     .map_err(|e| format!("无法启动安装程序：{e}"))?;

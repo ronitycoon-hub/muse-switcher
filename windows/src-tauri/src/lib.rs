@@ -152,6 +152,6 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![muse_dispatch])
     .build(tauri::generate_context!())
-    .expect("error while building Muse Switcher Windows app")
+    .expect("error while building Muse Switcher")
     .run(|_, _| {});
 }
