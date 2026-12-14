@@ -579,8 +579,13 @@ export function applyEnglishDomPass(root: HTMLElement): void {
     node = walker.nextNode();
   }
 
-  root.querySelectorAll<HTMLElement>("[placeholder], [title]").forEach((el) => {
+  root.querySelectorAll<HTMLElement>("[placeholder], [title], [aria-label]").forEach((el) => {
     if (el.closest('[data-no-i18n="1"]')) return;
+    const aria = el.getAttribute("aria-label");
+    if (aria && /[\u4e00-\u9fff]/.test(aria)) {
+      const next = translateZhToEn(aria);
+      if (next !== aria) el.setAttribute("aria-label", next);
+    }
     const ph = el.getAttribute("placeholder");
     if (ph && /[\u4e00-\u9fff]/.test(ph)) {
       const next = translateZhToEn(ph);
