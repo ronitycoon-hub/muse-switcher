@@ -23,6 +23,7 @@ import {
   stripRoutingMentions,
   summarizeLatestRoundForContext,
 } from "../shared/group-engine";
+import { renderMarkdown } from "../shared/markdown";
 import { evaluateAccountQuota, formatRemainingExpiry } from "../shared/quota";
 import {
   parseSiteAdapterOverrides,
@@ -309,4 +310,15 @@ describe("Encrypted backup, legacy extension import, site adapters & external tr
     assert.equal(resolved.name, "Muse Custom");
     assert.deepEqual(resolved.composerSelectors, ["#my-box"]);
   });
+});
+
+it("team markdown renders code safely and highlights mentions", () => {
+  const html = renderMarkdown(
+    "# Plan\n\n@Roxxane **ship it**\n\n```ts\nconst x = \"<script>\";\n```\n\n| A | B |\n| - | - |\n| 1 | 2 |",
+    ["Roxxane"]
+  );
+  assert.match(html, /md-mention/);
+  assert.match(html, /&lt;script&gt;/);
+  assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /<table>/);
 });

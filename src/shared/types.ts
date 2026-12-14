@@ -2,7 +2,7 @@ export type MemberKind = "muse" | "api" | "cli";
 export type AuthState = "unknown" | "authenticated" | "logged_out";
 export type ThemeMode = "system" | "light" | "dark";
 export type LanguageMode = "auto" | "zh-CN" | "en-US";
-export type AppSection = "dashboard" | "accounts" | "groups" | "skills_plugins" | "sync" | "settings";
+export type AppSection = "dashboard" | "accounts" | "team" | "tasks" | "groups" | "skills_plugins" | "sync" | "help" | "settings";
 
 export interface ScheduledTaskItem {
   id: string;
@@ -201,7 +201,66 @@ export interface GroupMemberRole {
   role: string;
 }
 
-export type GroupWorkflowMode = "parallel" | "review" | "a2a_relay";
+export type GroupWorkflowMode = "parallel" | "review" | "a2a_relay" | "room";
+
+export interface TeamMemberProfile {
+  member: MemberKey;
+  displayName: string;
+  role: string;
+  description: string;
+  color: string;
+}
+
+export interface TeamReaction {
+  emoji: string;
+  actor: MemberKey | null;
+  actorName: string;
+  createdAtMs: number;
+}
+
+export interface TeamAttachment {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  path: string;
+  previewDataUrl?: string | null;
+}
+
+export type TeamTaskStatus =
+  | "backlog"
+  | "in_progress"
+  | "waiting_user"
+  | "review"
+  | "done"
+  | "cancelled";
+
+export type TeamTaskPriority = "low" | "normal" | "high";
+
+export interface TeamTask {
+  id: string;
+  title: string;
+  description: string;
+  status: TeamTaskStatus;
+  owner: MemberKey | null;
+  createdBy: MemberKey | null;
+  createdByName: string;
+  priority: TeamTaskPriority;
+  projectTag: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+  completedAtMs: number | null;
+}
+
+export interface TeamTaskActivity {
+  id: string;
+  taskId: string;
+  type: string;
+  actor: MemberKey | null;
+  actorName: string;
+  summary: string;
+  createdAtMs: number;
+}
 
 export interface GroupThreadBinding {
   member: MemberKey;
@@ -222,6 +281,10 @@ export interface GroupChatMessage {
   stageLabel?: string | null;
   hopDepth?: number;
   autoRoutedChannel?: string | null;
+  replyToId?: string | null;
+  mentions?: MemberKey[];
+  reactions?: TeamReaction[];
+  attachments?: TeamAttachment[];
 }
 
 export interface GroupChatRecord {
@@ -236,6 +299,10 @@ export interface GroupChatRecord {
   workflowMode: GroupWorkflowMode;
   maxRelayHops: number;
   threadBindings: GroupThreadBinding[];
+  orchestrator?: MemberKey | null;
+  memberProfiles?: TeamMemberProfile[];
+  tasks?: TeamTask[];
+  taskActivity?: TeamTaskActivity[];
 }
 
 export interface SiteAdapterConfig {
