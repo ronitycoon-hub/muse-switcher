@@ -2,17 +2,16 @@ import type { LanguageMode } from "../shared/types";
 
 const LANG_STORAGE_KEY = "muse_switcher_language_v1";
 
-export type ResolvedLang = "zh-CN" | "en-US";
+export type ResolvedLang = "zh-CN" | "en-US" | "id-ID";
 
 export function loadLanguagePref(): LanguageMode {
   try {
     const raw = localStorage.getItem(LANG_STORAGE_KEY);
-    if (raw === "zh-CN" || raw === "en-US" || raw === "auto") return raw;
+    if (raw === "zh-CN" || raw === "en-US" || raw === "id-ID" || raw === "auto") return raw;
   } catch {
     // ignore
   }
-  // Fork is English-first: default to English unless the user picks otherwise.
-  return "en-US";
+  return "auto";
 }
 
 export function saveLanguagePref(mode: LanguageMode): void {
@@ -25,9 +24,12 @@ export function saveLanguagePref(mode: LanguageMode): void {
 
 export function resolveLang(pref?: LanguageMode): ResolvedLang {
   const mode = pref ?? loadLanguagePref();
-  if (mode === "zh-CN" || mode === "en-US") return mode;
-  const nav = (typeof navigator !== "undefined" ? navigator.language : "zh-CN") || "zh-CN";
-  return nav.toLowerCase().startsWith("zh") ? "zh-CN" : "en-US";
+  if (mode === "zh-CN" || mode === "en-US" || mode === "id-ID") return mode;
+  const nav = (typeof navigator !== "undefined" ? navigator.language : "en-US") || "en-US";
+  const lower = nav.toLowerCase();
+  if (lower.startsWith("zh")) return "zh-CN";
+  if (lower.startsWith("id") || lower.startsWith("in")) return "id-ID";
+  return "en-US";
 }
 
 const DICT = {
@@ -167,11 +169,79 @@ const DICT = {
     capDelete: "Remove",
     capSyncedTag: "Synced",
   },
+  "id-ID": {
+    navAccounts: "Ruang kerja",
+    navGroups: "Chat grup",
+    navSkills: "Skill & plugin",
+    addAccount: "Tambah akun",
+    newGroup: "Grup baru",
+    newSkill: "Skill baru",
+    installPlugin: "Pasang plugin",
+    backWorkspace: "Kembali ke ruang kerja",
+    pendingApprovalCount: "Menunggu",
+    updating: "Memperbarui",
+    updatePrefix: "Pembaruan",
+    miniModeTitle: "Jendela mini (⌘M)",
+    miniExpand: "Kembalikan jendela penuh",
+    tasksTitle: "Papan tugas terjadwal",
+    tasksEmpty: "Belum ada tugas terjadwal yang terdeteksi di akun aktif. Buka akun yang punya tugas terjadwal lalu pindai ulang.",
+    tasksRefresh: "Pindai ulang",
+    tasksOpenAccount: "Buka",
+    cmdPlaceholder: "Cari akun, perintah, atau prompt… (Esc untuk tutup)",
+    cmdTitle: "Palet perintah",
+    cmdEmpty: "Tidak ada akun atau perintah yang cocok",
+    cmdSectionAccounts: "Ganti akun",
+    cmdSectionActions: "Aksi cepat",
+    cmdSectionPrompts: "Prompt cepat",
+    cmdMiniToggle: "Buka/tutup jendela mini",
+    cmdTasksOpen: "Buka papan tugas terjadwal",
+    cmdBestQuota: "Pindah ke akun kuota terbanyak",
+    cmdHandoff: "Lanjutkan chat di akun terbaik",
+    cmdRelay: "Buka pasangan Phone Link",
+    cmdTheme: "Ganti tema terang/gelap",
+    cmdLang: "Ganti bahasa aplikasi",
+    cmdLock: "Kunci aplikasi sekarang",
+    cmdZoomIn: "Perbesar halaman Muse aktif (⌘+)",
+    cmdZoomOut: "Perkecil halaman Muse aktif (⌘-)",
+    cmdZoomReset: "Atur ulang zoom Muse aktif (⌘0)",
+    settingsTitle: "Pengaturan & pembaruan",
+    settingsLangTitle: "Bahasa aplikasi",
+    settingsLangDesc: "Ikuti bahasa sistem secara bawaan. English, Bahasa Indonesia, dan 简体中文 bisa diganti langsung.",
+    settingsLangAuto: "Ikuti sistem",
+    settingsThemeTitle: "Tema tampilan",
+    settingsThemeDesc: "Ikuti tampilan sistem atau kunci ke mode terang/gelap.",
+    settingsThemeAuto: "Ikuti sistem",
+    settingsThemeLight: "Terang",
+    settingsThemeDark: "Gelap",
+    settingsPinTitle: "Kunci PIN privasi",
+    settingsPinDesc: "Atur PIN 4–8 digit untuk mengunci ruang kerja banyak akun dengan satu klik.",
+    settingsPinSet: "Atur PIN",
+    settingsPinChange: "Ganti PIN",
+    settingsPinClear: "Matikan kunci",
+    settingsPinLockNow: "Kunci sekarang",
+    lockHeading: "Muse Switcher terkunci",
+    lockSub: "Masukkan PIN privasi untuk lanjut",
+    lockPlaceholder: "Masukkan PIN…",
+    lockUnlock: "Buka kunci",
+    lockWrong: "PIN salah, coba lagi",
+    groupIsolateMem: "Pisahkan memori utama",
+    groupIsolateMemTip: "Menambah catatan pemisah memori ke prompt grup agar diskusi grup tidak mengganggu memori chat utama tiap akun",
+    capHubTitle: "Sinkron Skill & MCP antar-akun",
+    capHubDesc: "Periksa Skill kustom dan MCP/Connector di akun Muse aktif, lalu sinkronkan ke akun lain. Kunci dan token tidak pernah dibaca.",
+    capStepAudit: "1. Kirim prompt audit",
+    capStepRead: "2. Impor balasan terakhir",
+    capStepPaste: "Tempel JSON",
+    capBatchSync: "Sinkronkan ke akun tujuan",
+    capSyncSelected: "Akun tujuan:",
+    capEmpty: "Belum ada kemampuan bersama. Klik “1. Kirim prompt audit”, tunggu Muse membalas, lalu klik “2. Impor balasan terakhir”.",
+    capDelete: "Hapus",
+    capSyncedTag: "Tersinkron",
+  },
 } as const;
 
 export type I18nKey = keyof (typeof DICT)["zh-CN"];
 
 export function t(key: I18nKey, pref?: LanguageMode): string {
   const lang = resolveLang(pref);
-  return DICT[lang][key] ?? DICT["zh-CN"][key];
+  return DICT[lang][key] ?? DICT["en-US"][key];
 }
