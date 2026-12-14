@@ -1442,7 +1442,7 @@ function renderDashboardStage(): string {
       }
 
       const lastSynced = acc.lastSyncedAtMs
-        ? new Date(acc.lastSyncedAtMs).toLocaleString()
+        ? new Date(acc.lastSyncedAtMs).toLocaleString(resolveLang(languagePref))
         : "Never synced";
 
       return `
@@ -2555,7 +2555,7 @@ function renderSettingsStage(): string {
                 <small>${(snapshot.accounts || []).filter((a) => autoApproveModeOf(a) !== "off").length} account(s) currently marked (${(snapshot.accounts || []).filter((a) => autoApproveModeOf(a) === "filtered").length} Filtered, ${(snapshot.accounts || []).filter((a) => autoApproveModeOf(a) === "full").length} Full).</small>
                 ${
                   (snapshot.autoApproveLog || []).length > 0
-                    ? `<small>Recent auto-approvals: ${(snapshot.autoApproveLog || []).slice(-10).reverse().map((e) => `${esc(new Date(e.atMs).toLocaleString())} · ${esc(e.alias)} · “${esc(e.label)}”${e.mode ? ` (${esc(e.mode)})` : ""}`).join(" &nbsp;|&nbsp; ")}</small>`
+                    ? `<small>Recent auto-approvals: ${(snapshot.autoApproveLog || []).slice(-10).reverse().map((e) => `${esc(new Date(e.atMs).toLocaleString(resolveLang(languagePref)))} · ${esc(e.alias)} · “${esc(e.label)}”${e.mode ? ` (${esc(e.mode)})` : ""}`).join(" &nbsp;|&nbsp; ")}</small>`
                     : `<small>No auto-approvals logged yet.</small>`
                 }
               </div>
@@ -4105,7 +4105,7 @@ function bindEvents(): void {
   document.querySelectorAll<HTMLElement>("[data-delete-team]").forEach((el) => {
     el.onclick = (event) => {
       event.stopPropagation();
-      if (!confirm("Delete this team, its room history, tasks, and local attachments?")) return;
+      if (!confirm(tri("Delete this team, its room history, tasks, and local attachments?", "Hapus tim ini, riwayat ruangannya, tugasnya, dan lampiran lokalnya?", "删除这个团队、它的房间历史、任务和本地附件吗？"))) return;
       void runAction(() => api.deleteTeam(el.dataset.deleteTeam!));
     };
   });
@@ -4364,7 +4364,7 @@ function bindEvents(): void {
   document.querySelectorAll<HTMLElement>("[data-team-delete-message]").forEach((el) => {
     el.onclick = () => {
       const team = getActiveTeam();
-      if (!team || !confirm("Delete this message from the local room history?")) return;
+      if (!team || !confirm(tri("Delete this message from the local room history?", "Hapus pesan ini dari riwayat ruangan lokal?", "从本地房间历史中删除这条消息吗？"))) return;
       teamOpenMenuId = null;
       void runAction(() => api.deleteTeamMessage(team.id, el.dataset.teamDeleteMessage!));
     };
@@ -4415,7 +4415,7 @@ function bindEvents(): void {
   });
   document.getElementById("btn-delete-team-task")?.addEventListener("click", () => {
     if (modal?.kind !== "team_task" || !modal.editingId) return;
-    if (!confirm("Delete this task permanently?")) return;
+    if (!confirm(tri("Delete this task permanently?", "Hapus tugas ini permanen?", "永久删除这个任务吗？"))) return;
     const current = modal;
     void runAction(async () => {
       await api.deleteTeamTask(current.teamId, current.editingId!);
@@ -4437,7 +4437,7 @@ function bindEvents(): void {
   });
   document.getElementById("btn-detail-cancel-task")?.addEventListener("click", () => {
     if (modal?.kind !== "team_task_detail") return;
-    if (!confirm("Cancel this task? It will move to the cancelled list.")) return;
+    if (!confirm(tri("Cancel this task? It will move to the cancelled list.", "Batalkan tugas ini? Tugas akan pindah ke daftar batal.", "取消这个任务吗？它会移到已取消列表。"))) return;
     const current = modal;
     void runAction(() =>
       api.updateTeamTask({ teamId: current.teamId, taskId: current.taskId, status: "cancelled" })
@@ -4927,14 +4927,14 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLElement>("[data-clear-account]").forEach((el) => {
     el.onclick = () => {
-      if (!confirm("Clear all sign-in state in this account's isolated container and sign in again?")) return;
+      if (!confirm(tri("Clear all sign-in state in this account's isolated container and sign in again?", "Bersihkan semua status masuk di kontainer terisolasi akun ini lalu masuk lagi?", "清除此账号隔离容器中的全部登录状态并重新登录吗？"))) return;
       void runAction(() => api.clearAccountSession(el.dataset.clearAccount!));
     };
   });
 
   document.querySelectorAll<HTMLElement>("[data-delete-account]").forEach((el) => {
     el.onclick = () => {
-      if (!confirm("Delete this account and its isolated container data?")) return;
+      if (!confirm(tri("Delete this account and its isolated container data?", "Hapus akun ini dan data kontainer terisolasinya?", "删除这个账号及其隔离容器数据吗？"))) return;
       void runAction(() => api.deleteAccount(el.dataset.deleteAccount!));
     };
   });
@@ -5058,7 +5058,7 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLElement>("[data-delete-group]").forEach((el) => {
     el.onclick = () => {
-      if (!confirm("Delete this group chat?")) return;
+      if (!confirm(tri("Delete this group chat?", "Hapus chat grup ini?", "删除这个群聊吗？"))) return;
       void runAction(() => api.deleteGroupChat(el.dataset.deleteGroup!));
     };
   });
@@ -5086,7 +5086,7 @@ function bindEvents(): void {
   document.getElementById("btn-group-new-topic")?.addEventListener("click", () => {
     const g = getActiveGroup();
     if (!g) return;
-    const keep = confirm("Start a new topic: click “OK” to keep the shared context, or “Cancel” to clear it as well.");
+    const keep = confirm(tri("Start a new topic: click “OK” to keep the shared context, or “Cancel” to clear it as well.", "Mulai topik baru: klik “OK” buat mempertahankan konteks bersama, atau “Batal” buat membersihkannya sekalian.", "开始新话题：点击“确定”保留共享上下文，点击“取消”一并清除。"));
     void runAction(() => api.startGroupNewTopic(g.id, keep));
   });
 
@@ -5395,7 +5395,7 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLElement>("[data-delete-skill]").forEach((el) => {
     el.onclick = () => {
-      if (!confirm("Delete this Skill?")) return;
+      if (!confirm(tri("Delete this Skill?", "Hapus Skill ini?", "删除这个 Skill 吗？"))) return;
       void runAction(() => api.deleteSkill(el.dataset.deleteSkill!));
     };
   });
@@ -5429,7 +5429,7 @@ function bindEvents(): void {
 
   document.querySelectorAll<HTMLElement>("[data-delete-plugin]").forEach((el) => {
     el.onclick = () => {
-      if (!confirm("Uninstall this custom plugin and its bundled skills?")) return;
+      if (!confirm(tri("Uninstall this custom plugin and its bundled skills?", "Copot plugin khusus ini dan skill bawaannya?", "卸载这个自定义插件及其附带的技能吗？"))) return;
       void runAction(() => api.deletePlugin(el.dataset.deletePlugin!));
     };
   });
@@ -5686,7 +5686,7 @@ function bindEvents(): void {
       }
     });
     document.getElementById("btn-reset-relay-secrets")?.addEventListener("click", () => {
-      if (!confirm("Reset the pairing key? The old QR code and paired phones will be disconnected immediately and will need to scan again.")) return;
+      if (!confirm(tri("Reset the pairing key? The old QR code and paired phones will be disconnected immediately and will need to scan again.", "Reset kunci pasangan? QR lama dan HP yang sudah terhubung akan langsung terputus dan harus memindai ulang.", "重置配对密钥吗？旧二维码和已配对手机会立即断开，需要重新扫码。"))) return;
       void runAction(() => api.resetRelaySecrets());
     });
   }
@@ -5760,10 +5760,10 @@ function bindEvents(): void {
       const autoApproveMode = ((document.querySelector('input[name="m-acc-auto-approve-mode"]:checked') as HTMLInputElement | null)?.value || "off") as AutoApproveMode;
       const autoApprove = autoApproveMode !== "off";
       if (autoApproveMode === "full" && m.autoApproveMode !== "full") {
-        const ok = confirm("Turn on FULL auto-approve for this account?\n\nEVERY standard one-time “Allow”/“Approve” card will be clicked automatically, whatever the task — including payments, deleting data and password/credential use. Only “Always allow” is still never clicked.\n\nContinue only if you fully accept that for this account.");
+        const ok = confirm(tri("Turn on FULL auto-approve for this account?\n\nEVERY standard one-time “Allow”/“Approve” card will be clicked automatically, whatever the task — including payments, deleting data and password/credential use. Only “Always allow” is still never clicked.\n\nContinue only if you fully accept that for this account.", "Aktifkan auto-approve PENUH buat akun ini?\n\nSEMUA kartu “Izinkan”/“Setujui” sekali klik standar akan diklik otomatis, apa pun tugasnya — termasuk pembayaran, menghapus data, dan pemakaian password/kredensial. Hanya “Selalu izinkan” yang tetap tidak pernah diklik.\n\nLanjut hanya kalau kamu benar-benar menerima itu buat akun ini.", "为此账号开启完全自动批准吗？\n\n所有标准的一次性“允许”/“批准”卡片都会被自动点击，无论任务是什么——包括付款、删除数据和使用密码/凭据。只有“始终允许”仍永远不会被点击。\n\n只有当你完全接受这一点时才继续。"));
         if (!ok) return;
       } else if (autoApproveMode === "filtered" && m.autoApproveMode === "off") {
-        const ok = confirm("Turn on Filtered auto-approve for this account?\n\nOne-time tool “Allow” buttons will be clicked automatically without waiting for you, including publish/post/upload cards. Payment, sending messages/email to people, pure deletes, passwords/security and anything ambiguous still stay manual, but detection is text-based and cannot be perfect. Only continue if that trade-off is acceptable for this account.");
+        const ok = confirm(tri("Turn on Filtered auto-approve for this account?\n\nOne-time tool “Allow” buttons will be clicked automatically without waiting for you, including publish/post/upload cards. Payment, sending messages/email to people, pure deletes, passwords/security and anything ambiguous still stay manual, but detection is text-based and cannot be perfect. Only continue if that trade-off is acceptable for this account.", "Aktifkan auto-approve Terfilter buat akun ini?\n\nTombol “Izinkan” sekali klik akan diklik otomatis tanpa menunggu kamu, termasuk kartu publish/posting/unggah. Pembayaran, mengirim pesan/email ke orang, hapus murni, password/keamanan, dan hal yang ambigu tetap manual, tapi deteksinya berbasis teks dan tidak bisa sempurna. Lanjut hanya kalau trade-off itu bisa kamu terima buat akun ini.", "为此账号开启过滤自动批准吗？\n\n一次性工具“允许”按钮会被自动点击，无需等待你，包括发布/发帖/上传卡片。付款、给人发消息/邮件、纯删除、密码/安全以及任何含糊的情况仍需手动，但检测基于文本，无法做到完美。只有当你能接受这个取舍时才继续。"));
         if (!ok) return;
       }
       void runAction(async () => {
