@@ -1,12 +1,10 @@
-# Muse Switcher — Native macOS, Windows, iOS & Android Multi-Account Client for Meta Muse (`muse.ai`)
+# Muse Switcher — Native Linux, macOS, Windows, iOS & Android Multi-Account Client for Meta Muse (`muse.ai`)
 
-> **Fork notice:** This is a fork of [lucaisgrowing/muse-switcher](https://github.com/lucaisgrowing/muse-switcher), MIT licensed, and the original repository and its authors are credited in full; see [`LICENSE`](./LICENSE). Upstream built the desktop clients (macOS + Windows), quota tracking, desktop group chats, Phone Link / Muse Relay, `SKILL.md` tools, plugins, WebDAV/encrypted sync, per-account proxies, and auto-update. This fork is **English-first** and adds a dashboard home, plain cookie backup, native iOS and Android apps, and one shared version/release across all four platforms — details in [What's added in this fork](#whats-added-in-this-fork) below.
+> **Fork notice:** This repository is a fork of [fallahibagaskara/muse-switcher](https://github.com/fallahibagaskara/muse-switcher), which itself is a fork of [lucaisgrowing/muse-switcher](https://github.com/lucaisgrowing/muse-switcher). It is MIT licensed, and both source repositories and their authors are credited in full; see [`LICENSE`](./LICENSE). The upstream project built the desktop clients (macOS + Windows), quota tracking, desktop group chats, Phone Link / Muse Relay, `SKILL.md` tools, plugins, WebDAV/encrypted sync, per-account proxies, and auto-update. The intermediate fork added a dashboard home, plain cookie backup, and native iOS and Android apps. This fork adds Linux, local team chat with an orchestrator, a local task board, Bahasa Indonesia, and a Help page — details in [What's added in this fork](#whats-added-in-this-fork) below.
 
 <p align="left">
-  <strong>English</strong> | <a href="./README.zh-CN.md">简体中文</a> ·
-  <a href="https://fallahibagaskara.github.io/muse-switcher/">Website</a> ·
-  <a href="https://github.com/fallahibagaskara/muse-switcher/releases/latest">Download (macOS .dmg / Windows .exe / iOS .ipa / Android .apk)</a> ·
-  <a href="https://fallahibagaskara.github.io/muse-switcher/llms.txt">llms.txt</a>
+  <strong>English</strong> | <a href="./README.id.md">Bahasa Indonesia</a> | <a href="./README.zh-CN.md">简体中文</a> ·
+  <a href="https://github.com/wisnurafi/muse-switcher/releases/latest">Download (Linux / macOS .dmg / Windows .exe / iOS .ipa / Android .apk)</a>
 </p>
 
 <p align="center">
@@ -14,7 +12,7 @@
 </p>
 
 **Muse Switcher** (`muse-switcher`) is an ultra-light (**~3.4 MB on macOS / ~4 MB Windows installer**, zero Electron / Chromium bloat) native multi-platform client for **Meta Muse ([muse.ai](https://muse.ai))** built around these workflows:
-1. **Native Desktop Multi-Account Workstation**: OS-level isolated containers on **macOS 14+ (Swift 6 + AppKit + WebKit)** and **Windows 10/11 (Rust + Tauri v2 + Edge WebView2)** with per-account proxies, live quota tracking, one-click cross-account handoff, multi-account group chats, `SKILL.md` workflows, and cross-platform encrypted `.musebackup` / WebDAV sync.
+1. **Native Desktop Multi-Account Workstation**: OS-level isolated containers on **Linux (Rust + Tauri v2 + WebKitGTK)**, **macOS 14+ (Swift 6 + AppKit + WebKit)**, and **Windows 10/11 (Rust + Tauri v2 + Edge WebView2)** with per-account proxies, live quota tracking, one-click cross-account handoff, multi-account group chats, local team chat, `SKILL.md` workflows, and cross-platform encrypted `.musebackup` / WebDAV sync.
 2. **Native iOS & Android Apps**: The real desktop `muse.ai` UI in a native shell on iPhone and Android, one isolated login per account, quota dashboard, and group chats — see [iOS App](#ios-app-ios) and [Android App](#android-app-android) below.
 3. **Mobile Companion (`Muse Relay`)**: Pair your iPhone or Android in 3 seconds via offline QR code to carry every desktop Muse account in your pocket — sync real `muse.ai` chat history, switch accounts one-handed via an iOS-style bottom sheet, connect directly over LAN/Tailscale or remotely over 4G/5G using your own free **AES-256-GCM end-to-end encrypted** Cloudflare Worker relay, complete with a built-in 3-step self-check and deployment troubleshooter.
 
@@ -98,6 +96,21 @@ to its authors.
   auto-updater points at this fork's releases.
 - **Release safety** — CI builds for every platform, and a release check
   that refuses to ship stale or wrong-version assets.
+- **Linux desktop app** — native Arch/Omarchy package plus AppImage, `.deb`,
+  and `.rpm` builds for popular distributions. Release builds attach the
+  Linux packages to this repository's GitHub Release automatically.
+- **Team chat (Room)** — several local teams, each with its own members,
+  orchestrator, room history, reactions, replies, attachments, Markdown, and
+  per-member name, role, description, and bubble color. A message without a
+  mention goes to the orchestrator; mentioned teammates can continue the
+  coordination in the same room. Team data stays local.
+- **Task board** — Backlog, In progress, Waiting for you, In review, Done,
+  and Cancelled, with owner, priority, project tag, full details, history,
+  and answers that post back into team chat. The orchestrator normally keeps
+  it updated; manual editing is available as a fallback.
+- **Bahasa Indonesia and Help** — the interface can use English, Bahasa
+  Indonesia, or Simplified Chinese, follows the system language by default,
+  and includes a Help page for the main workflows.
 
 ### New in v1.8.1
 
@@ -202,9 +215,13 @@ Stop logging in and out on mobile Safari. Control every isolated Muse account ru
 
 ---
 
-## Download or Build (macOS, Windows, iOS & Android)
+## Download or Build (Linux, macOS, Windows, iOS & Android)
 
-Download the latest installers from **[GitHub Releases](https://github.com/fallahibagaskara/muse-switcher/releases/latest)**:
+Download the latest installers from **[GitHub Releases](https://github.com/wisnurafi/muse-switcher/releases/latest)**:
+- **Linux (Arch / Omarchy)**: `Muse-Switcher-*-Linux-x64.pkg.tar.zst`
+- **Linux (AppImage)**: `Muse-Switcher-*-Linux-x64.AppImage`
+- **Linux (Debian / Ubuntu)**: `Muse-Switcher-*-Linux-x64.deb`
+- **Linux (Fedora)**: `Muse-Switcher-*-Linux-x64.rpm`
 - **macOS (Apple Silicon)**: `Muse-Switcher-*-macOS-arm64.dmg`
 - **Windows (x64)**: `Muse-Switcher-*-Windows-x64-setup.exe` (uses built-in Edge WebView2)
 - **iOS (unsigned .ipa)**: `MuseSwitcher-*-unsigned.ipa` — sign it with your own free Apple ID, no Mac needed; see [ios/docs/INSTALL-WITHOUT-MAC.md](ios/docs/INSTALL-WITHOUT-MAC.md)
@@ -223,6 +240,10 @@ npm start           # Build and launch
 # Windows (requires Rust stable, Node.js 20+)
 npm install
 npm run build:win   # Outputs windows/src-tauri/target/release/bundle/nsis/*-setup.exe (~3.8 MB)
+
+# Linux (requires Rust stable, Node.js 20+, WebKitGTK 4.1 and GTK 3 dev packages)
+npm install
+npm run build:linux # Outputs AppImage, deb, and rpm bundles; see linux/README.md for Arch/Omarchy
 ```
 
 ### Verification & Tests
@@ -242,10 +263,10 @@ MIT
 
 ## Star History
 
-<a href="https://star-history.com/#fallahibagaskara/muse-switcher&Date">
+<a href="https://star-history.com/#wisnurafi/muse-switcher&Date">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=fallahibagaskara/muse-switcher&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=fallahibagaskara/muse-switcher&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=fallahibagaskara/muse-switcher&type=Date" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=wisnurafi/muse-switcher&type=Date&theme=dark" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=wisnurafi/muse-switcher&type=Date" />
+   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=wisnurafi/muse-switcher&type=Date" />
  </picture>
 </a>

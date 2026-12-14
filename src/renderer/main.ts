@@ -31,7 +31,7 @@ import {
   wrapGroupMemoryIsolationPrompt,
 } from "./capability-sync";
 import { loadLanguagePref, resolveLang, saveLanguagePref, t } from "./i18n";
-import { applyEnglishDomPass, translateZhToEn } from "./i18n-dom";
+import { applyEnglishDomPass, applyIndonesianDomPass, translateToIndonesian, translateZhToEn } from "./i18n-dom";
 import { BRAND_LOGO_SVG, ICO } from "./icons";
 
 const api: MuseDesktopApi = createNativeMuseApi();
@@ -201,8 +201,17 @@ function applyDynamicAvatarAccent(): void {
   img.src = src;
 }
 
-function bi(zh: string, en: string): string {
-  return resolveLang(languagePref) === "en-US" ? en : zh;
+function bi(zh: string, en: string, id?: string): string {
+  const lang = resolveLang(languagePref);
+  if (lang === "id-ID") return id ?? en;
+  return lang === "en-US" ? en : zh;
+}
+
+function tri(en: string, id: string, zh: string): string {
+  const lang = resolveLang(languagePref);
+  if (lang === "id-ID") return id;
+  if (lang === "zh-CN") return zh;
+  return en;
 }
 
 function saveSharedCapabilities(): void {
@@ -556,7 +565,9 @@ function esc(s: unknown): string {
 }
 
 function showToast(text: string, isError = false): void {
-  const displayText = resolveLang(languagePref) === "en-US" ? translateZhToEn(text) : text;
+  const lang = resolveLang(languagePref);
+  const displayText =
+    lang === "en-US" ? translateZhToEn(text) : lang === "id-ID" ? translateToIndonesian(text) : text;
   localToast = { text: displayText, isError };
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
@@ -668,8 +679,8 @@ function formatTeamTime(ms: number): string {
   const today = new Date();
   const sameDay = date.toDateString() === today.toDateString();
   return sameDay
-    ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    ? date.toLocaleTimeString(resolveLang(languagePref), { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleString(resolveLang(languagePref), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 function getActiveAccount(): MuseAccountRecord | null {
@@ -844,12 +855,12 @@ function renderTopBar(): string {
         </button>
         <button class="nav-pill ${sec === "team" ? "active" : ""}" data-nav="team">
           ${ICO.users}
-          <span>Team chat</span>
+          <span>${tri("Team chat", "Chat tim", "团队聊天")}</span>
           ${teams().length > 0 ? `<span class="nav-count">${teams().length}</span>` : ""}
         </button>
         <button class="nav-pill ${sec === "tasks" ? "active" : ""}" data-nav="tasks">
           ${ICO.kanban}
-          <span>Tasks</span>
+          <span>${tri("Tasks", "Tugas", "任务")}</span>
         </button>
         <button class="nav-pill ${sec === "groups" ? "active" : ""}" data-nav="groups">
           ${ICO.groups}
@@ -869,7 +880,7 @@ function renderTopBar(): string {
         <button class="top-icon-btn" id="btn-toggle-mini-mode" data-no-drag="1" title="${t("miniModeTitle", languagePref)}">${ICO.miniWin}</button>
         ${privacyPin ? `<button class="top-icon-btn" id="btn-lock-now" data-no-drag="1" title="${t("settingsPinLockNow", languagePref)}">${ICO.lock}</button>` : ""}
         <button class="top-icon-btn ${snapshot.relayState?.running ? "has-online-dot" : ""}" id="btn-open-relay-modal" data-no-drag="1" title="${snapshot.relayState?.running ? bi("手机互联运行中 · 点击查看扫码配对", "Phone Link running · Click to view QR pairing") : bi("手机互联（Muse Relay）· 手机扫码连接多个 Muse 账号", "Phone Link (Muse Relay) · Scan with your phone to connect multiple Muse accounts")}">${ICO.phone}</button>
-        <button class="top-icon-btn ${sec === "help" ? "active" : ""}" data-nav="help" data-no-drag="1" title="Help">${ICO.help}</button>
+        <button class="top-icon-btn ${sec === "help" ? "active" : ""}" data-nav="help" data-no-drag="1" title="${tri("Help", "Bantuan", "帮助")}">${ICO.help}</button>
         <button class="top-icon-btn ${sec === "sync" ? "active" : ""}" data-nav="sync" data-no-drag="1" title="${bi("加密备份与 WebDAV 同步", "Encrypted backup & WebDAV sync")}">${ICO.sync}</button>
         <button class="top-icon-btn ${sec === "settings" ? "active" : ""}" data-nav="settings" data-no-drag="1" title="${bi("偏好设置与检查更新", "Preferences & check for updates")}">${ICO.settings}</button>
         <button class="top-icon-btn" id="btn-toggle-theme" data-no-drag="1" title="${bi("切换深浅色主题", "Switch light/dark theme")}">${isDark ? ICO.sun : ICO.moon}</button>
@@ -1775,21 +1786,23 @@ function renderGroupStage(): string {
 }
 
 const TEAM_REACTIONS = ["👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥"];
-const TEAM_TASK_COLUMNS: Array<{ status: TeamTaskStatus; label: string }> = [
-  { status: "backlog", label: "Backlog" },
-  { status: "in_progress", label: "In progress" },
-  { status: "waiting_user", label: "Waiting for you" },
-  { status: "review", label: "In review" },
-  { status: "done", label: "Done" },
-];
+function teamTaskColumns(): Array<{ status: TeamTaskStatus; label: string }> {
+  return [
+    { status: "backlog", label: tri("Backlog", "Antrean", "待办") },
+    { status: "in_progress", label: tri("In progress", "Jalan", "进行中") },
+    { status: "waiting_user", label: tri("Waiting for you", "Nunggu kamu", "等待你") },
+    { status: "review", label: tri("In review", "Diperiksa", "待检查") },
+    { status: "done", label: tri("Done", "Selesai", "已完成") },
+  ];
+}
 
 function teamTaskStatusLabel(status: TeamTaskStatus): string {
-  if (status === "cancelled") return "Cancelled";
-  return TEAM_TASK_COLUMNS.find((column) => column.status === status)?.label || status;
+  if (status === "cancelled") return tri("Cancelled", "Batal", "已取消");
+  return teamTaskColumns().find((column) => column.status === status)?.label || status;
 }
 
 function teamTaskPriorityLabel(priority: TeamTaskPriority): string {
-  return priority === "high" ? "High" : priority === "low" ? "Low" : "Normal";
+  return priority === "high" ? tri("High", "Tinggi", "高") : priority === "low" ? tri("Low", "Rendah", "低") : tri("Normal", "Normal", "普通");
 }
 
 function renderTeamEmpty(): string {
@@ -2012,7 +2025,7 @@ function renderTasksStage(): string {
   if (!team || !snapshot) return renderTeamEmpty();
   const tasks = team.tasks || [];
   const cancelled = tasks.filter((task) => task.status === "cancelled");
-  const columns = TEAM_TASK_COLUMNS.map((column) => {
+  const columns = teamTaskColumns().map((column) => {
     const items = tasks.filter((task) => task.status === column.status);
     return `
       <section class="team-task-column">
@@ -2046,20 +2059,83 @@ function renderTasksStage(): string {
 }
 
 function renderHelpStage(): string {
+  const cards: Array<[string, string]> = [
+    [
+      tri("Team chat", "Chat tim", "团队聊天"),
+      tri(
+        "Create a team from Team chat, add Muse accounts or external agents, and choose one Muse account as orchestrator. A message without a mention goes to the orchestrator. Type @ to mention a specific member.",
+        "Buat tim dari Chat tim, tambahkan akun Muse atau agent eksternal, lalu pilih satu akun Muse sebagai orkestrator. Pesan tanpa mention masuk ke orkestrator. Ketik @ buat menyebut anggota tertentu.",
+        "在团队聊天中创建团队，加入 Muse 账号或外部 Agent，并选择一个 Muse 账号作为协调者。没有提及任何人的消息会交给协调者。输入 @ 可以提及指定成员。"
+      ),
+    ],
+    [
+      tri("Orchestrator", "Orkestrator", "协调者"),
+      tri(
+        "The orchestrator reads the room, replies to you, briefs teammates by mentioning them, and keeps the task board up to date. You can change the orchestrator in Manage team.",
+        "Orkestrator membaca ruang chat, membalas kamu, memberi brief ke anggota lain dengan menyebut mereka, dan menjaga papan tugas tetap rapi. Orkestrator bisa diganti di Kelola tim.",
+        "协调者会阅读房间内容、回复你、通过提及队友来分派工作，并更新任务板。你可以在管理团队中更换协调者。"
+      ),
+    ],
+    [
+      tri("Attachments", "Lampiran", "附件"),
+      tri(
+        "Use the paperclip, drag files into the composer, or paste them. Attachments are stored locally with the team history and sent to the member who gets the turn.",
+        "Pakai tombol klip, seret file ke kotak pesan, atau paste langsung. Lampiran disimpan lokal bersama riwayat tim dan dikirim ke anggota yang mendapat giliran.",
+        "可以使用回形针按钮、把文件拖进输入框，或直接粘贴。附件会和团队记录一起保存在本地，并发送给获得发言机会的成员。"
+      ),
+    ],
+    [
+      tri("Tasks", "Tugas", "任务"),
+      tri(
+        "The orchestrator normally creates and moves tasks. Manual editing is there as a fallback. Open Details to see history, change status, or answer a task that is waiting for you.",
+        "Biasanya orkestrator yang membuat dan memindahkan tugas. Ubah manual tetap ada buat cadangan. Buka Detail buat melihat riwayat, mengganti status, atau menjawab tugas yang lagi nunggu kamu.",
+        "通常由协调者创建和移动任务，手动编辑只是备用。打开详情可以查看历史、更改状态，或回复正在等待你的任务。"
+      ),
+    ],
+    [
+      tri("Accounts", "Akun", "账号"),
+      tri(
+        "Each Muse account keeps its own isolated session. Add accounts from Accounts, then include them in a team or group chat.",
+        "Setiap akun Muse punya sesi sendiri. Tambahkan akun dari menu Akun, lalu masukkan ke tim atau chat grup.",
+        "每个 Muse 账号都有独立会话。先在账号页面添加账号，再把它们加入团队或群聊。"
+      ),
+    ],
+    [
+      tri("Group chats", "Chat grup", "群聊"),
+      tri(
+        "The original group chats are still here for parallel answers, review flow, and A2A handoff. Team chat is the room for ongoing coordination.",
+        "Chat grup lama tetap ada buat jawaban paralel, alur review, dan serah terima A2A. Chat tim adalah ruang buat koordinasi yang berjalan terus.",
+        "原来的群聊仍然保留，可用于并行回答、评审流程和 A2A 交接。团队聊天是持续协调的房间。"
+      ),
+    ],
+    [
+      tri("Backup and sync", "Cadangan dan sinkronisasi", "备份与同步"),
+      tri(
+        "Use Sync for encrypted backup and WebDAV. Team chat and tasks are local data and travel with the app backup where the backup format supports them.",
+        "Pakai menu Sinkronisasi buat cadangan terenkripsi dan WebDAV. Chat tim dan tugas adalah data lokal dan ikut cadangan aplikasi selama format cadangannya mendukung.",
+        "使用同步页面进行加密备份和 WebDAV 同步。团队聊天和任务是本地数据，在备份格式支持时会随应用备份一起迁移。"
+      ),
+    ],
+    [
+      tri("Linux", "Linux", "Linux"),
+      tri(
+        "Arch and Omarchy users can install the native package. Other distributions can use AppImage, deb, or rpm. If the window stays blank, check that WebKitGTK is installed and up to date.",
+        "Pengguna Arch dan Omarchy bisa pasang paket native. Distro lain bisa pakai AppImage, deb, atau rpm. Kalau jendela tetap kosong, cek WebKitGTK sudah terpasang dan mutakhir.",
+        "Arch 和 Omarchy 用户可以安装原生包，其他发行版可以使用 AppImage、deb 或 rpm。如果窗口一直空白，请检查 WebKitGTK 是否已安装并更新。"
+      ),
+    ],
+  ];
   return `
     <main class="stage">
       <div class="stage-body help-page">
-        <h2>Help</h2>
-        <p class="help-lead">Short answers for the things people usually get stuck on.</p>
+        <h2>${tri("Help", "Bantuan", "帮助")}</h2>
+        <p class="help-lead">${tri(
+          "Short answers for the things people usually get stuck on.",
+          "Jawaban singkat buat hal yang paling sering bikin bingung.",
+          "这里是大家最常遇到的问题的简短答案。"
+        )}</p>
         <div class="help-grid">
-          <section><h3>Team chat</h3><p>Create a team from Team chat, add Muse accounts or external agents, and choose one Muse account as orchestrator. A message without a mention goes to the orchestrator. Type @ to mention a specific member.</p></section>
-          <section><h3>Orchestrator</h3><p>The orchestrator reads the room, replies to you, briefs teammates by mentioning them, and keeps the task board up to date. You can change the orchestrator in Manage team.</p></section>
-          <section><h3>Attachments</h3><p>Use the paperclip, drag files into the composer, or paste them. Attachments are stored locally with the team history and sent to the member who gets the turn.</p></section>
-          <section><h3>Tasks</h3><p>The orchestrator normally creates and moves tasks. Manual editing is there as a fallback. Open Details to see history, change status, or answer a task that is waiting for you.</p></section>
-          <section><h3>Accounts</h3><p>Each Muse account keeps its own isolated session. Add accounts from Accounts, then include them in a team or group chat.</p></section>
-          <section><h3>Group chats</h3><p>The original group chats are still here for parallel answers, review flow, and A2A handoff. Team chat is the room for ongoing coordination.</p></section>
-          <section><h3>Backup and sync</h3><p>Use Sync for encrypted backup and WebDAV. Team chat and tasks are local data and travel with the app backup where the backup format supports them.</p></section>
-          <section><h3>Linux</h3><p>Arch and Omarchy users can install the native package. Other distributions can use AppImage, deb, or rpm. If the window stays blank, check that WebKitGTK is installed and up to date.</p></section>
+          ${cards.map(([title, body]) => `<section><h3>${esc(title)}</h3><p>${esc(body)}</p></section>`).join("")}
         </div>
       </div>
     </main>`;
@@ -2555,6 +2631,7 @@ function renderSettingsStage(): string {
                 <option value="auto" ${languagePref === "auto" ? "selected" : ""}>${t("settingsLangAuto", languagePref)}</option>
                 <option value="zh-CN" ${languagePref === "zh-CN" ? "selected" : ""}>简体中文</option>
                 <option value="en-US" ${languagePref === "en-US" ? "selected" : ""}>English</option>
+                <option value="id-ID" ${languagePref === "id-ID" ? "selected" : ""}>Bahasa Indonesia</option>
               </select>
             </div>
             <div class="toggle-row">
@@ -2702,7 +2779,7 @@ function renderModal(): string {
         return `<option value="${esc(value)}" ${tt.owner === value ? "selected" : ""}>${esc(team ? teamMemberName(team, key) : resolveMemberName(key))}</option>`;
       }),
     ].join("");
-    const statusOptions = [...TEAM_TASK_COLUMNS, { status: "cancelled" as TeamTaskStatus, label: "Cancelled" }]
+    const statusOptions = [...teamTaskColumns(), { status: "cancelled" as TeamTaskStatus, label: tri("Cancelled", "Batal", "已取消") }]
       .map((item) => `<option value="${item.status}" ${tt.status === item.status ? "selected" : ""}>${item.label}</option>`)
       .join("");
     return `
@@ -2743,7 +2820,7 @@ function renderModal(): string {
       .filter((item) => item.taskId === task.id)
       .slice()
       .reverse();
-    const statusButtons = [...TEAM_TASK_COLUMNS, { status: "cancelled" as TeamTaskStatus, label: "Cancelled" }]
+    const statusButtons = [...teamTaskColumns(), { status: "cancelled" as TeamTaskStatus, label: tri("Cancelled", "Batal", "已取消") }]
       .map(
         (item) =>
           `<button class="btn xs ${task.status === item.status ? "primary" : ""}" data-team-task-status="${item.status}">${item.label}</button>`
@@ -2764,9 +2841,9 @@ function renderModal(): string {
               <div class="task-detail-item"><small>Priority</small><strong>${teamTaskPriorityLabel(task.priority)}</strong></div>
               <div class="task-detail-item"><small>Project</small><strong>${esc(task.projectTag || "—")}</strong></div>
               <div class="task-detail-item"><small>Created by</small><strong>${esc(task.createdByName || "—")}</strong></div>
-              <div class="task-detail-item"><small>Created</small><strong>${esc(new Date(task.createdAtMs).toLocaleString())}</strong></div>
-              <div class="task-detail-item"><small>Updated</small><strong>${esc(new Date(task.updatedAtMs).toLocaleString())}</strong></div>
-              <div class="task-detail-item"><small>Completed</small><strong>${task.completedAtMs ? esc(new Date(task.completedAtMs).toLocaleString()) : "—"}</strong></div>
+              <div class="task-detail-item"><small>Created</small><strong>${esc(new Date(task.createdAtMs).toLocaleString(resolveLang(languagePref)))}</strong></div>
+              <div class="task-detail-item"><small>Updated</small><strong>${esc(new Date(task.updatedAtMs).toLocaleString(resolveLang(languagePref)))}</strong></div>
+              <div class="task-detail-item"><small>Completed</small><strong>${task.completedAtMs ? esc(new Date(task.completedAtMs).toLocaleString(resolveLang(languagePref))) : "—"}</strong></div>
             </div>
             <div class="field"><label>Move to</label><div class="field-row" style="flex-wrap:wrap">${statusButtons}</div></div>
             ${
@@ -3852,6 +3929,8 @@ function render(): void {
   document.documentElement.lang = resolvedLang;
   if (resolvedLang === "en-US") {
     applyEnglishDomPass(root);
+  } else if (resolvedLang === "id-ID") {
+    applyIndonesianDomPass(root);
   }
 
   bindEvents();
@@ -4615,7 +4694,12 @@ function bindEvents(): void {
           const isDark = document.documentElement.dataset.theme === "dark";
           await runAction(() => api.updateSettings({ theme: isDark ? "light" : "dark" }));
         } else if (act === "lang") {
-          languagePref = resolveLang(languagePref) === "zh-CN" ? "en-US" : "zh-CN";
+          languagePref =
+            resolveLang(languagePref) === "en-US"
+              ? "id-ID"
+              : resolveLang(languagePref) === "id-ID"
+                ? "zh-CN"
+                : "en-US";
           saveLanguagePref(languagePref);
           render();
         } else if (act === "lock") {
