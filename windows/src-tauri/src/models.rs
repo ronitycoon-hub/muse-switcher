@@ -1197,6 +1197,10 @@ pub fn load_store(path: &Path) -> MuseStoreFile {
     return create_default_store();
   };
   let Ok(mut parsed) = serde_json::from_str::<MuseStoreFile>(&raw) else {
+    // Never let an unreadable store be silently replaced by defaults:
+    // keep the original bytes aside so data can be recovered.
+    let backup = path.with_extension(format!("unreadable.{}", now_ms()));
+    let _ = fs::copy(path, backup);
     return create_default_store();
   };
   parsed.plugins = ensure_builtin_plugins(parsed.plugins);
@@ -1229,6 +1233,10 @@ pub fn save_store_atomic(store: &MuseStoreFile, path: &Path) {
   let Ok(json) = serde_json::to_string_pretty(store) else {
     return;
   };
+  // Keep the previous good store as a one-step rollback.
+  if path.exists() {
+    let _ = fs::copy(path, path.with_extension("bak"));
+  }
   let tmp = path.with_extension(format!("tmp.{}", uuid::Uuid::new_v4()));
   if fs::write(&tmp, json).is_ok() {
     if fs::rename(&tmp, path).is_err() {

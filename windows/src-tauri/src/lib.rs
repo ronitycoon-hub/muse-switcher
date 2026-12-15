@@ -69,6 +69,17 @@ pub fn run() {
   let mgr = Arc::new(AppManager::new(&app_version));
 
   tauri::Builder::default()
+    // One process owns the local store. A second launch (for example
+    // after installing a newer build while the old one still sits in
+    // the tray) must focus the running app instead of opening a rival
+    // process whose stale in-memory store overwrites newer changes.
+    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+      if let Some(win) = app.get_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+      }
+    }))
     .manage(Arc::clone(&mgr))
     .setup(move |app| {
       let initial_lang = tauri::async_runtime::block_on(async { mgr.ui_language().await });
