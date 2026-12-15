@@ -6085,10 +6085,20 @@ function setupNativeWindowInteractions(): void {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && modal && !appLocked) {
-      e.preventDefault();
-      void openModal(null);
-      return;
+    if (e.key === "Escape" && !appLocked) {
+      if (modal) {
+        e.preventDefault();
+        void openModal(null);
+        return;
+      }
+      if (teamOpenMenuId || teamReactionPickerId || teamMentionQuery !== null) {
+        e.preventDefault();
+        teamOpenMenuId = null;
+        teamReactionPickerId = null;
+        teamMentionQuery = null;
+        render();
+        return;
+      }
     }
     const mod = e.metaKey || e.ctrlKey;
     if (!mod || e.altKey || appLocked) return;

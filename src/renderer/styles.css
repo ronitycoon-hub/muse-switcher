@@ -2896,3 +2896,8 @@ code {
 .task-activity-item{display:flex;gap:9px;color:var(--text-sub);font-size:12.5px;line-height:1.5}
 .task-activity-item time{white-space:nowrap}
 @media(max-width:900px){.team-bubble-wrap{max-width:92%}.team-board{grid-template-columns:repeat(5,240px)}.team-editor-fields{grid-template-columns:1fr 52px}.team-editor-fields .role-field{grid-column:1/-1}}
+
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
