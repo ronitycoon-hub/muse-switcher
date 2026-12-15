@@ -194,7 +194,19 @@ impl AppManager {
         })
         .collect(),
       syncing_account_ids: st.syncing_account_ids.iter().cloned().collect(),
-      group_chats: st.store.group_chats.clone(),
+      group_chats: {
+        // Attachment paths are local to this device; a backup must not
+        // carry them to another machine. Image previews travel inline.
+        let mut chats = st.store.group_chats.clone();
+        for chat in &mut chats {
+          for msg in &mut chat.messages {
+            for att in &mut msg.attachments {
+              att.path = String::new();
+            }
+          }
+        }
+        chats
+      },
       active_group_id: st.active_group_id.clone(),
       external_agents: st.store.external_agents.clone(),
       skills: st.store.skills.clone(),
@@ -2101,8 +2113,11 @@ impl AppManager {
       }
 
       "openExternalUrl" => {
-        if let Some(u) = arg0.as_str().filter(|s| !s.is_empty()) {
-          let _ = open::that(u);
+        if let Some(u) = arg0.as_str().filter(|s| {
+          let lower = s.trim().to_ascii_lowercase();
+          lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
+        }) {
+          let _ = open::that(u.trim());
         }
         Ok(Value::Bool(true))
       }
