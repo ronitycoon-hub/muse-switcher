@@ -504,6 +504,35 @@ const EXACT_PHRASES: Record<string, string> = {
   "未检测到发送请求发出，请检查该账号登录或网络状态后重试": "No send request was detected. Check that account's sign-in or network, then retry.",
   "等待回复超时": "Timed out waiting for a reply",
   "回复异常": "Reply failed",
+  "已保存账号配置": "Account settings saved",
+  "已删除账号及其隔离数据目录": "Account and its isolated data deleted",
+  "已清理该账号会话，请重新登录": "Session cleared, please sign in again",
+  "已复制当前 Muse 页面链接": "Current Muse page link copied",
+  "暂无其他可用账号": "No other account available",
+  "已自动切换到额度最充裕的账号": "Switched to the account with the most quota",
+  "已切换至最充裕账号并填入交接上下文": "Switched to the best-quota account with handoff context",
+  "标题和内容不能为空": "Title and content cannot be empty",
+  "已保存常用指令": "Quick prompt saved",
+  "已删除常用指令": "Quick prompt deleted",
+  "已打开 Meta 账户中心（将自动同步真实登录邮箱）": "Meta Account Center opened (email will sync automatically)",
+  "已重置配对密钥，旧设备需重新扫码配对": "Pairing key reset; old devices must scan again",
+  "请先打开一个 Muse 账号会话": "Open a Muse account session first",
+  "当前页面未检测到可导出的对话消息": "No exportable conversation found on this page",
+  "群聊名称和成员不能为空": "Group name and members cannot be empty",
+  "已将本轮结论沉淀至群聊共享上下文": "Round summary saved to shared group context",
+  "名称不能为空": "Name cannot be empty",
+  "Skill 名称不能为空": "Skill name cannot be empty",
+  "内置插件不支持删除": "Built-in plugins cannot be deleted",
+  "已更新站点适配规则": "Site adapter rules updated",
+  "已恢复默认 Muse 站点适配规则": "Default site adapter rules restored",
+  "发送内容不能为空": "Message cannot be empty",
+  "当前群聊没有可用的在线成员": "No online members in this group chat",
+  "缺少原始提问": "Original question is missing",
+  "初稿失败，评审已跳过": "Draft failed, review skipped",
+  "外部成员已被删除": "External member was deleted",
+  "发送失败": "Send failed",
+  "消息内容不能为空": "Message cannot be empty",
+  "仅主管理视图可调用本地桥接": "Only the main view can use the local bridge",
 };
 
 const REGEX_RULES: Array<[RegExp, string]> = [
@@ -552,6 +581,27 @@ const REGEX_RULES: Array<[RegExp, string]> = [
   [/^已将技能「(.+)」填入 Muse 输入框$/, 'Inserted skill "$1" into composer'],
   [/^已将技能「(.+)」同步填入左右双号$/, 'Inserted skill "$1" into both split panes'],
   [/^(\d+)\s*个账号等待确认\/批准$/, "$1 account(s) awaiting approval"],
+  [/^已复制 (\d+) 条 Cookie（(.+)）$/, "Copied $1 cookies ($2)"],
+  [/^已导出 (\d+) 条对话$/, "Exported $1 messages"],
+  [/^已导入 (\d+) 个 SKILL\.md$/, "Imported $1 SKILL.md file(s)"],
+  [/^已从目录扫描导入 (\d+) 个 Skill$/, "Imported $1 skill(s) from folder"],
+  [/^已将「(.+)」挂载到群聊$/, "Attached \"$1\" to the group chat"],
+  [/^已安装插件「(.+)」$/, "Installed plugin \"$1\""],
+  [/^已加密导出 (\d+) 个账号$/, "Exported $1 account(s) encrypted"],
+  [/^已导入 (\d+) 个旧版账号$/, "Imported $1 legacy account(s)"],
+  [/^已加密上传 (\d+) 个账号至 WebDAV$/, "Uploaded $1 account(s) to WebDAV encrypted"],
+  [/^检查更新失败：(.+)$/, "Update check failed: $1"],
+  [/^无法连接 GitHub Releases：(.+)$/, "Cannot reach GitHub Releases: $1"],
+  [/^检查更新返回 HTTP (\d+)$/, "Update check returned HTTP $1"],
+  [/^发现新版本 v(.+)$/, "New version v$1 available"],
+  [/^当前已是最新版本 v(.+)$/, "Already on the latest version v$1"],
+  [/^正在下载更新包（(.+) MB）…$/, "Downloading update ($1 MB)…"],
+  [/^下载更新包失败：(.+)$/, "Update download failed: $1"],
+  [/^下载返回 HTTP (\d+)$/, "Download returned HTTP $1"],
+  [/^下载中断：(.+)$/, "Download interrupted: $1"],
+  [/^无法启动安装程序：(.+)$/, "Cannot start the installer: $1"],
+  [/^创建账号视图失败：(.+)$/, "Failed to create account view: $1"],
+  [/^保存失败：(.+)$/, "Save failed: $1"],
 ];
 
 export function translateZhToEn(raw: string): string {
@@ -944,6 +994,32 @@ const INDONESIAN_PHRASES: Record<string, string> = {
   "No send request was detected. Check that account's sign-in or network, then retry.": "Tidak ada permintaan kirim yang terdeteksi. Cek status login atau jaringan akun itu, lalu coba lagi.",
   "Timed out waiting for a reply": "Waktu menunggu balasan habis",
   "Reply failed": "Balasan gagal",
+  "Account settings saved": "Pengaturan akun tersimpan",
+  "Account and its isolated data deleted": "Akun dan data terisolasinya dihapus",
+  "Session cleared, please sign in again": "Sesi dibersihkan, masuk lagi ya",
+  "Current Muse page link copied": "Link halaman Muse tersalin",
+  "No other account available": "Tidak ada akun lain yang tersedia",
+  "Switched to the account with the most quota": "Pindah ke akun dengan kuota terbanyak",
+  "Switched to the best-quota account with handoff context": "Pindah ke akun kuota terbanyak dengan konteks serah terima",
+  "Title and content cannot be empty": "Judul dan isi tidak boleh kosong",
+  "Quick prompt saved": "Prompt cepat tersimpan",
+  "Quick prompt deleted": "Prompt cepat dihapus",
+  "Pairing key reset; old devices must scan again": "Kunci pasangan direset; perangkat lama harus pindai lagi",
+  "Open a Muse account session first": "Buka sesi akun Muse dulu",
+  "No exportable conversation found on this page": "Tidak ada percakapan yang bisa diekspor di halaman ini",
+  "Group name and members cannot be empty": "Nama grup dan anggota tidak boleh kosong",
+  "Round summary saved to shared group context": "Ringkasan ronde tersimpan ke konteks bersama grup",
+  "Name cannot be empty": "Nama tidak boleh kosong",
+  "Skill name cannot be empty": "Nama Skill tidak boleh kosong",
+  "Built-in plugins cannot be deleted": "Plugin bawaan tidak bisa dihapus",
+  "Site adapter rules updated": "Aturan penyesuaian situs diperbarui",
+  "Default site adapter rules restored": "Aturan penyesuaian situs bawaan dikembalikan",
+  "Message cannot be empty": "Pesan tidak boleh kosong",
+  "No online members in this group chat": "Tidak ada anggota online di chat grup ini",
+  "Original question is missing": "Pertanyaan aslinya tidak ada",
+  "Draft failed, review skipped": "Draf gagal, review dilewati",
+  "External member was deleted": "Anggota eksternal sudah dihapus",
+  "Send failed": "Gagal mengirim",
 };
 
 const INDONESIAN_REGEX: Array<[RegExp, string]> = [
@@ -998,6 +1074,150 @@ export function applyIndonesianDomPass(root: HTMLElement): void {
       const value = el.getAttribute(attr);
       if (!value) continue;
       const next = translateToIndonesian(value);
+      if (next !== value) el.setAttribute(attr, next);
+    }
+  });
+}
+
+const CHINESE_PHRASES: Record<string, string> = {
+  "Team chat": "团队聊天",
+  "Tasks": "任务",
+  "Help": "帮助",
+  "New team": "新建团队",
+  "New task": "新建任务",
+  "Teams": "团队",
+  "New": "新建",
+  "Room": "房间",
+  "Manage": "管理",
+  "Delete team": "删除团队",
+  "Create your team room": "创建你的团队房间",
+  "Create team": "创建团队",
+  "Manage team": "管理团队",
+  "Orchestrator": "协调者",
+  "Not set": "未设置",
+  "You": "你",
+  "Reply": "回复",
+  "React": "表情回应",
+  "More": "更多",
+  "Copy": "复制",
+  "Delete": "删除",
+  "Queued": "排队中",
+  "Sending": "发送中",
+  "Working": "工作中",
+  "Needs sign-in": "需要登录",
+  "Failed": "失败",
+  "Retry": "重试",
+  "Attachment": "附件",
+  "Attach files": "添加附件",
+  "Drop or paste files here": "将文件拖放或粘贴到这里",
+  "Send": "发送",
+  "Remove": "移除",
+  "Cancel reply": "取消回复",
+  "Team member": "团队成员",
+  "Backlog": "待办",
+  "In progress": "进行中",
+  "Waiting for you": "等待你处理",
+  "In review": "审核中",
+  "Done": "已完成",
+  "Cancelled": "已取消",
+  "Low": "低",
+  "Normal": "普通",
+  "High": "高",
+  "No description": "无描述",
+  "Unassigned": "未分配",
+  "Details": "详情",
+  "Edit": "编辑",
+  "No tasks": "暂无任务",
+  "Team name": "团队名称",
+  "Display name": "显示名称",
+  "Role, e.g. Frontend": "角色，例如前端",
+  "Bubble color": "气泡颜色",
+  "Short description for the team": "团队简短描述",
+  "Cancel": "取消",
+  "Save team": "保存团队",
+  "Edit task": "编辑任务",
+  "Title": "标题",
+  "What needs to be done?": "需要完成什么？",
+  "Description": "描述",
+  "Context, acceptance criteria, links…": "背景、验收标准、链接…",
+  "Owner": "负责人",
+  "Status": "状态",
+  "Priority": "优先级",
+  "Project tag": "项目标签",
+  "Optional": "可选",
+  "Save task": "保存任务",
+  "Create task": "创建任务",
+  "Task details": "任务详情",
+  "Project": "项目",
+  "Created by": "创建者",
+  "Created": "创建时间",
+  "Updated": "更新时间",
+  "Completed": "完成时间",
+  "Move to": "移动到",
+  "Your answer": "你的答复",
+  "Send answer": "发送答复",
+  "History": "历史记录",
+  "No history yet.": "暂无历史记录。",
+  "Cancel task": "取消任务",
+  "Copied": "已复制",
+  "Code copied": "代码已复制",
+  "Team saved": "团队已保存",
+  "Team created": "团队已创建",
+  "Task saved": "任务已保存",
+  "Task created": "任务已创建",
+  "Task deleted": "任务已删除",
+  "Answer sent to the team": "答复已发送到团队",
+  "Accounts": "账号",
+  "Group chats": "群聊",
+  "Backup and sync": "备份与同步",
+  "Short answers for the things people usually get stuck on.": "常见问题的简短解答。",
+};
+
+const CHINESE_REGEX: Array<[RegExp, string]> = [
+  [/^(\d+) members · Orchestrator (.+)$/, "$1 名成员 · 协调者 $2"],
+  [/^(\d+) messages · (\d+) open tasks$/, "$1 条消息 · $2 个未完成任务"],
+  [/^(\d+) teams · stored locally$/, "$1 个团队 · 本地存储"],
+  [/^(\d+) members$/, "$1 名成员"],
+  [/^(\d+) open$/, "$1 个未完成"],
+  [/^Cancelled \((\d+)\)$/, "已取消 ($1)"],
+  [/^Replying to (.+)$/, "回复 $1"],
+];
+
+export function translateToChinese(raw: string): string {
+  if (!raw) return raw;
+  const trimmed = raw.trim();
+  const exact = CHINESE_PHRASES[trimmed];
+  if (exact) return raw.replace(trimmed, exact);
+  for (const [pattern, replacement] of CHINESE_REGEX) {
+    if (pattern.test(trimmed)) return raw.replace(trimmed, trimmed.replace(pattern, replacement));
+  }
+  return raw;
+}
+
+export function applyChineseDomPass(root: HTMLElement): void {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null = walker.nextNode();
+  while (node) {
+    const parent = node.parentElement;
+    if (
+      parent &&
+      !SKIP_TAGS.has(parent.tagName) &&
+      !parent.closest('[data-no-i18n="1"], .team-markdown, .team-task-card h4, .team-task-card p, .acc-name, .subbar-title')
+    ) {
+      const val = node.nodeValue;
+      if (val) {
+        const next = translateToChinese(val);
+        if (next !== val) node.nodeValue = next;
+      }
+    }
+    node = walker.nextNode();
+  }
+  root.querySelectorAll<HTMLElement>("[placeholder], [title], [aria-label]").forEach((el) => {
+    if (el.closest('[data-no-i18n="1"]')) return;
+    for (const attr of ["placeholder", "title", "aria-label"]) {
+      const value = el.getAttribute(attr);
+      if (!value) continue;
+      const next = translateToChinese(value);
       if (next !== value) el.setAttribute(attr, next);
     }
   });

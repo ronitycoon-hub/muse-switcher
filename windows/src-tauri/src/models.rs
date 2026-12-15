@@ -601,6 +601,8 @@ pub struct AppSettings {
   pub auto_check_updates: bool,
   #[serde(default)]
   pub relay: RelayConfig,
+  #[serde(default)]
+  pub ui_language: String,
 }
 
 fn default_system() -> String {
@@ -632,6 +634,7 @@ impl Default for AppSettings {
       webdav: WebDavConfig::default(),
       auto_check_updates: true,
       relay: RelayConfig::default(),
+      ui_language: String::new(),
     }
   }
 }

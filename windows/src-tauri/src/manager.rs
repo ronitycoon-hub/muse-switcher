@@ -147,6 +147,10 @@ impl AppManager {
     self.inner.lock().await.store.settings.minimize_to_tray
   }
 
+  pub async fn ui_language(&self) -> String {
+    self.inner.lock().await.store.settings.ui_language.clone()
+  }
+
   fn make_snapshot_locked(st: &InnerState) -> ManagerSnapshot {
     let adapters = merge_site_adapters(&st.store.site_adapter_overrides);
     let ov_json = if st.store.site_adapter_overrides.is_empty() {
@@ -1393,6 +1397,17 @@ impl AppManager {
           Self::apply_layout_locked(app, &mut st);
         }
         Ok(Value::Bool(true))
+      }
+
+      "setUiLanguage" => {
+        let lang = arg0.as_str().unwrap_or("en-US").to_string();
+        let lang = if ["zh-CN", "en-US", "id-ID"].contains(&lang.as_str()) { lang } else { "en-US".to_string() };
+        {
+          let mut st = self.inner.lock().await;
+          st.store.settings.ui_language = lang.clone();
+        }
+        crate::set_tray_language(&lang);
+        Ok(serde_json::to_value(self.persist_and_emit(app).await).unwrap())
       }
 
       "setSidebarCollapsed" => {

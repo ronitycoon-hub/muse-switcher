@@ -11,11 +11,32 @@ use manager::AppManager;
 use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::menu::{MenuBuilder, MenuItem, MenuItemBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, State};
 
 static QUIT_REQUESTED: AtomicBool = AtomicBool::new(false);
+static TRAY_ITEMS: std::sync::Mutex<Option<(MenuItem<tauri::Wry>, MenuItem<tauri::Wry>, MenuItem<tauri::Wry>)>> =
+  std::sync::Mutex::new(None);
+
+fn tray_labels(lang: &str) -> (&'static str, &'static str, &'static str) {
+  match lang {
+    "zh-CN" => ("显示 / 隐藏 Muse Switcher", "检查更新…", "退出 Muse Switcher"),
+    "id-ID" => ("Tampilkan / sembunyikan Muse Switcher", "Cek pembaruan…", "Keluar dari Muse Switcher"),
+    _ => ("Show / hide Muse Switcher", "Check for updates…", "Quit Muse Switcher"),
+  }
+}
+
+pub fn set_tray_language(lang: &str) {
+  let (show, update, quit) = tray_labels(lang);
+  if let Ok(guard) = TRAY_ITEMS.lock() {
+    if let Some((show_item, upd_item, quit_item)) = guard.as_ref() {
+      let _ = show_item.set_text(show);
+      let _ = upd_item.set_text(update);
+      let _ = quit_item.set_text(quit);
+    }
+  }
+}
 
 #[tauri::command]
 async fn muse_dispatch(
@@ -50,9 +71,14 @@ pub fn run() {
   tauri::Builder::default()
     .manage(Arc::clone(&mgr))
     .setup(move |app| {
-      let show_item = MenuItemBuilder::with_id("tray_toggle", "显示 / 隐藏 Muse Switcher").build(app)?;
-      let upd_item = MenuItemBuilder::with_id("tray_update", "检查更新…").build(app)?;
-      let quit_item = MenuItemBuilder::with_id("tray_quit", "退出 Muse Switcher").build(app)?;
+      let initial_lang = tauri::async_runtime::block_on(async { mgr.ui_language().await });
+      let (show_label, update_label, quit_label) = tray_labels(&initial_lang);
+      let show_item = MenuItemBuilder::with_id("tray_toggle", show_label).build(app)?;
+      let upd_item = MenuItemBuilder::with_id("tray_update", update_label).build(app)?;
+      let quit_item = MenuItemBuilder::with_id("tray_quit", quit_label).build(app)?;
+      if let Ok(mut guard) = TRAY_ITEMS.lock() {
+        *guard = Some((show_item.clone(), upd_item.clone(), quit_item.clone()));
+      }
       let tray_menu = MenuBuilder::new(app)
         .item(&show_item)
         .item(&upd_item)
