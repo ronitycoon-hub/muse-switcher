@@ -564,10 +564,13 @@ function esc(s: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-function showToast(text: string, isError = false): void {
+function sysText(text: string): string {
   const lang = resolveLang(languagePref);
-  const displayText =
-    lang === "en-US" ? translateZhToEn(text) : lang === "id-ID" ? translateToIndonesian(text) : text;
+  return lang === "en-US" ? translateZhToEn(text) : lang === "id-ID" ? translateToIndonesian(text) : text;
+}
+
+function showToast(text: string, isError = false): void {
+  const displayText = sysText(text);
   localToast = { text: displayText, isError };
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
@@ -1169,7 +1172,7 @@ function renderSidebar(): string {
       </div>`
     : showSnapshotNotice
       ? `<div class="notice-bar">
-          <span class="notice-bar-text">${esc(snapshot.notice!)}</span>
+          <span class="notice-bar-text">${esc(sysText(snapshot.notice!))}</span>
           <button class="notice-bar-close" id="btn-dismiss-notice" title="Dismiss">${ICO.close}</button>
         </div>`
       : "";
@@ -1693,7 +1696,7 @@ function renderGroupStage(): string {
                   ${statusText ? `<span class="badge ${msg.status === "error" || msg.status === "needs_auth" ? "danger" : "warn"}">${statusText}</span>` : ""}
                 </div>
                 <div class="msg-body">${esc(msg.content || (msg.status === "streaming" ? "Waiting for a reply…" : ""))}</div>
-                ${msg.error ? `<div class="msg-err">${esc(msg.error)}</div>` : ""}
+                ${msg.error ? `<div class="msg-err">${esc(sysText(msg.error))}</div>` : ""}
                 ${
                   msg.role === "assistant"
                     ? `<div class="msg-foot">
@@ -1898,7 +1901,7 @@ function renderTeamMessage(team: GroupChatRecord, msg: GroupChatRecord["messages
                 ? `<div class="team-thinking"><span></span><span></span><span></span></div>`
                 : ""
           }
-          ${msg.error ? `<div class="msg-err">${esc(msg.error)}</div>` : ""}
+          ${msg.error ? `<div class="msg-err">${esc(sysText(msg.error))}</div>` : ""}
           ${
             !isUser && (msg.status === "error" || msg.status === "needs_auth")
               ? `<button class="btn xs" data-team-retry="${esc(msg.id)}">${ICO.refresh} Retry</button>`
@@ -2402,7 +2405,7 @@ function renderSyncStage(): string {
   const noticeHtml = localToast
     ? `<div class="notice-bar ${localToast.isError ? "error" : ""}" style="margin:0">${esc(localToast.text)}</div>`
     : snapshot.notice
-      ? `<div class="notice-bar" style="margin:0">${esc(snapshot.notice)}</div>`
+      ? `<div class="notice-bar" style="margin:0">${esc(sysText(snapshot.notice))}</div>`
       : "";
 
   return `
@@ -2489,7 +2492,7 @@ function renderSettingsStage(): string {
   const noticeHtml = localToast
     ? `<div class="notice-bar ${localToast.isError ? "error" : ""}" style="margin:0">${esc(localToast.text)}</div>`
     : snapshot.notice
-      ? `<div class="notice-bar" style="margin:0">${esc(snapshot.notice)}</div>`
+      ? `<div class="notice-bar" style="margin:0">${esc(sysText(snapshot.notice))}</div>`
       : "";
 
   return `
