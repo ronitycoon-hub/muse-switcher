@@ -526,6 +526,7 @@ function makeQrSvg(text: string): string {
 
 let modal: ModalState = null;
 let modalNeedsAnim = false;
+let lastRenderedHtml = "";
 const DISMISSED_UPDATE_KEY = "muse_dismissed_update_ver_v1";
 let autoPromptedUpdateVer: string | null = null;
 
@@ -3935,7 +3936,7 @@ function render(): void {
   else if (snapshot.activeSection === "sync") stageHtml = renderSyncStage();
   else stageHtml = renderSettingsStage();
 
-  root.innerHTML = `
+  const nextHtml = `
     <div class="app-frame">
       ${renderTopBar()}
       <div class="workspace">
@@ -3945,8 +3946,15 @@ function render(): void {
     </div>
     ${renderModal()}
   `;
-  modalNeedsAnim = false;
   const resolvedLang = resolveLang(languagePref);
+  // Snapshot churn (quota probes, warm-pool ticks) often produces the
+  // exact same screen; rebuilding the DOM anyway is what made the
+  // window flicker until the next click.
+  const renderKey = `${resolvedLang}|${document.documentElement.dataset.theme || ""}|${nextHtml}`;
+  if (!modalNeedsAnim && renderKey === lastRenderedHtml) return;
+  lastRenderedHtml = renderKey;
+  root.innerHTML = nextHtml;
+  modalNeedsAnim = false;
   document.documentElement.lang = resolvedLang;
   if (resolvedLang === "en-US") {
     applyEnglishDomPass(root);
