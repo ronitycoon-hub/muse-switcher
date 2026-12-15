@@ -498,9 +498,18 @@ const EXACT_PHRASES: Record<string, string> = {
   "缺少目标账号 ID": "Missing target account ID",
   "当前未选中 Muse 账号": "No Muse account selected",
   "未选中 Muse 账号": "No Muse account selected",
+  "已创建独立隔离 Muse 账号容器": "Created an isolated Muse account container",
+  "消息已发出，等待回复…": "Message sent, waiting for a reply…",
+  "消息已填入但未能自动触发发送，请前往该账号页面检查输入框": "Message filled in but sending could not be triggered automatically. Open that account and check the composer.",
+  "未检测到发送请求发出，请检查该账号登录或网络状态后重试": "No send request was detected. Check that account's sign-in or network, then retry.",
+  "等待回复超时": "Timed out waiting for a reply",
+  "回复异常": "Reply failed",
 };
 
 const REGEX_RULES: Array<[RegExp, string]> = [
+  [/^已送达（HTTP (\d+)），等待回复…$/, "Delivered (HTTP $1), waiting for a reply…"],
+  [/^消息已送达（已等待 (\d+) 秒），但未收到新回复，可前往该账号页查看或点击重试$/, "Message delivered (waited $1s) but no reply received yet. Open that account to check, or click Retry."],
+  [/^发送后未检测到新回复（已等待 (\d+) 秒），可前往查看或点击重试$/, "No reply detected after sending (waited $1s). Open that account to check, or click Retry."],
   [/^当前\s*v([\d.]+)$/, "Current v$1"],
   [/^当前版本\s*v([\d.]+)$/, "Current v$1"],
   [/^最新\s*v([\d.]+)$/, "Latest v$1"],
@@ -929,9 +938,18 @@ const INDONESIAN_PHRASES: Record<string, string> = {
   "Account container not ready": "Kontainer akun belum siap",
   "Missing target account ID": "ID akun tujuan tidak ada",
   "No Muse account selected": "Belum ada akun Muse yang dipilih",
+  "Created an isolated Muse account container": "Kontainer akun Muse terisolasi sudah dibuat",
+  "Message sent, waiting for a reply…": "Pesan terkirim, menunggu balasan…",
+  "Message filled in but sending could not be triggered automatically. Open that account and check the composer.": "Pesan sudah terisi tapi pengiriman tidak bisa dipicu otomatis. Buka akun itu dan cek composer-nya.",
+  "No send request was detected. Check that account's sign-in or network, then retry.": "Tidak ada permintaan kirim yang terdeteksi. Cek status login atau jaringan akun itu, lalu coba lagi.",
+  "Timed out waiting for a reply": "Waktu menunggu balasan habis",
+  "Reply failed": "Balasan gagal",
 };
 
 const INDONESIAN_REGEX: Array<[RegExp, string]> = [
+  [/^Delivered \(HTTP (\d+)\), waiting for a reply…$/, "Terkirim (HTTP $1), menunggu balasan…"],
+  [/^Message delivered \(waited (\d+)s\) but no reply received yet\. Open that account to check, or click Retry\.$/, "Pesan terkirim (sudah menunggu $1 detik) tapi belum ada balasan. Buka akun itu untuk cek, atau klik Coba lagi."],
+  [/^No reply detected after sending \(waited (\d+)s\)\. Open that account to check, or click Retry\.$/, "Belum ada balasan terdeteksi setelah pengiriman (sudah menunggu $1 detik). Buka akun itu untuk cek, atau klik Coba lagi."],
   [/^(\d+) members · Orchestrator (.+)$/, "$1 anggota · Orkestrator $2"],
   [/^(\d+) messages · (\d+) open tasks$/, "$1 pesan · $2 tugas terbuka"],
   [/^(\d+) teams · stored locally$/, "$1 tim · tersimpan lokal"],

@@ -5,6 +5,9 @@
   --sidebar-bg: #f2f0ea;
   --sidebar-hover: #eae7df;
   --panel-bg: #ffffff;
+  --bg-panel: var(--panel-bg);
+  --bg-hover: var(--sidebar-hover);
+  --bg-app: var(--stage-bg);
   --panel-subtle: #f7f5f0;
   --stage-bg: #fbfaf7;
   --dot-color: rgba(15, 23, 42, 0.065);
@@ -51,6 +54,9 @@
   --sidebar-bg: #161921;
   --sidebar-hover: #1e222e;
   --panel-bg: #191d26;
+  --bg-panel: var(--panel-bg);
+  --bg-hover: var(--sidebar-hover);
+  --bg-app: var(--stage-bg);
   --panel-subtle: #141720;
   --stage-bg: #101218;
   --dot-color: rgba(255, 255, 255, 0.045);
@@ -1445,7 +1451,8 @@ html, body, #app {
   display: flex;
 }
 
-.acc-card.compact:hover .kbd {
+.acc-card.compact:hover .kbd,
+.acc-card.compact:hover .compact-expiry {
   display: none;
 }
 
@@ -1458,9 +1465,12 @@ html, body, #app {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
 .acc-name {
+  min-width: 0;
+  flex: 0 1 auto;
   font-weight: 650;
   font-size: 13px;
   white-space: nowrap;
@@ -1494,6 +1504,10 @@ html, body, #app {
 
 .badge {
   display: inline-flex;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   align-items: center;
   gap: 3px;
   padding: 2px 7px;
@@ -2836,7 +2850,7 @@ code {
 .team-pending-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .team-pending-file small{color:var(--text-sub)}
 .team-pending-file button{border:0;background:transparent;color:var(--text-sub);cursor:pointer;display:inline-flex}
-.team-mention-menu{position:absolute;left:10px;right:auto;bottom:calc(100% + 8px);z-index:35;width:min(360px,calc(100% - 20px));padding:6px;border:1px solid var(--border);border-radius:16px;background:var(--bg-panel);box-shadow:0 18px 44px rgba(0,0,0,.18)}
+.team-mention-menu{max-height:min(320px,50vh);overflow-y:auto;position:absolute;left:10px;right:auto;bottom:calc(100% + 8px);z-index:35;width:min(360px,calc(100% - 20px));padding:6px;border:1px solid var(--border);border-radius:16px;background:var(--bg-panel);box-shadow:0 18px 44px rgba(0,0,0,.18)}
 .team-mention-menu button{width:100%;display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--text-main);padding:8px;border-radius:11px;cursor:pointer;text-align:left}
 .team-mention-menu button.active,.team-mention-menu button:hover{background:var(--bg-hover)}
 .team-mention-menu button span{display:flex;flex-direction:column;min-width:0}
