@@ -4,6 +4,7 @@
 // imported lazily by main.ts only when this page is opened.
 
 import * as THREE from "three";
+import { ICO } from "./icons";
 
 export type OfficeStatus = "idle" | "working" | "attention" | "offline";
 
@@ -188,7 +189,7 @@ function deskSet(parent: THREE.Object3D, x: number, z: number, accent: string): 
   keyboardMouse(parent, x - 0.12, 0.83, z + 0.18, 0);
   box(parent, 0.34, 0.02, 0.46, "#ffffff", x + 0.62, 0.84, z + 0.12, 0.18);
   cyl(parent, 0.07, 0.14, accent, x - 0.78, 0.9, z + 0.22);
-  chair(parent, x - 0.12, z + 0.95, Math.PI);
+  chair(parent, x - 0.12, z + 0.95, 0);
 }
 
 function plant(parent: THREE.Object3D, x: number, z: number, s = 1): void {
@@ -449,6 +450,7 @@ interface AgentFigure {
   body: THREE.Group;
   armL: THREE.Group;
   armR: THREE.Group;
+  paddle: THREE.Group;
   legL: THREE.Group;
   legR: THREE.Group;
   card: THREE.Sprite;
@@ -506,8 +508,8 @@ function buildAgent(member: OfficeMember): AgentFigure {
   box(body, 0.58, 0.14, 0.38, member.color, 0, 1.42, 0);
   const head = ball(body, 0.3, skin, 0, 1.78, 0);
   head.scale.y = 0.66;
-  const hair = ball(body, 0.31, "#3a2e26", 0, 1.9, -0.04);
-  hair.scale.y = 0.42;
+  const hair = ball(body, 0.325, "#3a2e26", 0, 1.93, -0.05);
+  hair.scale.y = 0.52;
   ball(body, 0.04, "#22262e", -0.11, 1.8, 0.27);
   ball(body, 0.04, "#22262e", 0.11, 1.8, 0.27);
   const mkLimb = (x: number, y: number, color: string, len: number, thick: number) => {
@@ -521,6 +523,14 @@ function buildAgent(member: OfficeMember): AgentFigure {
   const armR = mkLimb(0.37, 1.32, member.color, 0.58, 0.16);
   ball(armL, 0.09, skin, 0, -0.62, 0);
   ball(armR, 0.09, skin, 0, -0.62, 0);
+  // ping pong paddle held in the right hand, shown only while playing
+  const paddle = new THREE.Group();
+  paddle.position.set(0, -0.66, 0.04);
+  const blade = cyl(paddle, 0.17, 0.03, "#b5443c", 0, -0.16, 0.02);
+  blade.rotation.x = Math.PI / 2;
+  box(paddle, 0.07, 0.2, 0.04, "#c8a06a", 0, 0.02, 0);
+  paddle.visible = false;
+  armR.add(paddle);
   const legL = mkLimb(-0.16, 0.68, pants, 0.62, 0.2);
   const legR = mkLimb(0.16, 0.68, pants, 0.62, 0.2);
   box(legL, 0.2, 0.1, 0.34, "#22262e", 0, -0.66, 0.06);
@@ -548,6 +558,7 @@ function buildAgent(member: OfficeMember): AgentFigure {
     body,
     armL,
     armR,
+    paddle,
     legL,
     legR,
     card,
@@ -637,9 +648,10 @@ function buildStaticScene(scene: THREE.Scene): { leds: THREE.Mesh[]; foosball: F
   // server room: glass on west + south, door gap at south-west
   glassWall(root, 10, -D, 10, -4.5);
   glassWall(root, 12.1, -4.5, W, -4.5);
-  box(root, 1.15, 0.5, 0.08, "#b5443c", 11.05, 1.9, -4.45); // restricted sign
-  box(root, 0.85, 0.09, 0.09, "#ffffff", 11.05, 1.98, -4.44);
-  box(root, 0.6, 0.09, 0.09, "#ffffff", 11.05, 1.8, -4.44);
+  // restricted sign mounted flat on the south glass, between two posts
+  box(root, 1.15, 0.5, 0.06, "#b5443c", 12.92, 1.9, -4.44);
+  box(root, 0.85, 0.09, 0.03, "#ffffff", 12.92, 1.98, -4.4);
+  box(root, 0.6, 0.09, 0.03, "#ffffff", 12.92, 1.8, -4.4);
 
   // leader room: L desk, chair, shelf, lamp, painting
   box(root, 3.1, 0.09, 1.0, "#8a6a44", -14.6, 0.8, -8.6);
@@ -649,7 +661,7 @@ function buildStaticScene(scene: THREE.Scene): { leds: THREE.Mesh[]; foosball: F
   monitor(root, -14.9, 0.85, -8.85, 0, "#a5b4fc");
   monitor(root, -16.15, 0.85, -7.6, Math.PI / 2, "#a5b4fc");
   keyboardMouse(root, -14.7, 0.85, -8.25, 0);
-  chair(root, LEADER_SEAT.x, LEADER_SEAT.z, Math.PI, "#4c3a5e");
+  chair(root, LEADER_SEAT.x, LEADER_SEAT.z, 0, "#4c3a5e");
   bookshelf(root, -11.3, -10.55, 0);
   floorLamp(root, -16.3, -5.3);
   painting(root, -14.6, 1.85, -10.82, 0, "#33415e", "#e8b04b");
@@ -667,7 +679,7 @@ function buildStaticScene(scene: THREE.Scene): { leds: THREE.Mesh[]; foosball: F
   monitor(root, 13.15, 0.85, -7.85, 0, "#34d399");
   monitor(root, 13.95, 0.85, -7.85, 0, "#38bdf8");
   keyboardMouse(root, 13.5, 0.85, -7.35, 0);
-  chair(root, 13.5, -6.55, Math.PI, "#232a36");
+  chair(root, 13.5, -6.55, 0, "#232a36");
   box(root, 1.4, 0.06, 0.5, "#161c26", 13.5, 2.95, -9.9);
   for (let i = 0; i < 5; i++) ball(root, 0.035, "#38bdf8", 13.05 + i * 0.22, 2.9, -9.62);
 
@@ -684,7 +696,7 @@ function buildStaticScene(scene: THREE.Scene): { leds: THREE.Mesh[]; foosball: F
     box(root, 0.3, 0.012, 0.04, "#9db2cc", px, 0.878, pz, -a + Math.PI / 2);
     cyl(root, 0.06, 0.13, ["#b5443c", "#38618c", "#3e7d44", "#d9a441"][i % 4],
       MEETING_CENTER.x + Math.cos(a + 0.3) * 1.28, 0.92, MEETING_CENTER.z + Math.sin(a + 0.3) * 1.28);
-    chair(root, MEETING_CENTER.x + Math.cos(a) * 2.25, MEETING_CENTER.z + Math.sin(a) * 2.25, -a - Math.PI / 2, "#5e4a6b");
+    chair(root, MEETING_CENTER.x + Math.cos(a) * 2.25, MEETING_CENTER.z + Math.sin(a) * 2.25, Math.PI / 2 - a, "#5e4a6b");
   }
   box(root, 2.6, 1.5, 0.07, "#f4f7fa", -16.8, 1.65, 7.2, Math.PI / 2);
   box(root, 2.7, 0.08, 0.1, "#8b939e", -16.8, 2.44, 7.2, Math.PI / 2);
@@ -897,8 +909,8 @@ export function mountOffice(
     if (idleIndex === 1) return { pos: new THREE.Vector3(PINGPONG.x + 2.15, 0, PINGPONG.z), yaw: -Math.PI / 2, pose: "play" };
     if (idleIndex === 2) return { pos: new THREE.Vector3(FOOSBALL.x - 0.4, 0, FOOSBALL.z + 1.35), yaw: Math.PI, pose: "play" };
     if (idleIndex === 3) return { pos: new THREE.Vector3(FOOSBALL.x + 0.4, 0, FOOSBALL.z - 1.35), yaw: 0, pose: "play" };
-    if (idleIndex === 4) return { pos: SOFA_SEATS[0].clone(), yaw: 0, pose: "sit" };
-    if (idleIndex === 5) return { pos: SOFA_SEATS[1].clone(), yaw: 0, pose: "sit" };
+    if (idleIndex === 4) return { pos: SOFA_SEATS[0].clone(), yaw: Math.PI, pose: "sit" };
+    if (idleIndex === 5) return { pos: SOFA_SEATS[1].clone(), yaw: Math.PI, pose: "sit" };
     const point = WANDER_POINTS[(agent.idleSlot + idleIndex) % WANDER_POINTS.length];
     return { pos: point.clone(), yaw: agent.facing, pose: "stand" };
   }
@@ -969,6 +981,7 @@ export function mountOffice(
     const swing = walking ? Math.sin(agent.phase) * 0.65 : 0;
     const sitting = !walking && agent.pose === "sit";
     const playing = !walking && agent.pose === "play";
+    agent.paddle.visible = playing && Math.abs(agent.pos.z - PINGPONG.z) < 0.4;
     agent.body.position.y = sitting ? -0.34 : walking ? Math.abs(Math.sin(agent.phase)) * 0.07 : Math.sin(agent.phase) * 0.015;
     agent.legL.rotation.x = sitting ? -1.35 : swing;
     agent.legR.rotation.x = sitting ? -1.35 : -swing;
@@ -1033,8 +1046,9 @@ export function mountOffice(
         FOOSBALL.z + Math.sin(elapsed * 3.4) * 0.42
       );
       foosball.rods.forEach((rod, i) => {
-        rod.rotation.x = Math.sin(elapsed * 4.4 + i * 1.3) * 0.7;
-        rod.position.z = Math.sin(elapsed * 1.8 + i) * 0.09;
+        // rods only spin around their own axis (z); the mini players
+        // swing with them, no seesaw tilt and no sliding
+        rod.rotation.z = Math.sin(elapsed * 4.4 + i * 1.3) * 0.85;
       });
     }
     // camera
@@ -1130,9 +1144,13 @@ export function mountOffice(
   function refreshChrome(): void {
     const l = data.labels;
     titleEl.textContent = data.teamName ? `${l.title} · ${data.teamName}` : l.title;
-    freeLookBtn.textContent = l.freeLook;
+    freeLookBtn.innerHTML = ICO.orbit;
+    freeLookBtn.title = l.freeLook;
+    freeLookBtn.setAttribute("aria-label", l.freeLook);
     freeLookBtn.classList.toggle("active", freeLook);
-    teamChatBtn.textContent = l.teamChat;
+    teamChatBtn.innerHTML = ICO.messages;
+    teamChatBtn.title = l.teamChat;
+    teamChatBtn.setAttribute("aria-label", l.teamChat);
     teamChatBtn.classList.toggle("active", !chatPanel.hidden);
     container.querySelector<HTMLElement>("[data-office-chat-title]")!.textContent = l.teamChat;
     teamInput.placeholder = l.messageTeam;
