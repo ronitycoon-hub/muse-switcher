@@ -39,6 +39,7 @@ let snapshot: ManagerSnapshot | null = null;
 let localToast: { text: string; isError: boolean } | null = null;
 let dismissedSnapshotNotice: string | null = null;
 let toastTimer: number | null = null;
+let lastSnapshotJson = "";
 
 // Local UI state
 let sidebarCollapsed = false;
@@ -3901,6 +3902,23 @@ function render(): void {
 
   const prevSidebarScroll = document.querySelector(".sidebar-body")?.scrollTop ?? 0;
   const prevStageScroll = document.querySelector(".stage-body")?.scrollTop ?? 0;
+  // A snapshot render must not eat what the user is typing.
+  const activeEl = document.activeElement as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+  const focusState =
+    activeEl && activeEl.id && ["INPUT", "TEXTAREA", "SELECT"].includes(activeEl.tagName)
+      ? {
+          id: activeEl.id,
+          value: activeEl.value,
+          start: "selectionStart" in activeEl ? activeEl.selectionStart : null,
+          end: "selectionEnd" in activeEl ? activeEl.selectionEnd : null,
+        }
+      : null;
+  const feedNearBottom = (id: string) => {
+    const el = document.getElementById(id);
+    return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+  };
+  const stickChatFeed = feedNearBottom("chat-feed");
+  const stickTeamFeed = feedNearBottom("team-feed");
 
   let stageHtml = "";
   if (miniMode) stageHtml = `<main class="stage"></main>`;
@@ -3940,9 +3958,25 @@ function render(): void {
   const nextStage = document.querySelector(".stage-body");
   if (nextStage && prevStageScroll > 0) nextStage.scrollTop = prevStageScroll;
   const feed = document.getElementById("chat-feed");
-  if (feed) feed.scrollTop = feed.scrollHeight;
+  if (feed && stickChatFeed) feed.scrollTop = feed.scrollHeight;
   const teamFeed = document.getElementById("team-feed");
-  if (teamFeed) teamFeed.scrollTop = teamFeed.scrollHeight;
+  if (teamFeed && stickTeamFeed) teamFeed.scrollTop = teamFeed.scrollHeight;
+  if (focusState) {
+    const el = document.getElementById(focusState.id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
+    if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) {
+      if (el.value !== focusState.value && el.type !== "checkbox" && el.type !== "radio" && el.type !== "color") {
+        el.value = focusState.value;
+      }
+      el.focus({ preventScroll: true });
+      if (focusState.start !== null && "setSelectionRange" in el) {
+        try {
+          el.setSelectionRange(focusState.start, focusState.end ?? focusState.start);
+        } catch {
+          // some input types reject selection ranges
+        }
+      }
+    }
+  }
 }
 
 // ------------------------------------------------------------------ Event Binding
@@ -6170,11 +6204,18 @@ async function init(): Promise<void> {
       }
     }
     document.documentElement.dataset.platform = next.platform || "darwin";
+    const nextJson = JSON.stringify(next);
+    if (nextJson === lastSnapshotJson) return;
+    lastSnapshotJson = nextJson;
     if (patchUpdateProgressInPlace(next) || patchDownloadProgressInPlace(next)) {
       snapshot = next;
       return;
     }
     snapshot = next;
+    // While a form modal is open, background snapshots wait instead of
+    // rebuilding the DOM under the user's hands. Live modals still update.
+    const liveModal = modal && ["downloads", "relay", "update"].includes(modal.kind);
+    if (modal && !liveModal) return;
     render();
     maybeAutoPromptUpdate(next);
   });
