@@ -31,7 +31,7 @@ import {
   wrapGroupMemoryIsolationPrompt,
 } from "./capability-sync";
 import { loadLanguagePref, resolveLang, saveLanguagePref, t } from "./i18n";
-import { applyEnglishDomPass, applyIndonesianDomPass, translateToIndonesian, translateZhToEn } from "./i18n-dom";
+import { applyChineseDomPass, applyEnglishDomPass, applyIndonesianDomPass, translateToChinese, translateToIndonesian, translateZhToEn } from "./i18n-dom";
 import { BRAND_LOGO_SVG, ICO } from "./icons";
 
 const api: MuseDesktopApi = createNativeMuseApi();
@@ -567,7 +567,7 @@ function esc(s: unknown): string {
 
 function sysText(text: string): string {
   const lang = resolveLang(languagePref);
-  return lang === "en-US" ? translateZhToEn(text) : lang === "id-ID" ? translateToIndonesian(text) : text;
+  return lang === "en-US" ? translateZhToEn(text) : lang === "id-ID" ? translateToIndonesian(text) : translateToChinese(text);
 }
 
 function showToast(text: string, isError = false): void {
@@ -3952,6 +3952,8 @@ function render(): void {
     applyEnglishDomPass(root);
   } else if (resolvedLang === "id-ID") {
     applyIndonesianDomPass(root);
+  } else if (resolvedLang === "zh-CN") {
+    applyChineseDomPass(root);
   }
 
   bindEvents();
@@ -4758,6 +4760,7 @@ function bindEvents(): void {
                 ? "zh-CN"
                 : "en-US";
           saveLanguagePref(languagePref);
+          void api.setUiLanguage(resolveLang(languagePref)).catch(() => undefined);
           render();
         } else if (act === "lock") {
           lockAppNow();
@@ -5585,6 +5588,7 @@ function bindEvents(): void {
     const next = (e.target as HTMLSelectElement).value as LanguageMode;
     languagePref = next;
     saveLanguagePref(next);
+    void api.setUiLanguage(resolveLang(next)).catch(() => undefined);
     render();
   });
   document.getElementById("set-theme")?.addEventListener("change", (e) => {
@@ -6216,6 +6220,7 @@ function patchDownloadProgressInPlace(next: ManagerSnapshot): boolean {
 
 async function init(): Promise<void> {
   setupNativeWindowInteractions();
+  void api.setUiLanguage(resolveLang(languagePref)).catch(() => undefined);
   api.onSnapshot((next) => {
     const prevActiveId = snapshot?.activeAccountId ?? null;
     if (splitSecondaryAccountId) {
