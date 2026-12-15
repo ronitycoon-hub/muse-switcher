@@ -759,7 +759,7 @@ function renderSidebarDownloadPill(): string {
 }
 
 function sectionHasSidebar(sec: AppSection): boolean {
-  return sec === "dashboard" || sec === "accounts" || sec === "team" || sec === "tasks" || sec === "groups" || sec === "skills_plugins";
+  return sec === "dashboard" || sec === "accounts" || sec === "team" || sec === "tasks" || sec === "office" || sec === "groups" || sec === "skills_plugins";
 }
 
 // ------------------------------------------------------------------ Unified Top Bar
@@ -819,7 +819,7 @@ function renderTopBar(): string {
         : skillsTab === "plugins"
           ? `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("installPlugin", languagePref)}</button>`
           : `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.refresh} ${bi("盘点当前账号", "Audit Active Account")}</button>`;
-  } else if (sec === "sync" || sec === "settings" || sec === "help") {
+  } else if (sec === "sync" || sec === "settings" || sec === "help" || sec === "office") {
     primaryCta = `<button class="btn sm" id="btn-back-workspace" data-no-drag="1">${t("backWorkspace", languagePref)}</button>`;
   }
 
@@ -866,6 +866,10 @@ function renderTopBar(): string {
         <button class="nav-pill ${sec === "tasks" ? "active" : ""}" data-nav="tasks">
           ${ICO.kanban}
           <span>${tri("Tasks", "Tugas", "任务")}</span>
+        </button>
+        <button class="nav-pill ${sec === "office" ? "active" : ""}" data-nav="office">
+          ${ICO.building}
+          <span>${tri("3D Office", "Kantor 3D", "3D 办公室")}</span>
         </button>
         <button class="nav-pill ${sec === "groups" ? "active" : ""}" data-nav="groups">
           ${ICO.groups}
@@ -1262,7 +1266,7 @@ function renderSidebar(): string {
     `;
   }
 
-  if (snapshot.activeSection === "team" || snapshot.activeSection === "tasks") {
+  if (snapshot.activeSection === "team" || snapshot.activeSection === "tasks" || snapshot.activeSection === "office") {
     const activeTeam = getActiveTeam();
     const teamCards =
       teams().length === 0
@@ -2061,6 +2065,138 @@ function renderTasksStage(): string {
         }
       </div>
     </main>`;
+}
+
+
+// ------------------------------------------------------------------ Kantor 3D
+
+type OfficeHandle = import("./office").OfficeHandle;
+let officeHandle: OfficeHandle | null = null;
+let officeMounting = false;
+
+function renderOfficeStage(): string {
+  return `<main class="stage office-stage"><div id="office-root" class="office-root"></div></main>`;
+}
+
+function officeData(): import("./office").OfficeData {
+  const team = getActiveTeam();
+  const labels = {
+    title: tri("3D Office", "Kantor 3D", "3D 办公室"),
+    freeLook: tri("Free look", "Lihat bebas", "自由视角"),
+    teamChat: tri("Team chat", "Chat tim", "团队聊天"),
+    send: tri("Send", "Kirim", "发送"),
+    messageTeam: tri("Message the team…", "Pesan ke tim…", "给团队发消息…"),
+    messageAgent: tri("Private message…", "Pesan pribadi…", "私聊消息…"),
+    sent: tri("Sent to their workspace", "Terkirim ke workspace-nya", "已发送到其工作区"),
+    failed: tri("Failed to send", "Gagal mengirim", "发送失败"),
+    noTeam: tri("Create a team first to see them in the 3D office.", "Buat tim dulu untuk melihat mereka di Kantor 3D.", "先创建团队，才能在 3D 办公室看到他们。"),
+    noMessages: tri("No messages yet.", "Belum ada pesan.", "暂无消息。"),
+    activeTask: tri("Active task", "Tugas aktif", "进行中的任务"),
+    noActiveTask: tri("No active task", "Tidak ada tugas aktif", "没有进行中的任务"),
+    statusIdle: tri("Idle", "Santai", "空闲"),
+    statusWorking: tri("Working", "Bekerja", "工作中"),
+    statusAttention: tri("Needs attention", "Perlu perhatian", "需要关注"),
+    statusOffline: tri("Not signed in", "Belum masuk", "未登录"),
+    close: tri("Close", "Tutup", "关闭"),
+  };
+  if (!team || !snapshot) return { teamName: "", members: [], messages: [], meeting: false, labels };
+  const activeStatuses = new Set(["queued", "sending", "streaming"]);
+  const activeMessages = team.messages.filter((m) => activeStatuses.has(m.status));
+  const activeSenders = new Set(
+    activeMessages.filter((m) => m.sender).map((m) => memberId(m.sender!))
+  );
+  // Meeting: orchestrator is delegating (active turn + task activity) or
+  // more than one agent is active in the same turn.
+  const recentTaskActivity = (team.taskActivity || []).some(
+    (a) => Date.now() - a.createdAtMs < 90_000
+  );
+  const orchestratorActive = team.orchestrator
+    ? activeSenders.has(memberId(team.orchestrator))
+    : false;
+  const meeting = activeSenders.size > 1 || (orchestratorActive && recentTaskActivity);
+  const members = team.members.map((key) => {
+    const profile = teamProfile(team, key);
+    const account = key.kind === "muse" ? snapshot!.accounts.find((a) => a.id === key.id) : null;
+    const botState = (snapshot!.accountBotStates || []).find((b) => b.accountId === key.id)?.status;
+    const pageError = snapshot!.accountErrors.some((e) => e.accountId === key.id);
+    const ownActiveTask = (team.tasks || []).find(
+      (task) => task.owner && memberId(task.owner) === memberId(key) && task.status === "in_progress"
+    );
+    const working =
+      botState === "working" || activeSenders.has(memberId(key)) || Boolean(ownActiveTask);
+    const status: import("./office").OfficeStatus =
+      account && account.authState === "logged_out"
+        ? "offline"
+        : pageError || botState === "needs_auth"
+          ? "attention"
+          : working
+            ? "working"
+            : "idle";
+    return {
+      id: memberId(key),
+      accountId: key.kind === "muse" ? key.id : null,
+      name: profile.displayName || resolveMemberName(key),
+      role: profile.role || "",
+      color: profile.color || "#2563eb",
+      status,
+      isOrchestrator: Boolean(team.orchestrator && memberId(team.orchestrator) === memberId(key)),
+      activeTask: ownActiveTask?.title || "",
+    };
+  });
+  return {
+    teamName: team.name,
+    members,
+    messages: team.messages.slice(-30).map((m) => ({
+      id: m.id,
+      senderName: m.role === "user" ? tri("You", "Kamu", "你") : m.senderName,
+      content: m.content || "",
+      mine: m.role === "user",
+    })),
+    meeting,
+    labels,
+  };
+}
+
+async function syncOffice(): Promise<void> {
+  const inOffice = snapshot?.activeSection === "office" && !miniMode && !(appLocked && privacyPin);
+  const rootEl = document.getElementById("office-root");
+  if (!inOffice || !rootEl) {
+    if (officeHandle) {
+      officeHandle.dispose();
+      officeHandle = null;
+    }
+    return;
+  }
+  if (officeHandle) {
+    officeHandle.setActive(true);
+    officeHandle.update(officeData());
+    return;
+  }
+  if (officeMounting) return;
+  officeMounting = true;
+  try {
+    const mod = await import("./office");
+    const el = document.getElementById("office-root");
+    if (!el || snapshot?.activeSection !== "office") return;
+    officeHandle = mod.mountOffice(el, officeData(), {
+      onSendTeam: async (text) => {
+        const team = getActiveTeam();
+        if (!team) return;
+        await runAction(() =>
+          api.sendTeamMessage({ teamId: team.id, content: text, mentions: [], attachments: [] })
+        );
+      },
+      onSendPrivate: async (accountId, text) => {
+        try {
+          return await api.injectTextToAccount(accountId, text, true);
+        } catch (err) {
+          return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        }
+      },
+    });
+  } finally {
+    officeMounting = false;
+  }
 }
 
 function renderHelpStage(): string {
@@ -3882,6 +4018,7 @@ function render(): void {
   if (!root || !snapshot) return;
 
   if (appLocked && privacyPin) {
+    officeHandle?.setActive(false);
     void api.setModalOpen(true);
     root.innerHTML = renderLockScreen();
     const inp = document.getElementById("lock-pin-input") as HTMLInputElement | null;
@@ -3930,6 +4067,7 @@ function render(): void {
   else if (snapshot.activeSection === "accounts") stageHtml = renderAccountsStage();
   else if (snapshot.activeSection === "team") stageHtml = renderTeamStage();
   else if (snapshot.activeSection === "tasks") stageHtml = renderTasksStage();
+  else if (snapshot.activeSection === "office") stageHtml = renderOfficeStage();
   else if (snapshot.activeSection === "help") stageHtml = renderHelpStage();
   else if (snapshot.activeSection === "groups") stageHtml = renderGroupStage();
   else if (snapshot.activeSection === "skills_plugins") stageHtml = renderSkillsPluginsStage();
@@ -3951,9 +4089,19 @@ function render(): void {
   // exact same screen; rebuilding the DOM anyway is what made the
   // window flicker until the next click.
   const renderKey = `${resolvedLang}|${document.documentElement.dataset.theme || ""}|${nextHtml}`;
-  if (!modalNeedsAnim && renderKey === lastRenderedHtml) return;
+  if (!modalNeedsAnim && renderKey === lastRenderedHtml) {
+    void syncOffice();
+    return;
+  }
   lastRenderedHtml = renderKey;
+  // The 3D office canvas must survive snapshot re-renders: detach its
+  // root node and re-attach it into the fresh stage placeholder.
+  const officeNode = document.getElementById("office-root");
+  if (officeNode) officeNode.remove();
   root.innerHTML = nextHtml;
+  if (officeNode && snapshot.activeSection === "office") {
+    document.getElementById("office-root")?.replaceWith(officeNode);
+  }
   modalNeedsAnim = false;
   document.documentElement.lang = resolvedLang;
   if (resolvedLang === "en-US") {
@@ -3965,6 +4113,7 @@ function render(): void {
   }
 
   bindEvents();
+  void syncOffice();
 
   const nextSidebar = document.querySelector(".sidebar-body");
   if (nextSidebar && prevSidebarScroll > 0) nextSidebar.scrollTop = prevSidebarScroll;

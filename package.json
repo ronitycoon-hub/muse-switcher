@@ -32,8 +32,12 @@
   "devDependencies": {
     "@types/node": "^22.15.0",
     "@types/qrcode-generator": "^0.0.16",
+    "@types/three": "^0.187.0",
     "qrcode-generator": "^2.0.4",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }
