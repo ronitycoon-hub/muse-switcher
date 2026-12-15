@@ -2363,7 +2363,7 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
             const afterRes = extractAfterUserTurn(searchRoot, userTurnBox);
             const afterDom = cleanChrome(afterRes.text);
             if (afterDom && !isSameAsPrompt(afterDom)) {
-              if (!isOldBaselineText(afterDom) || (afterRes.hasFreshDom && afterDom.length <= 80)) candidateText = afterDom;
+              if (!isOldBaselineText(afterDom) || afterRes.hasFreshDom) candidateText = afterDom;
             }
           }
 
@@ -2382,8 +2382,8 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
               if (assistantNodes.some((other) => other !== node && other.contains(node))) continue;
               const t = cleanChrome(getNodeText(node));
               if (!t || isSameAsPrompt(t)) continue;
-              const allowShortRepeat = confirmedNewTurn && !isBaselineNode(node) && t.length <= 80;
-              if (!allowShortRepeat && isOldBaselineText(t)) continue;
+              const allowFreshRepeat = confirmedNewTurn && !isBaselineNode(node);
+              if (!allowFreshRepeat && isOldBaselineText(t)) continue;
               collectedAsst.push(t);
             }
             if (collectedAsst.length > 0) candidateText = userTurnBox ? collectedAsst.join('\n\n') : collectedAsst[collectedAsst.length - 1];
@@ -2439,6 +2439,12 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
         if (statusBusy) domGenerating = true;
         const isGenerating = domGenerating || netGenerating;
 
+        // A history container is not a reply: role labels or our own room
+        // header mean extraction grabbed the transcript, never show that.
+        if (candidateText) {
+          const roleLabels = (candidateText.match(/^(Assistant|User) message:/gm) || []).length;
+          if (roleLabels >= 2 || candidateText.includes('[Team room:')) candidateText = '';
+        }
         if (candidateText && candidateText !== job.lastText) {
           job.lastText = candidateText;
           job.lastChangedAt = now;
