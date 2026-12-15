@@ -70,6 +70,12 @@ to its authors.
 - **English-first UI** — the upstream Chinese interface translated to
   English throughout (Chinese text is kept only where it matches Muse's own
   page text for detection).
+- **3D Office (Kantor 3D)** — a procedural low-poly office for the active
+  team: meeting room, glass server room, leader room, dynamic desks, and a
+  lounge with ping pong and foosball. Agents work, meet, wander, and play
+  based on real team activity; click an agent to focus and message them.
+  Visual reference: [Claw3D](https://github.com/iamlukethedev/Claw3D)
+  (MIT) by LukeTheDev.
 - **Dashboard home (desktop)** — an account overview as the default view,
   with quota at a glance.
 - **Plain cookie backup** — export all accounts' cookies to one readable
