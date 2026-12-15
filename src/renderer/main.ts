@@ -3967,7 +3967,15 @@ function render(): void {
   if (focusState) {
     const el = document.getElementById(focusState.id) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | null;
     if (el && ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName)) {
-      if (el.value !== focusState.value && el.type !== "checkbox" && el.type !== "radio" && el.type !== "color") {
+      // The team composer is backed by teamDraftInput, so its rendered
+      // value wins; restoring the old DOM value would resurrect a sent draft.
+      if (
+        el.value !== focusState.value &&
+        focusState.id !== "team-input" &&
+        el.type !== "checkbox" &&
+        el.type !== "radio" &&
+        el.type !== "color"
+      ) {
         el.value = focusState.value;
       }
       el.focus({ preventScroll: true });
@@ -4329,8 +4337,15 @@ function bindEvents(): void {
     if (!content && !teamPendingFiles.length) return;
     const files = [...teamPendingFiles];
     const replyToId = teamReplyToId;
+    // Clear right away: the send call only returns after the agent replies,
+    // and the old text must not sit in the composer until then.
+    teamDraftInput = "";
+    teamPendingFiles = [];
+    teamReplyToId = null;
+    teamMentionQuery = null;
     teamSending = true;
     render();
+    document.getElementById("team-input")?.focus();
     void runAction(async () => {
       const attachments = await Promise.all(
         files.map(async (file) => ({
@@ -4339,16 +4354,21 @@ function bindEvents(): void {
           dataBase64: await fileToBase64(file),
         }))
       );
-      await api.sendTeamMessage({ teamId: team.id, content, mentions: [], replyToId, attachments });
-      teamDraftInput = "";
-      teamPendingFiles = [];
-      teamReplyToId = null;
-      teamMentionQuery = null;
-    }).finally(() => {
-      teamSending = false;
-      render();
-      document.getElementById("team-input")?.focus();
-    });
+      return api.sendTeamMessage({ teamId: team.id, content, mentions: [], replyToId, attachments });
+    })
+      .then((res) => {
+        // Put the draft back only if the send failed and nothing new was typed.
+        if (!res && !teamDraftInput) {
+          teamDraftInput = content;
+          teamPendingFiles = files;
+          teamReplyToId = replyToId;
+        }
+      })
+      .finally(() => {
+        teamSending = false;
+        render();
+        document.getElementById("team-input")?.focus();
+      });
   });
 
   document.querySelectorAll<HTMLElement>("[data-team-reply]").forEach((el) => {
