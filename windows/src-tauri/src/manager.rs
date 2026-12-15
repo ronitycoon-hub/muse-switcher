@@ -2297,6 +2297,42 @@ impl AppManager {
         Ok(json!({ "ok": !text.is_empty(), "text": text, "accountId": active_id }))
       }
 
+      "readAccountLatestReply" => {
+        let account_id = arg0.as_str().unwrap_or("").to_string();
+        if account_id.is_empty() {
+          return Ok(json!({ "ok": false, "text": "", "error": "Missing account ID" }));
+        }
+        let is_fg = {
+          let st = self.inner.lock().await;
+          st.active_account_id.as_deref() == Some(account_id.as_str())
+        };
+        let _ = self.ensure_account_view(app, &account_id, is_fg).await;
+        let label_opt = {
+          let st = self.inner.lock().await;
+          st.warm_pool.get(&account_id).map(|e| e.webview_label.clone())
+        };
+        let Some(label) = label_opt else {
+          return Ok(json!({ "ok": false, "text": "", "error": "Account container not ready" }));
+        };
+        let Some(wv) = app.get_webview(&label) else {
+          return Ok(json!({ "ok": false, "text": "", "error": "Account view unavailable" }));
+        };
+        let val = Self::eval_json(&wv, muse_scripts::RELAY_READ_CHAT_JS)
+          .await
+          .unwrap_or(Value::Null);
+        let msgs = val.get("messages").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        let latest = msgs
+          .iter()
+          .rev()
+          .find(|m| m.get("role").and_then(|v| v.as_str()) == Some("assistant"));
+        let text = latest
+          .and_then(|m| m.get("content").and_then(|v| v.as_str()))
+          .unwrap_or("")
+          .trim()
+          .to_string();
+        Ok(json!({ "ok": !text.is_empty(), "text": text, "accountId": account_id }))
+      }
+
       "exportActiveConversation" => {
         let Some(wv) = self.active_muse_webview(app).await else {
           return Err("请先打开一个 Muse 账号会话".into());
