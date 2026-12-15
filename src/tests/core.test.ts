@@ -322,3 +322,17 @@ it("team markdown renders code safely and highlights mentions", () => {
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /<table>/);
 });
+
+it("team markdown renders extracted reply formatting", () => {
+  const html = renderMarkdown(
+    "## Tes Markdown\n\nIni **bold**, *italic*, ***bold italic***, ~~coret~~, dan `kode inline`.\n\n- Item satu\n- Item **dua**\n\n1. Langkah pertama\n\n> Kutipan penting\n\nLihat [dokumentasi](https://example.com/docs) ya."
+  );
+  assert.match(html, /<h4>Tes Markdown<\/h4>/);
+  assert.match(html, /Ini <strong>bold<\/strong>, <em>italic<\/em>/);
+  assert.match(html, /<del>coret<\/del>/);
+  assert.match(html, /<code>kode inline<\/code>/);
+  assert.match(html, /<ul><li>Item satu<\/li><li>Item <strong>dua<\/strong><\/li><\/ul>/);
+  assert.match(html, /<ol><li>Langkah pertama<\/li><\/ol>/);
+  assert.match(html, /<blockquote>Kutipan penting<\/blockquote>/);
+  assert.match(html, /data-open-url="https:\/\/example\.com\/docs"/);
+});

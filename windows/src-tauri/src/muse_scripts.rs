@@ -1651,16 +1651,17 @@ pub fn build_group_send_js(adapter: &SiteAdapterConfig, job_id: &str, prompt_tex
             let n;
             while ((n = walker.nextNode())) {
               const v = n.nodeValue;
-              if (!v || !v.trim()) continue;
+              if (!v) continue;
+              if (!v.trim()) { if (parts.length && !/[ \n]$/.test(parts[parts.length - 1])) parts.push(' '); continue; }
               const p = n.parentElement;
               if (!p || (skipChrome && composerBar && composerBar.contains(p)) || (p.closest && p.closest(skipSel))) continue;
               const blk = (p.closest && p.closest(blockSel)) || p;
               if (parts.length > 0 && blk !== lastBlk) parts.push('\n');
-              parts.push(v.trim());
+              parts.push(v.replace(/\s+/g, ' '));
               lastBlk = blk;
             }
           } catch (_) {}
-          return parts.join('').replace(/\n{3,}/g, '\n\n').trim();
+          return parts.join('').replace(/[ \t]+/g, ' ').replace(/ +\n/g, '\n').replace(/\n +/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         };
         const getNodeText = (el) => {
           if (!el) return '';
@@ -2153,7 +2154,8 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
             let n;
             while ((n = walker.nextNode())) {
               const v = n.nodeValue;
-              if (!v || !v.trim()) continue;
+              if (!v) continue;
+              if (!v.trim()) { if (parts.length && !/[ \n]$/.test(parts[parts.length - 1])) parts.push(' '); continue; }
               const p = n.parentElement;
               if (!p || (skipChrome && composerBar && composerBar.contains(p)) || (p.closest && p.closest(skipSel))) continue;
               if (skipChrome && isOutOfColBounds(p)) continue;
@@ -2164,17 +2166,124 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
                 if (row && row === lastRow && cell && cell !== lastCell) parts.push(' | ');
                 else if (blk !== lastBlk) parts.push('\n');
               }
-              parts.push(v.trim());
+              parts.push(v.replace(/\s+/g, ' '));
               lastBlk = blk; lastRow = row; lastCell = cell;
             }
           } catch (_) {}
-          return parts.join('').replace(/\n{3,}/g, '\n\n').trim();
+          return parts.join('').replace(/[ \t]+/g, ' ').replace(/ +\n/g, '\n').replace(/\n +/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
         };
         const getNodeText = (el) => {
           if (!el) return '';
           if (el.querySelector && el.querySelector('table, tr')) return extractCleanText(el, false);
           const t = (el.innerText || '').trim();
           return t || extractCleanText(el, false);
+        };
+        // Serialize a reply's DOM back to markdown. Plain text extraction
+        // loses headings, emphasis, lists, and code, so the team bubble
+        // would have nothing to render. acceptEl, when given, limits the
+        // walk to elements after the user's turn; unaccepted wrappers are
+        // still descended into. Matching/baseline checks keep using the
+        // plain text paths above.
+        const domToMarkdown = (rootNode, acceptEl) => {
+          if (!rootNode) return '';
+          const skipTags = new Set(['SCRIPT', 'STYLE', 'BUTTON', 'SVG', 'TIME', 'NAV', 'ASIDE', 'HEADER', 'FOOTER', 'FORM', 'NOSCRIPT', 'TEMPLATE', 'IMG', 'INPUT', 'TEXTAREA', 'SELECT']);
+          const wrapInline = (inner, marker) => {
+            const core = inner.trim();
+            if (!core || core.includes(marker)) return inner;
+            const lead = /^\s/.test(inner) ? ' ' : '';
+            const trail = /\s$/.test(inner) ? ' ' : '';
+            return lead + marker + core + marker + trail;
+          };
+          const serialize = (node, listDepth, parentAccepted = true) => {
+            if (node.nodeType === 3) return parentAccepted ? (node.nodeValue || '').replace(/\s+/g, ' ') : '';
+            if (node.nodeType !== 1) return '';
+            const el = node;
+            const tag = el.tagName;
+            if (skipTags.has(tag) || el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return '';
+            if (composerBar && composerBar.contains(el)) return '';
+            try {
+              const st = getComputedStyle(el);
+              if (st.display === 'none' || st.visibility === 'hidden') return '';
+            } catch (_) {}
+            const accepted = !acceptEl || acceptEl(el);
+            const children = () => Array.from(el.childNodes).map((c) => serialize(c, listDepth, accepted)).join('');
+            if (!accepted) return children();
+            if (tag === 'BR') return '\n';
+            if (tag === 'HR') return '\n\n---\n\n';
+            if (tag === 'PRE') {
+              const codeEl = el.querySelector('code');
+              const cls = (codeEl && codeEl.className) || el.className || '';
+              const langMatch = String(cls).match(/language-([\w+-]+)/);
+              const code = (el.textContent || '').replace(/\n+$/, '');
+              if (!code.trim()) return '';
+              return '\n\n```' + (langMatch ? langMatch[1] : '') + '\n' + code + '\n```\n\n';
+            }
+            if (tag === 'TABLE') {
+              const rows = Array.from(el.querySelectorAll('tr')).map((tr) =>
+                Array.from(tr.querySelectorAll('th, td')).map((cell) =>
+                  Array.from(cell.childNodes).map((c) => serialize(c, listDepth, true)).join('').replace(/\s+/g, ' ').replace(/\|/g, '/').trim()
+                )
+              ).filter((cells) => cells.length);
+              if (!rows.length) return '';
+              const width = Math.max(...rows.map((r) => r.length));
+              const line = (cells) => '| ' + Array.from({ length: width }, (_, i) => cells[i] || '').join(' | ') + ' |';
+              const out = [line(rows[0]), '| ' + Array.from({ length: width }, () => '---').join(' | ') + ' |'];
+              for (const cells of rows.slice(1)) out.push(line(cells));
+              return '\n\n' + out.join('\n') + '\n\n';
+            }
+            if (/^H[1-6]$/.test(tag)) {
+              const text = children().replace(/\s+/g, ' ').trim();
+              return text ? '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + text + '\n\n' : '';
+            }
+            if (tag === 'UL' || tag === 'OL') {
+              const items = Array.from(el.children).filter((c) => c.tagName === 'LI');
+              const body = items.map((li, i) => {
+                const inner = Array.from(li.childNodes).map((c) => serialize(c, listDepth + 1, true)).join('').trim();
+                const prefix = '  '.repeat(listDepth) + (tag === 'OL' ? (i + 1) + '. ' : '- ');
+                return prefix + inner.replace(/\n{2,}/g, '\n');
+              }).filter((line) => line.trim().length > 2);
+              return body.length ? '\n' + body.join('\n') + '\n' : '';
+            }
+            if (tag === 'LI') return children();
+            if (tag === 'BLOCKQUOTE') {
+              const text = children().trim();
+              if (!text) return '';
+              return '\n\n' + text.split('\n').map((l) => '> ' + l).join('\n') + '\n\n';
+            }
+            if (tag === 'STRONG' || tag === 'B') return wrapInline(children(), '**');
+            if (tag === 'EM' || tag === 'I') return wrapInline(children(), '*');
+            if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') return wrapInline(children(), '~~');
+            if (tag === 'CODE') {
+              const code = (el.textContent || '').replace(/\s+/g, ' ').trim();
+              if (!code) return '';
+              return code.includes('`') ? '``' + code + '``' : '`' + code + '`';
+            }
+            if (tag === 'A') {
+              const text = children().replace(/\s+/g, ' ').trim();
+              const href = el.href || '';
+              if (!text) return '';
+              if (/^(https?:\/\/|mailto:)/i.test(href) && href !== text) {
+                return '[' + text + '](' + href.replace(/\)/g, '%29') + ')';
+              }
+              return text;
+            }
+            if (['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'FIGURE', 'FIGCAPTION', 'DETAILS', 'SUMMARY'].includes(tag)) {
+              const body = children();
+              return body.trim() ? '\n\n' + body.trim() + '\n\n' : '';
+            }
+            return children();
+          };
+          let out = '';
+          try { out = serialize(rootNode, 0); } catch (_) { return ''; }
+          // Clean up whitespace outside fenced code only; code keeps its
+          // indentation and spacing exactly as written.
+          return out.split(/(```[\s\S]*?```)/g).map((chunk) =>
+            chunk.startsWith('```') ? chunk : chunk
+              .replace(/[ \t]+/g, ' ')
+              .replace(/ +\n/g, '\n')
+              .replace(/\n +(?![-*] |\d+\. |> )/g, '\n')
+              .replace(/\n{3,}/g, '\n\n')
+          ).join('').trim();
         };
         const stripTailLite = (raw) => {
           let s = (raw || '').trim();
@@ -2310,7 +2419,8 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
             let n;
             while ((n = walker.nextNode())) {
               const v = n.nodeValue;
-              if (!v || !v.trim()) continue;
+              if (!v) continue;
+              if (!v.trim()) { if (parts.length && !/[ \n]$/.test(parts[parts.length - 1])) parts.push(' '); continue; }
               const p = n.parentElement;
               if (!p || (composerBar && composerBar.contains(p)) || (p.closest && p.closest(skipSel))) continue;
               if (turnBox === p || turnBox.contains(p) || (turnBox.compareDocumentPosition(p) & 4) === 0) continue;
@@ -2324,11 +2434,11 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
                 if (row && row === lastRow && cell && cell !== lastCell) parts.push(' | ');
                 else if (blk !== lastBlk) parts.push('\n');
               }
-              parts.push(v.trim());
+              parts.push(v.replace(/\s+/g, ' '));
               lastBlk = blk; lastRow = row; lastCell = cell;
             }
           } catch (_) {}
-          return { text: parts.join('').replace(/\n{3,}/g, '\n\n').trim(), hasFreshDom };
+          return { text: parts.join('').replace(/[ \t]+/g, ' ').replace(/ +\n/g, '\n').replace(/\n +/g, '\n').replace(/\n{3,}/g, '\n\n').trim(), hasFreshDom };
         };
 
         const isBeforeUserAnchor = (el) => {
@@ -2357,13 +2467,19 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
         const netGenerating = activePostStream || activePushStream;
 
         let candidateText = '';
+        let candidateMarkdown = '';
         if (!stillUnsent) {
           const confirmedNewTurn = Boolean(userTurnBox) && (!isBaselineNode(userTurnBox) || hasNewUserTurn);
           if (confirmedNewTurn) {
             const afterRes = extractAfterUserTurn(searchRoot, userTurnBox);
             const afterDom = cleanChrome(afterRes.text);
             if (afterDom && !isSameAsPrompt(afterDom)) {
-              if (!isOldBaselineText(afterDom) || afterRes.hasFreshDom) candidateText = afterDom;
+              if (!isOldBaselineText(afterDom) || afterRes.hasFreshDom) {
+                candidateText = afterDom;
+                candidateMarkdown = cleanChrome(domToMarkdown(searchRoot, (el) =>
+                  el !== userTurnBox && !userTurnBox.contains(el)
+                  && (userTurnBox.compareDocumentPosition(el) & 4) !== 0));
+              }
             }
           }
 
@@ -2374,6 +2490,7 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
             try { rawAsstNodes = Array.from(searchRoot.querySelectorAll(assistantSelector)); } catch (_) { rawAsstNodes = Array.from(searchRoot.querySelectorAll(baseAsstSelector)); }
             const assistantNodes = rawAsstNodes.filter((el) => !isExcluded(el) && !isMessageWrapper(el) && isVis(el, 20, 12));
             const collectedAsst = [];
+            const collectedMd = [];
             for (const node of assistantNodes) {
               if (isBeforeUserAnchor(node)) continue;
               if (job.baselineEls && job.baselineEls.has(node)) continue;
@@ -2385,8 +2502,12 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
               const allowFreshRepeat = confirmedNewTurn && !isBaselineNode(node);
               if (!allowFreshRepeat && isOldBaselineText(t)) continue;
               collectedAsst.push(t);
+              collectedMd.push(cleanChrome(domToMarkdown(node)) || t);
             }
-            if (collectedAsst.length > 0) candidateText = userTurnBox ? collectedAsst.join('\n\n') : collectedAsst[collectedAsst.length - 1];
+            if (collectedAsst.length > 0) {
+              candidateText = userTurnBox ? collectedAsst.join('\n\n') : collectedAsst[collectedAsst.length - 1];
+              candidateMarkdown = userTurnBox ? collectedMd.join('\n\n') : collectedMd[collectedMd.length - 1];
+            }
           }
 
           if (!candidateText && !userTurnBox && (hasNewUserTurn || allNodes.length > (job.baselineCount || 0))) {
@@ -2405,6 +2526,7 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
               t = cleanChrome(t);
               if (!t || isSameAsPrompt(t) || isOldBaselineText(t)) continue;
               candidateText = t;
+              if (t === cleanChrome(rawElText)) candidateMarkdown = cleanChrome(domToMarkdown(el));
               break;
             }
           }
@@ -2443,12 +2565,17 @@ pub fn build_group_poll_js(adapter: &SiteAdapterConfig, job_id: &str, member_ali
         // header mean extraction grabbed the transcript, never show that.
         if (candidateText) {
           const roleLabels = (candidateText.match(/^(Assistant|User) message:/gm) || []).length;
-          if (roleLabels >= 2 || candidateText.includes('[Team room:')) candidateText = '';
+          if (roleLabels >= 2 || candidateText.includes('[Team room:')) { candidateText = ''; candidateMarkdown = ''; }
         }
-        if (candidateText && candidateText !== job.lastText) {
-          job.lastText = candidateText;
+        // Checks above run on plain text; the bubble gets the markdown
+        // form when extraction produced one. Stability tracks plain text
+        // so formatting-only DOM churn does not reset the timer.
+        const displayText = candidateMarkdown || candidateText;
+        if (candidateText && candidateText !== job.lastPlainText) {
+          job.lastPlainText = candidateText;
           job.lastChangedAt = now;
         }
+        if (displayText) job.lastText = displayText;
 
         const stableMs = now - (job.lastChangedAt || job.startedAt);
         const elapsedMs = now - job.startedAt;
@@ -2720,7 +2847,8 @@ pub const RELAY_READ_CHAT_JS: &str = r####"(() => {
         let n;
         while ((n = walker.nextNode())) {
           const v = n.nodeValue;
-          if (!v || !v.trim()) continue;
+          if (!v) continue;
+          if (!v.trim()) { if (parts.length && !/[ \n]$/.test(parts[parts.length - 1])) parts.push(' '); continue; }
           const p = n.parentElement;
           if (!p || (p.closest && p.closest(skipSel))) continue;
           if (composerBar && composerBar.contains(p)) continue;
@@ -2731,11 +2859,11 @@ pub const RELAY_READ_CHAT_JS: &str = r####"(() => {
             if (row && row === lastRow && cell && cell !== lastCell) parts.push(' | ');
             else if (blk !== lastBlk) parts.push('\n');
           }
-          parts.push(v.trim());
+          parts.push(v.replace(/\s+/g, ' '));
           lastBlk = blk; lastRow = row; lastCell = cell;
         }
       } catch (_) {}
-      let raw = parts.join('').replace(/\n{3,}/g, '\n\n').trim();
+      let raw = parts.join('').replace(/[ \t]+/g, ' ').replace(/ +\n/g, '\n').replace(/\n +/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
       if (!raw) raw = (rootNode.innerText || '').trim();
       const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       while (lines.length && CHROME_LINE_RE.test(lines[0])) lines.shift();
