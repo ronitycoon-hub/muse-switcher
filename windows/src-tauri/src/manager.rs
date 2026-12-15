@@ -3976,7 +3976,8 @@ impl AppManager {
           return;
         };
         let eligible = Self::team_eligible_locked(&st, team);
-        build_team_prompt(team, &member, &eligible, trigger_id)
+        let base = build_team_prompt(team, &member, &eligible, trigger_id);
+        format!("{base}\n[turn:{}]", &uuid::Uuid::new_v4().simple().to_string()[..8])
       };
       let trigger_text = {
         let st = self.inner.lock().await;
@@ -4049,7 +4050,7 @@ impl AppManager {
             now_ms(),
           );
         }
-        let mentions = parse_at_mentions(&visible, &eligible);
+        let mentions = crate::team_engine::parse_team_mentions(&visible, &eligible);
         let mut next = Vec::new();
         if mentions.mention_all {
           next = eligible
@@ -4721,9 +4722,10 @@ impl AppManager {
             last_disp = txt.clone();
             self.update_msg(app, group_id, msg_id, Some("streaming"), Some(txt), None, false).await;
           }
-        } else if transient && last_real.is_empty() && !txt.is_empty() && txt != last_disp {
+        } else if transient {
+          // Progress placeholder only; the bubble keeps its Working state
+          // instead of storing placeholder text as message content.
           last_disp = txt.clone();
-          self.update_msg(app, group_id, msg_id, Some("streaming"), Some(txt), None, false).await;
         }
       } else if state == "done" {
         let final_txt = if !txt.is_empty() { txt } else { last_real };

@@ -1,4 +1,4 @@
-use crate::group_engine::EligibleMember;
+use crate::group_engine::{EligibleMember, ParsedMentions};
 use crate::models::{
   GroupChatRecord, MemberKey, TeamMemberProfile, TeamReaction, TeamTask, TeamTaskActivity,
 };
@@ -522,6 +522,59 @@ pub fn apply_team_reactions(
   applied
 }
 
+/// Mentions that hand a teammate the next turn. Code blocks, quotes and
+/// transcript lines never count, so a leaked roster cannot wake everyone.
+pub fn parse_team_mentions(text: &str, eligible: &[EligibleMember]) -> ParsedMentions {
+  let mut kept: Vec<String> = Vec::new();
+  let mut in_fence = false;
+  for line in text.lines() {
+    let trimmed = line.trim_start();
+    if trimmed.starts_with("```") {
+      in_fence = !in_fence;
+      continue;
+    }
+    if in_fence || trimmed.starts_with('>') {
+      continue;
+    }
+    if trimmed.starts_with("Assistant message:") || trimmed.starts_with("User message:") {
+      continue;
+    }
+    kept.push(line.to_string());
+  }
+  let body = kept.join("\n");
+  let lower = body.to_lowercase();
+  let mention_all = kept.iter().any(|line| {
+    let t = line.trim_start().to_lowercase();
+    t.starts_with("@all") || t.starts_with("@全体") || t.starts_with("@所有人")
+  });
+  let mut keys = Vec::new();
+  for m in eligible {
+    let alias = m.alias.trim().to_lowercase();
+    if alias.is_empty() {
+      continue;
+    }
+    let needle = format!("@{alias}");
+    let mut from = 0;
+    while let Some(pos) = lower[from..].find(&needle) {
+      let at = from + pos;
+      let after = lower[at + needle.len()..].chars().next();
+      let boundary = after.map(|c| !c.is_alphanumeric() && c != '_').unwrap_or(true);
+      if boundary {
+        if !keys.contains(&m.key) {
+          keys.push(m.key.clone());
+        }
+        break;
+      }
+      from = at + needle.len();
+    }
+  }
+  ParsedMentions {
+    keys,
+    channels: vec![],
+    mention_all,
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -622,5 +675,21 @@ mod tests {
     })];
     assert_eq!(apply_team_actions(&mut team, &eligible, &member("b"), "B", &actions, 10), 0);
     assert_eq!(team.tasks[0].status, "backlog");
+  }
+
+  #[test]
+  fn team_mentions_ignore_code_quotes_and_transcripts() {
+    let eligible = vec![
+      EligibleMember { key: member("a"), alias: "Roxxane".into() },
+      EligibleMember { key: member("b"), alias: "Lava".into() },
+    ];
+    let leaked = "Assistant message: hi\n> @Lava quoted\n```\n@Roxxane code\n```\n@all semua";
+    let parsed = parse_team_mentions(leaked, &eligible);
+    assert!(parsed.keys.is_empty());
+    assert!(parsed.mention_all);
+    let real = "Siap. @Lava tolong cek UI-nya.";
+    let parsed = parse_team_mentions(real, &eligible);
+    assert_eq!(parsed.keys, vec![member("b")]);
+    assert!(!parsed.mention_all);
   }
 }
