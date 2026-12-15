@@ -2088,6 +2088,7 @@ function officeData(): import("./office").OfficeData {
     messageTeam: tri("Message the team…", "Pesan ke tim…", "给团队发消息…"),
     messageAgent: tri("Private message…", "Pesan pribadi…", "私聊消息…"),
     sent: tri("Sent to their workspace", "Terkirim ke workspace-nya", "已发送到其工作区"),
+    waitingReply: tri("Waiting for a reply…", "Menunggu balasan…", "等待回复…"),
     failed: tri("Failed to send", "Gagal mengirim", "发送失败"),
     noTeam: tri("Create a team first to see them in the 3D office.", "Buat tim dulu untuk melihat mereka di Kantor 3D.", "先创建团队，才能在 3D 办公室看到他们。"),
     noMessages: tri("No messages yet.", "Belum ada pesan.", "暂无消息。"),
@@ -2151,6 +2152,7 @@ function officeData(): import("./office").OfficeData {
       senderName: m.role === "user" ? tri("You", "Kamu", "你") : m.senderName,
       content: m.content || "",
       mine: m.role === "user",
+      color: m.sender ? teamProfile(team, m.sender).color || "#2563eb" : "#2563eb",
     })),
     meeting,
     labels,
@@ -2191,6 +2193,13 @@ async function syncOffice(): Promise<void> {
           return await api.injectTextToAccount(accountId, text, true);
         } catch (err) {
           return { ok: false, error: err instanceof Error ? err.message : String(err) };
+        }
+      },
+      onReadPrivate: async (accountId) => {
+        try {
+          return await api.readAccountLatestReply(accountId);
+        } catch {
+          return { ok: false, text: "" };
         }
       },
     });

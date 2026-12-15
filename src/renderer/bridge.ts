@@ -38,6 +38,7 @@ export interface MuseDesktopApi {
   freeBackgroundMemory: () => Promise<{ freed: number; warmCount: number }>;
   scanScheduledTasks: () => Promise<ScheduledTaskItem[]>;
   readActiveMuseLatestReply: () => Promise<{ ok: boolean; text: string; accountId?: string }>;
+  readAccountLatestReply: (accountId: string) => Promise<{ ok: boolean; text: string; accountId?: string; error?: string }>;
 
   createAccount: (payload: {
     alias?: string;
@@ -320,6 +321,7 @@ export function createNativeMuseApi(): MuseDesktopApi {
     freeBackgroundMemory: () => invoke("freeBackgroundMemory"),
     scanScheduledTasks: () => invoke("scanScheduledTasks"),
     readActiveMuseLatestReply: () => invoke("readActiveMuseLatestReply"),
+    readAccountLatestReply: (accountId) => invoke("readAccountLatestReply", accountId),
 
     createAccount: (payload) => invoke("createAccount", payload),
     selectAccount: (accountId) => invoke("selectAccount", accountId),

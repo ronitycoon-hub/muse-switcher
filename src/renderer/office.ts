@@ -5,6 +5,7 @@
 
 import * as THREE from "three";
 import { ICO } from "./icons";
+import { renderMarkdown } from "../shared/markdown";
 
 export type OfficeStatus = "idle" | "working" | "attention" | "offline";
 
@@ -24,6 +25,7 @@ export interface OfficeMessage {
   senderName: string;
   content: string;
   mine: boolean;
+  color: string;
 }
 
 export interface OfficeLabels {
@@ -34,6 +36,7 @@ export interface OfficeLabels {
   messageTeam: string;
   messageAgent: string;
   sent: string;
+  waitingReply: string;
   failed: string;
   noTeam: string;
   noMessages: string;
@@ -57,6 +60,7 @@ export interface OfficeData {
 export interface OfficeCallbacks {
   onSendTeam: (text: string) => Promise<void>;
   onSendPrivate: (accountId: string, text: string) => Promise<{ ok: boolean; error?: string }>;
+  onReadPrivate: (accountId: string) => Promise<{ ok: boolean; text: string }>;
 }
 
 export interface OfficeHandle {
@@ -398,18 +402,52 @@ function foosballTable(parent: THREE.Object3D, x: number, z: number): FoosballPa
   box(g, 2.82, 0.09, 1.67, "#54371f", 0, 1.02, 0);
   for (const [dx, dz] of [[-1.18, -0.62], [1.18, -0.62], [-1.18, 0.62], [1.18, 0.62]] as const)
     box(g, 0.14, 0.6, 0.14, "#4a3018", dx, 0.3, dz);
-  // pitch with white lines
-  box(g, 2.44, 0.04, 1.3, "#2e8b57", 0, 1.0, 0);
-  box(g, 0.045, 0.015, 1.3, "#ffffff", 0, 1.03, 0);
+  // pitch: mowing stripes, full line markings, goals with nets
+  for (let i = 0; i < 8; i++)
+    box(g, 0.305, 0.04, 1.3, i % 2 ? "#2e8b57" : "#359763", -1.07 + i * 0.305, 1.0, 0);
+  const line = (w: number, d: number, lx: number, lz: number) =>
+    box(g, w, 0.016, d, "#ffffff", lx, 1.032, lz);
+  line(2.44, 0.04, 0, -0.63);
+  line(2.44, 0.04, 0, 0.63);
+  line(0.04, 1.3, -1.2, 0);
+  line(0.04, 1.3, 1.2, 0);
+  line(0.045, 1.3, 0, 0); // halfway
   const circle = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.29, 28), mat("#ffffff"));
   circle.rotation.x = -Math.PI / 2;
-  circle.position.set(0, 1.03, 0);
+  circle.position.set(0, 1.032, 0);
   g.add(circle);
+  cyl(g, 0.035, 0.016, "#ffffff", 0, 1.032, 0); // center spot
   for (const sx of [-1, 1]) {
-    box(g, 0.04, 0.015, 0.72, "#ffffff", sx * 0.92, 1.03, 0);
-    box(g, 0.34, 0.015, 0.04, "#ffffff", sx * 1.08, 1.03, -0.36);
-    box(g, 0.34, 0.015, 0.04, "#ffffff", sx * 1.08, 1.03, 0.36);
-    box(g, 0.16, 0.2, 0.52, "#1c2129", sx * 1.32, 1.05, 0); // goal box
+    // penalty box + goalkeeper box + penalty spot
+    line(0.04, 0.86, sx * 0.78, 0);
+    line(0.44, 0.04, sx * 0.99, -0.43);
+    line(0.44, 0.04, sx * 0.99, 0.43);
+    line(0.04, 0.5, sx * 1.02, 0);
+    line(0.2, 0.04, sx * 1.11, -0.25);
+    line(0.2, 0.04, sx * 1.11, 0.25);
+    cyl(g, 0.03, 0.016, "#ffffff", sx * 0.9, 1.032, 0);
+    // goal mouth with net behind it
+    box(g, 0.05, 0.26, 0.06, "#e8edf2", sx * 1.22, 1.13, -0.26);
+    box(g, 0.05, 0.26, 0.06, "#e8edf2", sx * 1.22, 1.13, 0.26);
+    box(g, 0.05, 0.06, 0.58, "#e8edf2", sx * 1.22, 1.27, 0);
+    const net = box(g, 0.2, 0.24, 0.52, "#dfe6ee", sx * 1.33, 1.12, 0);
+    net.material = new THREE.MeshStandardMaterial({
+      color: "#dfe6ee", transparent: true, opacity: 0.45, roughness: 0.9,
+    });
+  }
+  // corner arcs
+  for (const [cx, cz] of [[-1.2, -0.63], [1.2, -0.63], [-1.2, 0.63], [1.2, 0.63]] as const) {
+    const arc = new THREE.Mesh(new THREE.RingGeometry(0.09, 0.125, 12), mat("#ffffff"));
+    arc.rotation.x = -Math.PI / 2;
+    arc.position.set(cx, 1.032, cz);
+    g.add(arc);
+  }
+  // score abacus on both long rails
+  for (const sz of [-1, 1]) {
+    const rail = cyl(g, 0.018, 0.9, "#c7ccd4", 0, 1.1, sz * 0.8);
+    rail.rotation.z = Math.PI / 2;
+    for (let i = 0; i < 6; i++)
+      ball(g, 0.045, i < 3 ? "#c0392b" : "#2456a6", -0.36 + i * 0.13, 1.1, sz * 0.8);
   }
   // rods with mini players, alternating team colors
   const rods: THREE.Group[] = [];
@@ -424,9 +462,12 @@ function foosballTable(parent: THREE.Object3D, x: number, z: number): FoosballPa
     const n = counts[i];
     for (let p = 0; p < n; p++) {
       const pz = n === 1 ? 0 : -0.48 + (p / (n - 1)) * 0.96;
-      box(rod, 0.09, 0.2, 0.11, teamColor, 0, -0.12, pz);
-      ball(rod, 0.045, "#f2c9a0", 0, 0.02, pz);
-      box(rod, 0.1, 0.05, 0.12, "#22262e", 0, -0.24, pz);
+      // mini player: head, torso in team color, shorts, one kicking leg
+      ball(rod, 0.05, "#f2c9a0", 0, 0.03, pz);
+      box(rod, 0.1, 0.16, 0.13, teamColor, 0, -0.1, pz);
+      box(rod, 0.1, 0.07, 0.13, "#f4f7fa", 0, -0.21, pz);
+      box(rod, 0.09, 0.13, 0.07, "#f2c9a0", 0, -0.3, pz - 0.03);
+      box(rod, 0.11, 0.045, 0.09, "#22262e", 0, -0.375, pz - 0.03);
     }
     // handle on the side the team plays from
     const side = i % 2 === 0 ? 1 : -1;
@@ -466,34 +507,52 @@ interface AgentFigure {
   seatYaw: number;
 }
 
-function cardTexture(member: OfficeMember): THREE.CanvasTexture {
+function mixWithWhite(hex: string, amount: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#ffffff";
+  const n = parseInt(m[1], 16);
+  const ch = (v: number) => Math.round(v + (255 - v) * amount);
+  return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`;
+}
+
+function cardTexture(member: OfficeMember): { tex: THREE.CanvasTexture; aspect: number } {
+  const measure = document.createElement("canvas").getContext("2d")!;
+  measure.font = "700 34px system-ui, sans-serif";
+  const nameW = measure.measureText(member.name).width;
+  measure.font = "500 26px system-ui, sans-serif";
+  const role = member.role || "—";
+  const roleW = measure.measureText(role).width;
+  const width = Math.ceil(Math.max(nameW, roleW) + 104);
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
+  canvas.width = width;
   canvas.height = 112;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "rgba(255,255,255,0.94)";
-  ctx.strokeStyle = "rgba(30,35,45,0.18)";
-  ctx.lineWidth = 2;
+  // soft tint of the member's own color, darker accent bar on the left
+  ctx.fillStyle = mixWithWhite(member.color, 0.86);
+  ctx.strokeStyle = member.color;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(4, 4, 312, 104, 22);
+  ctx.roundRect(3, 3, width - 6, 106, 22);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = member.color;
+  ctx.beginPath();
+  ctx.roundRect(3, 3, 16, 106, 8);
+  ctx.fill();
   ctx.fillStyle = STATUS_COLORS[member.status];
   ctx.beginPath();
-  ctx.arc(38, 40, 13, 0, Math.PI * 2);
+  ctx.arc(48, 40, 13, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#1c2129";
   ctx.font = "700 34px system-ui, sans-serif";
   ctx.textBaseline = "middle";
-  const name = member.name.length > 16 ? `${member.name.slice(0, 15)}…` : member.name;
-  ctx.fillText(name, 64, 40);
-  ctx.fillStyle = "#6b7280";
+  ctx.fillText(member.name, 74, 40);
+  ctx.fillStyle = "#4b5563";
   ctx.font = "500 26px system-ui, sans-serif";
-  const role = (member.role || "—").length > 20 ? `${(member.role || "—").slice(0, 19)}…` : member.role || "—";
-  ctx.fillText(role, 64, 80);
+  ctx.fillText(role, 74, 80);
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
-  return tex;
+  return { tex, aspect: width / 112 };
 }
 
 function buildAgent(member: OfficeMember): AgentFigure {
@@ -544,10 +603,11 @@ function buildAgent(member: OfficeMember): AgentFigure {
   hit.userData.memberId = member.id;
   group.add(hit);
 
+  const { tex, aspect } = cardTexture(member);
   const card = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: cardTexture(member), transparent: true, depthTest: false })
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
   );
-  card.scale.set(1.9, 0.66, 1);
+  card.scale.set(0.66 * aspect, 0.66, 1);
   card.position.y = 2.55;
   card.renderOrder = 10;
   group.add(card);
@@ -562,7 +622,7 @@ function buildAgent(member: OfficeMember): AgentFigure {
     legL,
     legR,
     card,
-    cardKey: `${member.name}|${member.role}|${member.status}`,
+    cardKey: `${member.name}|${member.role}|${member.status}|${member.color}`,
     pos: new THREE.Vector3(),
     target: new THREE.Vector3(),
     path: [],
@@ -576,12 +636,14 @@ function buildAgent(member: OfficeMember): AgentFigure {
 }
 
 function refreshCard(agent: AgentFigure): void {
-  const key = `${agent.member.name}|${agent.member.role}|${agent.member.status}`;
+  const key = `${agent.member.name}|${agent.member.role}|${agent.member.status}|${agent.member.color}`;
   if (key === agent.cardKey) return;
   agent.cardKey = key;
   const material = agent.card.material as THREE.SpriteMaterial;
   material.map?.dispose();
-  material.map = cardTexture(agent.member);
+  const { tex, aspect } = cardTexture(agent.member);
+  material.map = tex;
+  agent.card.scale.set(0.66 * aspect, 0.66, 1);
   material.needsUpdate = true;
 }
 
@@ -775,6 +837,7 @@ export function mountOffice(
       </div></div>
       <div class="office-agent-meta" data-office-agent-status></div>
       <div class="office-agent-meta" data-office-agent-task></div>
+      <div class="office-chat-list office-private-list" data-office-private-list></div>
       <div class="office-send-row">
         <input type="text" data-office-private-input />
         <button type="button" data-office-private-send></button>
@@ -801,6 +864,7 @@ export function mountOffice(
   const teamInput = container.querySelector<HTMLInputElement>("[data-office-team-input]")!;
   const privateInput = container.querySelector<HTMLInputElement>("[data-office-private-input]")!;
   const privateNote = container.querySelector<HTMLElement>("[data-office-private-note]")!;
+  const privateList = container.querySelector<HTMLElement>("[data-office-private-list]")!;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -829,6 +893,14 @@ export function mountOffice(
   scene.add(fill);
 
   const { leds, foosball, pongBall } = buildStaticScene(scene);
+  const selectionRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.52, 0.66, 40),
+    new THREE.MeshBasicMaterial({ color: "#2563eb", transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  selectionRing.rotation.x = -Math.PI / 2;
+  selectionRing.position.y = 0.045;
+  selectionRing.visible = false;
+  scene.add(selectionRing);
   const dynamicGroup = new THREE.Group();
   scene.add(dynamicGroup);
 
@@ -1051,9 +1123,19 @@ export function mountOffice(
         rod.rotation.z = Math.sin(elapsed * 4.4 + i * 1.3) * 0.85;
       });
     }
-    // camera
+    // camera: while an agent panel is open the camera follows that
+    // agent wherever they walk; the ring under them uses their color
     const selected = agents.find((a) => a.member.id === selectedId);
-    if (selected && !freeLook) camGoal.copy(selected.pos).add(new THREE.Vector3(0, 1.1, 0));
+    if (selected) {
+      camGoal.copy(selected.pos).add(new THREE.Vector3(0, 1.1, 0));
+      selectionRing.visible = true;
+      selectionRing.position.set(selected.pos.x, 0.045, selected.pos.z);
+      (selectionRing.material as THREE.MeshBasicMaterial).color.set(selected.member.color);
+      const pulse = 1 + Math.sin(elapsed * 3.2) * 0.07;
+      selectionRing.scale.set(pulse, pulse, 1);
+    } else {
+      selectionRing.visible = false;
+    }
     camTarget.lerp(camGoal, Math.min(1, dt * 3.2));
     camRadius += (camRadiusGoal - camRadius) * Math.min(1, dt * 3.2);
     camera.position.set(
@@ -1092,6 +1174,7 @@ export function mountOffice(
     const hits = raycaster.intersectObjects(agents.map((a) => a.group), true);
     const hit = hits.find((h) => h.object.userData.memberId);
     if (hit) selectAgent(hit.object.userData.memberId as string);
+    else if (selectedId) selectAgent(null);
   });
   renderer.domElement.addEventListener("wheel", (e) => {
     if (!freeLook) return;
@@ -1112,10 +1195,11 @@ export function mountOffice(
     privateNote.textContent = "";
     if (!id) {
       agentPanel.hidden = true;
-      if (!freeLook) {
-        camGoal.set(0, 0.6, 0);
-        camRadiusGoal = 30;
-      }
+      stopPrivatePolling();
+      camYaw = 0;
+      camPitch = 0.92;
+      camGoal.set(0, 0.6, 0);
+      camRadiusGoal = 30;
       return;
     }
     camRadiusGoal = 10.5;
@@ -1136,6 +1220,7 @@ export function mountOffice(
     container.querySelector<HTMLElement>("[data-office-agent-status]")!.textContent = statusLabel(agent.member.status);
     container.querySelector<HTMLElement>("[data-office-agent-task]")!.textContent =
       agent.member.activeTask ? `${l.activeTask}: ${agent.member.activeTask}` : l.noActiveTask;
+    renderPrivateHistory(agent);
     privateInput.placeholder = l.messageAgent;
     container.querySelector<HTMLButtonElement>("[data-office-private-send]")!.textContent = l.send;
     privateInput.disabled = !agent.member.accountId;
@@ -1162,7 +1247,12 @@ export function mountOffice(
       chatHash = hash;
       chatList.innerHTML = data.messages.length
         ? data.messages.slice(-30).map((m) =>
-            `<div class="office-chat-msg ${m.mine ? "mine" : ""}"><strong>${escHtml(m.senderName)}</strong><span>${escHtml(m.content.slice(0, 400))}</span></div>`
+            `<div class="office-bubble-row ${m.mine ? "mine" : ""}">
+               <div class="office-bubble" style="--bubble-color:${escHtml(m.color)}">
+                 ${m.mine ? "" : `<strong class="office-bubble-name">${escHtml(m.senderName)}</strong>`}
+                 <div class="team-markdown">${renderMarkdown(m.content.slice(0, 4000))}</div>
+               </div>
+             </div>`
           ).join("")
         : `<div class="office-chat-empty">${escHtml(l.noMessages)}</div>`;
       chatList.scrollTop = chatList.scrollHeight;
@@ -1202,13 +1292,79 @@ export function mountOffice(
     if (e.key === "Enter") void sendTeam();
   });
 
+  // Private chat history per agent for this page session, plus a
+  // bounded reply poll that stops on close/dispose/timeout.
+  const privateHistory = new Map<string, Array<{ mine: boolean; text: string }>>();
+  let privatePollTimer: ReturnType<typeof setInterval> | null = null;
+
+  function stopPrivatePolling(): void {
+    if (privatePollTimer) clearInterval(privatePollTimer);
+    privatePollTimer = null;
+  }
+
+  function renderPrivateHistory(agent: AgentFigure): void {
+    const history = privateHistory.get(agent.member.id) || [];
+    privateList.innerHTML = history.map((m) =>
+      `<div class="office-bubble-row ${m.mine ? "mine" : ""}">
+         <div class="office-bubble" style="--bubble-color:${escHtml(agent.member.color)}">
+           <div class="team-markdown">${renderMarkdown(m.text.slice(0, 4000))}</div>
+         </div>
+       </div>`
+    ).join("");
+    privateList.scrollTop = privateList.scrollHeight;
+  }
+
   async function sendPrivate(): Promise<void> {
     const agent = agents.find((a) => a.member.id === selectedId);
     const text = privateInput.value.trim();
     if (!agent?.member.accountId || !text) return;
+    const accountId = agent.member.accountId;
     privateInput.value = "";
-    const res = await callbacks.onSendPrivate(agent.member.accountId, text);
-    privateNote.textContent = res.ok ? data.labels.sent : `${data.labels.failed}${res.error ? `: ${res.error}` : ""}`;
+    const history = privateHistory.get(agent.member.id) || [];
+    history.push({ mine: true, text });
+    privateHistory.set(agent.member.id, history);
+    renderPrivateHistory(agent);
+    // Baseline first so an old reply is never shown as the new one.
+    const baseline = (await callbacks.onReadPrivate(accountId)).text;
+    const res = await callbacks.onSendPrivate(accountId, text);
+    if (!res.ok) {
+      privateNote.textContent = `${data.labels.failed}${res.error ? `: ${res.error}` : ""}`;
+      return;
+    }
+    privateNote.textContent = data.labels.waitingReply;
+    stopPrivatePolling();
+    let lastSeen = "";
+    let stablePolls = 0;
+    let polls = 0;
+    privatePollTimer = setInterval(() => {
+      void (async () => {
+        polls += 1;
+        const reply = (await callbacks.onReadPrivate(accountId)).text;
+        if (reply && reply !== baseline) {
+          if (reply === lastSeen) {
+            stablePolls += 1;
+          } else {
+            lastSeen = reply;
+            stablePolls = 0;
+            const current = privateHistory.get(agent.member.id) || [];
+            const last = current[current.length - 1];
+            if (last && !last.mine) last.text = reply;
+            else current.push({ mine: false, text: reply });
+            privateHistory.set(agent.member.id, current);
+            if (selectedId === agent.member.id) renderPrivateHistory(agent);
+          }
+          if (stablePolls >= 1) {
+            stopPrivatePolling();
+            privateNote.textContent = data.labels.sent;
+            return;
+          }
+        }
+        if (polls >= 36) {
+          stopPrivatePolling();
+          privateNote.textContent = lastSeen ? data.labels.sent : data.labels.waitingReply;
+        }
+      })();
+    }, 2500);
   }
   container.querySelector("[data-office-private-send]")!.addEventListener("click", () => void sendPrivate());
   privateInput.addEventListener("keydown", (e) => {
@@ -1241,6 +1397,7 @@ export function mountOffice(
     },
     dispose(): void {
       disposed = true;
+      stopPrivatePolling();
       cancelAnimationFrame(raf);
       resizeObserver.disconnect();
       scene.traverse((obj) => {
