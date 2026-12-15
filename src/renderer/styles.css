@@ -1452,7 +1452,8 @@ html, body, #app {
 }
 
 .acc-card.compact:hover .kbd,
-.acc-card.compact:hover .compact-expiry {
+.acc-card.compact:hover .compact-expiry,
+.acc-card.compact:hover .compact-warm-pill {
   display: none;
 }
 
