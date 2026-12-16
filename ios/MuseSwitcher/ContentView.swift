@@ -127,7 +127,7 @@ struct ContentView: View {
         // the back button, and the switch pill underneath.
         .overlay(alignment: .top) {
             if keepAwake && scenePhase == .active {
-                Text("☀️ Keep-awake on — screen stays on for auto-approve")
+                Text(tr("☀️ Keep-awake on — screen stays on for auto-approve"))
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -138,7 +138,7 @@ struct ContentView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, 54)
                     .allowsHitTesting(false)
-                    .accessibilityLabel("Keep-awake on, screen stays on for auto-approve")
+                    .accessibilityLabel(tr("Keep-awake on, screen stays on for auto-approve"))
             }
         }
         // Download banner: progress, then "Saved …" with a Share button
@@ -153,7 +153,7 @@ struct ContentView: View {
                         .lineLimit(2)
                     Spacer(minLength: 0)
                     if webViewManager.downloadedFileURL != nil {
-                        Button("Share") { showDownloadShare = true }
+                        Button(tr("Share")) { showDownloadShare = true }
                             .font(.footnote.bold())
                     }
                     Button {
@@ -161,7 +161,7 @@ struct ContentView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
-                    .accessibilityLabel("Dismiss")
+                    .accessibilityLabel(tr("Dismiss"))
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
@@ -247,9 +247,9 @@ struct ContentView: View {
                 Image(systemName: "person.crop.circle.badge.xmark")
                     .font(.largeTitle)
                     .foregroundStyle(.secondary)
-                Text("This account no longer exists.")
+                Text(tr("This account no longer exists."))
                     .foregroundStyle(.secondary)
-                Button("Back to dashboard") {
+                Button(tr("Back to dashboard")) {
                     store.selectDashboard()
                 }
                 .buttonStyle(.borderedProminent)
@@ -330,23 +330,23 @@ struct AccountScreenView: View {
                     Button {
                         webView.reload()
                     } label: {
-                        Label("Reload", systemImage: "arrow.clockwise")
+                        Label(tr("Reload"), systemImage: "arrow.clockwise")
                     }
                     Menu {
                         Button {
                             showSwitcher = true
                         } label: {
-                            Label("Switch account", systemImage: "person.2")
+                            Label(tr("Switch account"), systemImage: "person.2")
                         }
                         Button {
                             QuotaService.shared.refresh(accountID: account.id, webView: webView, force: true)
                         } label: {
-                            Label("Refresh quota", systemImage: "gauge")
+                            Label(tr("Refresh quota"), systemImage: "gauge")
                         }
                         Button {
                             webView.reload()
                         } label: {
-                            Label("Reload page", systemImage: "arrow.clockwise")
+                            Label(tr("Reload page"), systemImage: "arrow.clockwise")
                         }
                         if autoApproveOn {
                             Button {
@@ -357,23 +357,23 @@ struct AccountScreenView: View {
                             Button {
                                 showAutoApproveConfirmation = true
                             } label: {
-                                Label("Change auto-approve mode…", systemImage: "checkmark.shield")
+                                Label(tr("Change auto-approve mode…"), systemImage: "checkmark.shield")
                             }
                         } else {
                             Button {
                                 showAutoApproveConfirmation = true
                             } label: {
-                                Label("Turn on auto-approve…", systemImage: "checkmark.shield")
+                                Label(tr("Turn on auto-approve…"), systemImage: "checkmark.shield")
                             }
                         }
                         Divider()
                         Button {
                             store.selectDashboard()
                         } label: {
-                            Label("Dashboard", systemImage: "square.grid.2x2")
+                            Label(tr("Dashboard"), systemImage: "square.grid.2x2")
                         }
                     } label: {
-                        Label("More actions", systemImage: "ellipsis.circle")
+                        Label(tr("More actions"), systemImage: "ellipsis.circle")
                     }
                 }
             }
@@ -381,15 +381,15 @@ struct AccountScreenView: View {
                 AccountSwitcherView(currentAccountID: account.id)
             }
             .confirmationDialog("Auto-approve for \(account.name)?", isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
-                Button("Filtered — danger cards stay manual") {
+                Button(tr("Filtered — danger cards stay manual")) {
                     store.setAutoApprove(id: account.id, enabled: true, full: false)
                 }
-                Button("Full — allow everything", role: .destructive) {
+                Button(tr("Full — allow everything"), role: .destructive) {
                     store.setAutoApprove(id: account.id, enabled: true, full: true)
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(tr("Cancel"), role: .cancel) {}
             } message: {
-                Text("Filtered: one-time tool “Allow” buttons for this account are clicked automatically, including publish/post/upload/schedule content. Payment/purchase, sending email or messages to people, cards whose main purpose is deleting, password/credential/security changes, “Always allow”, and anything ambiguous stay manual.\n\nFull: EVERY standard one-time “Allow”/“Approve” card is clicked automatically, whatever the task — including payment, deleting and password cards. Only “Always allow” (permanent permission) is never clicked. Full is dangerous: only choose it for an account where that is really what you want. Detection is text-based and cannot be perfect in either mode.")
+                Text(tr("Filtered: one-time tool “Allow” buttons for this account are clicked automatically, including publish/post/upload/schedule content. Payment/purchase, sending email or messages to people, cards whose main purpose is deleting, password/credential/security changes, “Always allow”, and anything ambiguous stay manual.\n\nFull: EVERY standard one-time “Allow”/“Approve” card is clicked automatically, whatever the task — including payment, deleting and password cards. Only “Always allow” (permanent permission) is never clicked. Full is dangerous: only choose it for an account where that is really what you want. Detection is text-based and cannot be perfect in either mode."))
             }
             .task {
                 // Collect auto-approve clicks into the audit log while this
@@ -473,7 +473,7 @@ struct PopupWebView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") {
+                        Button(tr("Close")) {
                             WebViewManager.shared.dismissPopup(popup)
                         }
                     }
@@ -510,10 +510,10 @@ struct AccountSwitcherView: View {
                                 .frame(width: 40, height: 40)
                                 .background(Circle().fill(Color.indigo.opacity(0.12)))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Dashboard")
+                                Text(tr("Dashboard"))
                                     .font(.body.weight(.semibold))
                                     .foregroundStyle(.primary)
-                                Text("All accounts and quota")
+                                Text(tr("All accounts and quota"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -527,18 +527,18 @@ struct AccountSwitcherView: View {
                     .buttonStyle(.plain)
                 }
 
-                Section("Accounts") {
+                Section(tr("Accounts")) {
                     ForEach(store.accounts) { account in
                         accountRow(account)
                     }
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Switch account")
+            .navigationTitle(tr("Switch account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
             }
         }
@@ -582,7 +582,7 @@ struct AccountSwitcherView: View {
                 if isCurrent {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Color.accentColor)
-                        .accessibilityLabel("Current account")
+                        .accessibilityLabel(tr("Current account"))
                 }
             }
             .contentShape(Rectangle())

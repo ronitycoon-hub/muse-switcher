@@ -29,28 +29,28 @@ struct AddAccountView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
 
                 Section {
-                    Picker("Method", selection: $mode) {
-                        Text("Login in app").tag(0)
-                        Text("Import cookies").tag(1)
+                    Picker(tr("Method"), selection: $mode) {
+                        Text(tr("Login in app")).tag(0)
+                        Text(tr("Import cookies")).tag(1)
                     }
                     .pickerStyle(.segmented)
-                    .accessibilityLabel("How to add this account")
+                    .accessibilityLabel(tr("How to add this account"))
                 }
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
 
                 Section {
-                    TextField("Name", text: $name)
+                    TextField(tr("Name"), text: $name)
                         .textContentType(.nickname)
-                    TextField("Email (optional)", text: $email)
+                    TextField(tr("Email (optional)"), text: $email)
                         .keyboardType(.emailAddress)
                         .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } header: {
-                    Text("Account")
+                    Text(tr("Account"))
                 } footer: {
-                    Text("The name is only a label in this app, so make it easy to tell apart — for example the account's purpose.")
+                    Text(tr("The name is only a label in this app, so make it easy to tell apart — for example the account's purpose."))
                 }
 
                 proxySection
@@ -61,11 +61,11 @@ struct AddAccountView: View {
                     importSections
                 }
             }
-            .navigationTitle("Add account")
+            .navigationTitle(tr("Add account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
@@ -79,8 +79,8 @@ struct AddAccountView: View {
                     ProxyTutorialView()
                 }
             }
-            .alert("Could not add account", isPresented: $showError) {
-                Button("OK", role: .cancel) {}
+            .alert(tr("Could not add account"), isPresented: $showError) {
+                Button(tr("OK"), role: .cancel) {}
             } message: {
                 Text(errorMessage ?? "")
             }
@@ -98,9 +98,9 @@ struct AddAccountView: View {
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(AppTheme.heroGradient))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Add a Muse account")
+                Text(tr("Add a Muse account"))
                     .font(.title3.weight(.bold))
-                Text("Its own isolated session, switchable any time without logging in again.")
+                Text(tr("Its own isolated session, switchable any time without logging in again."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -113,7 +113,7 @@ struct AddAccountView: View {
     private var loginSections: some View {
         Section {
             Label {
-                Text("After creating the account, muse.ai opens in its own isolated view. Sign in once — your session is saved automatically.")
+                Text(tr("After creating the account, muse.ai opens in its own isolated view. Sign in once — your session is saved automatically."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } icon: {
@@ -125,7 +125,7 @@ struct AddAccountView: View {
             Button {
                 createLoginAccount()
             } label: {
-                Label("Create account", systemImage: "arrow.right.circle.fill")
+                Label(tr("Create account"), systemImage: "arrow.right.circle.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
@@ -149,10 +149,10 @@ struct AddAccountView: View {
                         .foregroundStyle(Color.indigo)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("How do I get my cookies?")
+                        Text(tr("How do I get my cookies?"))
                             .font(.headline)
                             .foregroundStyle(.primary)
-                        Text("Step by step, in plain words — from Muse Switcher on your Mac or from your browser. Ada ringkasan Bahasa Indonesia juga.")
+                        Text(tr("Step by step, in plain words — from Muse Switcher on your Mac or from your browser. Ada ringkasan Bahasa Indonesia juga."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.leading)
@@ -167,7 +167,7 @@ struct AddAccountView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens a step-by-step cookie tutorial")
+            .accessibilityHint(tr("Opens a step-by-step cookie tutorial"))
         }
         Section {
             TextEditor(text: $importText)
@@ -175,17 +175,17 @@ struct AddAccountView: View {
                 .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .accessibilityLabel("Pasted cookies")
+                .accessibilityLabel(tr("Pasted cookies"))
         } header: {
-            Text("Paste cookies")
+            Text(tr("Paste cookies"))
         } footer: {
-            Text("Accepts a JSON array, Netscape cookies.txt, or a raw name=value; header. Get them from the Cookie Editor browser extension on your Mac.")
+            Text(tr("Accepts a JSON array, Netscape cookies.txt, or a raw name=value; header. Get them from the Cookie Editor browser extension on your Mac."))
         }
         Section {
             Button {
                 importPastedCookies()
             } label: {
-                Label("Import cookies", systemImage: "square.and.arrow.down")
+                Label(tr("Import cookies"), systemImage: "square.and.arrow.down")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
@@ -197,14 +197,14 @@ struct AddAccountView: View {
             Button {
                 showImporter = true
             } label: {
-                Label("Choose a file…", systemImage: "folder")
+                Label(tr("Choose a file…"), systemImage: "folder")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
         } footer: {
-            Text("A full Muse Switcher backup file works here too — every account in it is added, duplicates skipped.")
+            Text(tr("A full Muse Switcher backup file works here too — every account in it is added, duplicates skipped."))
         }
     }
 
@@ -218,16 +218,16 @@ struct AddAccountView: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
-                .accessibilityLabel("Dedicated proxy address, optional")
+                .accessibilityLabel(tr("Dedicated proxy address, optional"))
             Button {
                 activeTutorial = .proxy
             } label: {
-                Label("How do I get a proxy?", systemImage: "questionmark.circle.fill")
+                Label(tr("How do I get a proxy?"), systemImage: "questionmark.circle.fill")
             }
         } header: {
-            Text("Dedicated proxy (optional)")
+            Text(tr("Dedicated proxy (optional)"))
         } footer: {
-            Text("Leave empty for your normal connection. Accepts http:// or socks5:// with user:pass@host:port, or host:port:user:pass. It applies to the account created here; a multi-account backup file keeps each account proxy-free, set them afterwards from the account card. Never use a free proxy for a logged-in account.")
+            Text(tr("Leave empty for your normal connection. Accepts http:// or socks5:// with user:pass@host:port, or host:port:user:pass. It applies to the account created here; a multi-account backup file keeps each account proxy-free, set them afterwards from the account card. Never use a free proxy for a logged-in account."))
         }
     }
 

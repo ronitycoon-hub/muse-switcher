@@ -65,13 +65,13 @@ struct TeamMessageRow: View {
                 badge(role, color: color)
             }
             if !isUser, group.orchestratorID == message.accountID {
-                badge("Orchestrator", color: .accentColor)
+                badge(tr("Orchestrator"), color: .accentColor)
             }
             if message.pinned {
                 Image(systemName: "pin.fill")
                     .font(.caption2)
                     .foregroundStyle(Color.accentColor)
-                    .accessibilityLabel("Pinned")
+                    .accessibilityLabel(tr("Pinned"))
             }
             Text(timeText + (message.editedAt != nil ? " · edited" : ""))
                 .font(.caption2)
@@ -294,15 +294,15 @@ struct TeamMessageRow: View {
             }
             Menu {
                 Button(action: onReply) {
-                    Label("Reply", systemImage: "arrowshape.turn.up.left")
+                    Label(tr("Reply"), systemImage: "arrowshape.turn.up.left")
                 }
                 if !isUser {
                     Button(action: onReact) {
-                        Label("React", systemImage: "face.smiling")
+                        Label(tr("React"), systemImage: "face.smiling")
                     }
                 }
                 Button(action: onCopy) {
-                    Label("Copy", systemImage: "doc.on.doc")
+                    Label(tr("Copy"), systemImage: "doc.on.doc")
                 }
                 Button(action: onTogglePin) {
                     Label(message.pinned ? "Unpin" : "Pin",
@@ -310,22 +310,22 @@ struct TeamMessageRow: View {
                 }
                 if isUser {
                     Button(action: onEdit) {
-                        Label("Edit", systemImage: "pencil")
+                        Label(tr("Edit"), systemImage: "pencil")
                     }
                     Button(role: .destructive, action: onDelete) {
-                        Label("Delete", systemImage: "trash")
+                        Label(tr("Delete"), systemImage: "trash")
                     }
                 } else {
                     if message.accountID != nil,
                        store.account(id: message.accountID!) != nil {
                         Button(action: onContinue) {
-                            Label("Continue in account", systemImage: "arrow.up.forward.app")
+                            Label(tr("Continue in account"), systemImage: "arrow.up.forward.app")
                         }
                         .disabled(isEngineRunning)
                     }
                     if [.failed, .needsLogin, .timedOut].contains(message.status) {
                         Button(action: onRetry) {
-                            Label("Retry", systemImage: "arrow.clockwise")
+                            Label(tr("Retry"), systemImage: "arrow.clockwise")
                         }
                         .disabled(isEngineRunning)
                     }
@@ -337,7 +337,7 @@ struct TeamMessageRow: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel("More actions")
+            .accessibilityLabel(tr("More actions"))
             if !isUser, [.failed, .needsLogin, .timedOut].contains(message.status) {
                 iconButton("arrow.clockwise", label: "Retry", action: onRetry)
                     .disabled(isEngineRunning)

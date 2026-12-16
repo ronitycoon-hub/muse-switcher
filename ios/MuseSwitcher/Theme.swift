@@ -244,7 +244,7 @@ struct QuotaMiniReadout: View {
                     .multilineTextAlignment(.trailing)
             }
         } else {
-            Text("No quota yet")
+            Text(tr("No quota yet"))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
