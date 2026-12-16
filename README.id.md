@@ -31,8 +31,8 @@ Dua repo sumber itu tetap dicantumkan apa adanya. Lisensinya MIT, lihat
 - Lampiran file di chat tim lewat tombol, seret-tempel, atau paste.
 - Skill `SKILL.md`, plugin, Phone Link / Muse Relay, cadangan terenkripsi,
   sinkronisasi WebDAV, proxy per akun, dan pembaruan otomatis.
-- Kantor 3D: kantor 3D buat tim yang lagi aktif. Baru ada di Linux,
-  Windows, dan macOS; Android dan iOS menyusul.
+- Kantor 3D: kantor 3D buat tim yang lagi aktif. Hanya di Linux,
+  Windows, dan macOS.
 - Toolbar yang bisa dilipat, dan tampilan yang responsif dari layar
   sempit sampai lebar.
 - Bahasa aplikasi English, Bahasa Indonesia, dan 简体中文. Secara bawaan,

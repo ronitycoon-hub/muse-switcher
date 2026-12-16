@@ -39,7 +39,7 @@ never logs you out of the others.
 - **Three languages and Help** — English, Bahasa Indonesia (finished tasks
   are **Selesai**), and Simplified Chinese, following the system language
   by default, with an in-app Help page and a responsive layout. Kantor 3D
-  is desktop-only for now (Linux, Windows, macOS); iOS comes later.
+  is desktop-only (Linux, Windows, macOS).
 
 ## Install without a Mac (Windows + iPhone)
 

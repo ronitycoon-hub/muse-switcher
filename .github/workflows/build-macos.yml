@@ -87,7 +87,7 @@ jobs:
             cp "dist/release-${VER}/Muse-Switcher-${VER}-macOS-${ARCH}.dmg" dist-release/
           fi
           cd dist-release
-          shasum -a 256 * > SHA256SUMS-${VER}.txt
+          shasum -a 256 * > SHA256SUMS-macos.txt
           ls -la
 
       - name: Upload macOS artifacts
