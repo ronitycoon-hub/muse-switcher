@@ -227,7 +227,7 @@ class MainActivity : Activity() {
         }
         webViews.onRendererGone = { id ->
             if ((screen as? Screen.Account)?.id == id) {
-                toast("That account's page was reclaimed by Android. Reopening it…")
+                toast(L("That account's page was reclaimed by Android. Reopening it…", "Halaman akun itu diambil alih Android. Membukanya lagi…", "该账号页面已被 Android 回收，正在重新打开…"))
                 show(Screen.Account(id))
             }
         }
@@ -236,12 +236,12 @@ class MainActivity : Activity() {
         webViews.onPopupClosed = { accountId, popup -> hidePopup(accountId, popup) }
         webViews.onHostChanged = { accountId, view, host ->
             if (view === activePopupView) {
-                popupHostLabel?.text = host?.let { "Sign in \u00b7 $it" } ?: "Sign in"
+                popupHostLabel?.text = host?.let { L("Sign in \u00b7 $it", "Masuk \u00b7 $it", "登录 \u00b7 $it") } ?: L("Sign in", "Masuk", "登录")
             } else if (accountId == accountHostAccountId) {
                 val acc = store.account(accountId)
                 val route = acc?.proxy?.takeIf { it.isActive }?.let {
-                    " \u00b7 proxy ${it.type.label} ${it.host}:${it.port}"
-                } ?: " \u00b7 direct"
+                    L(" \u00b7 proxy ${it.type.label} ${it.host}:${it.port}", " \u00b7 proxy ${it.type.label} ${it.host}:${it.port}", " \u00b7 代理 ${it.type.label} ${it.host}:${it.port}")
+                } ?: L(" \u00b7 direct", " \u00b7 langsung", " \u00b7 直连")
                 accountHostLabel?.text = (host ?: "") + route
             }
         }
@@ -382,29 +382,26 @@ class MainActivity : Activity() {
 
     private fun blockingScreen(): View {
         val pkg = WebViewCompat.getCurrentWebViewPackage(this)
-        val version = pkg?.versionName ?: "unknown"
-        val name = pkg?.packageName ?: "unknown"
+        val version = pkg?.versionName ?: L("unknown", "tidak diketahui", "未知")
+        val name = pkg?.packageName ?: L("unknown", "tidak diketahui", "未知")
         return ui.page(
             ui.spacer(48),
-            ui.title("WebView update needed"),
+            ui.title(L("WebView update needed", "WebView perlu diperbarui", "需要更新 WebView")),
             ui.spacer(14),
-            ui.label(
-                "Muse Switcher keeps every account in its own isolated browser " +
-                    "profile, which needs the Multi-Profile API in a current " +
-                    "Android System WebView. This device's WebView does not " +
-                    "support it, and the app will not fall back to swapping " +
-                    "cookies — that is exactly how logins get mixed up."
-            ),
+            ui.label(L(
+                "Muse Switcher keeps every account in its own isolated browser profile, which needs the Multi-Profile API in a current Android System WebView. This device's WebView does not support it, and the app will not fall back to swapping cookies — that is exactly how logins get mixed up.",
+                "Muse Switcher menyimpan tiap akun di profil browser terpisah, yang butuh Multi-Profile API di Android System WebView versi terkini. WebView perangkat ini tidak mendukungnya, dan aplikasi tidak akan beralih ke cara tukar cookie — itu justru yang bikin login tercampur.",
+                "Muse Switcher 让每个账号使用独立的浏览器配置文件，这需要较新版 Android System WebView 的 Multi-Profile API。本设备的 WebView 不支持它，应用也不会改用交换 Cookie 的方式——那正是登录状态串号的原因。")),
             ui.spacer(14),
             ui.cardView(ui.column(
-                ui.mutedLabel("Current WebView package"),
+                ui.mutedLabel(L("Current WebView package", "Paket WebView saat ini", "当前 WebView 软件包")),
                 ui.label(name, 15f, ui.text, true),
                 ui.spacer(6),
-                ui.mutedLabel("Version"),
+                ui.mutedLabel(L("Version", "Versi", "版本")),
                 ui.label(version, 15f, ui.text, true)
             )),
             ui.spacer(18),
-            ui.button("Update Android System WebView", primary = true) {
+            ui.button(L("Update Android System WebView", "Perbarui Android System WebView", "更新 Android System WebView"), primary = true) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW,
                         Uri.parse("market://details?id=com.google.android.webview")))
@@ -412,16 +409,14 @@ class MainActivity : Activity() {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW,
                             Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview")))
-                    } catch (e2: Exception) { toast("No store or browser found on this device.") }
+                    } catch (e2: Exception) { toast(L("No store or browser found on this device.", "Tidak ada toko aplikasi atau browser di perangkat ini.", "本设备上没有应用商店或浏览器。")) }
                 }
             },
             ui.spacer(12),
-            ui.mutedLabel(
-                "On some phones WebView comes from Chrome instead — update Chrome " +
-                    "if the store says WebView is already current. Emulators need a " +
-                    "recent Google APIs / Play system image; old images ship an old " +
-                    "WebView. Then reopen Muse Switcher."
-            )
+            ui.mutedLabel(L(
+                "On some phones WebView comes from Chrome instead — update Chrome if the store says WebView is already current. Emulators need a recent Google APIs / Play system image; old images ship an old WebView. Then reopen Muse Switcher.",
+                "Di sebagian HP, WebView berasal dari Chrome — perbarui Chrome kalau toko aplikasi bilang WebView sudah terkini. Emulator butuh system image Google APIs / Play yang baru; image lama membawa WebView lama. Lalu buka lagi Muse Switcher.",
+                "有些手机的 WebView 来自 Chrome——如果商店显示 WebView 已是最新，请更新 Chrome。模拟器需要较新的 Google APIs / Play 系统镜像；旧镜像自带旧版 WebView。然后重新打开 Muse Switcher。"))
         )
     }
 
@@ -440,11 +435,10 @@ class MainActivity : Activity() {
             if (acc != null && applied != null &&
                 webViews.effectiveProxyKey(acc) != applied
             ) {
-                alert("Group round running",
-                    "A group chat round is running through a different proxy route. " +
-                        "Android applies one proxy to the whole app at a time, so this " +
-                        "account cannot open until the round finishes (or you cancel it) " +
-                        "\u2014 opening it now would send it through the wrong proxy.")
+                alert(L("Group round running", "Ronde grup sedang jalan", "群聊轮次进行中"),
+                    L("A group chat round is running through a different proxy route. Android applies one proxy to the whole app at a time, so this account cannot open until the round finishes (or you cancel it) \u2014 opening it now would send it through the wrong proxy.",
+                        "Ronde chat grup sedang jalan lewat rute proxy lain. Android menerapkan satu proxy ke seluruh aplikasi dalam satu waktu, jadi akun ini belum bisa dibuka sampai ronde selesai (atau kamu batalkan) \u2014 membukanya sekarang akan mengirimnya lewat proxy yang salah.",
+                        "群聊轮次正通过另一条代理路线运行。Android 一次只能给整个应用应用一个代理，所以该账号要等轮次结束（或你取消它）后才能打开\u2014\u2014现在打开会让它走错代理。"))
                 s = Screen.Dashboard
             }
         }
@@ -606,7 +600,7 @@ class MainActivity : Activity() {
             setBackgroundColor(ui.card)
             setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8))
         }
-        val hostLabel = ui.label("Sign in", 16f, ui.text, true)
+        val hostLabel = ui.label(L("Sign in", "Masuk", "登录"), 16f, ui.text, true)
         popupHostLabel = hostLabel
         bar.addView(hostLabel, ui.lp(0, weight = 1f))
         bar.addView(ui.button(L("Close", "Tutup", "关闭")) { webViews.closePopup(accountId) }, ui.lp(ui.wrap))
@@ -664,8 +658,9 @@ class MainActivity : Activity() {
             box.background = ui.rounded(ui.line, 12)
             box.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
             box.addView(ui.mutedLabel("◉", 15f))
-            val text = if (webViews.quota.isRefreshing(acc.id)) "Checking quota…"
-            else "Open to check quota" + (acc.lastOpenedAt?.let { " · last opened " + ui.relativeTime(it) } ?: "")
+            val text = if (webViews.quota.isRefreshing(acc.id)) L("Checking quota…", "Memeriksa kuota…", "正在检查额度…")
+            else L("Open to check quota", "Buka untuk memeriksa kuota", "打开以检查额度") +
+                (acc.lastOpenedAt?.let { L(" · last opened ", " · terakhir dibuka ", " · 上次打开 ") + ui.relativeTime(it) } ?: "")
             box.addView(ui.mutedLabel(text, 15f), ui.lp(0, weight = 1f, start = 8))
             col.addView(box)
             return col
@@ -675,9 +670,9 @@ class MainActivity : Activity() {
         fun addRow(label: String?, value: String?, sub: String?, remaining: Int?) {
             if (label == null && value == null) return
             val r = ui.row()
-            r.addView(ui.label(label ?: "Quota", 15f, ui.text, true), ui.lp(0, weight = 1f))
+            r.addView(ui.label(label ?: L("Quota", "Kuota", "额度"), 15f, ui.text, true), ui.lp(0, weight = 1f))
             if (remaining != null) {
-                r.addView(ui.label("$remaining% left", 15f, ui.quotaColor(remaining), true))
+                r.addView(ui.label(L("$remaining% left", "Sisa $remaining%", "剩余 $remaining%"), 15f, ui.quotaColor(remaining), true))
             } else if (!value.isNullOrEmpty()) {
                 r.addView(ui.label(value, 15f, ui.text, true))
             }
@@ -696,9 +691,17 @@ class MainActivity : Activity() {
         }
         addRow(snap.planLabel, snap.planValue, snap.planSubtext, snap.planRemainingPercent)
         addRow(snap.extraLabel, snap.extraValue, snap.extraSubtext, snap.extraRemainingPercent)
+        val refreshing = webViews.quota.isRefreshing(acc.id)
+        val checkedAgo = ui.relativeTime(snap.checkedAt)
         col.addView(ui.mutedLabel(
-            "◷ " + (if (webViews.quota.isRefreshing(acc.id)) "Refreshing… · " else "") +
-                "Checked " + ui.relativeTime(snap.checkedAt), 12f
+            "◷ " + if (refreshing) {
+                L("Refreshing… · Checked $checkedAgo",
+                    "Memuat ulang… · Diperiksa $checkedAgo",
+                    "刷新中… · 已于$checkedAgo 检查")
+            } else {
+                L("Checked $checkedAgo", "Diperiksa $checkedAgo",
+                    "已于$checkedAgo 检查")
+            }, 12f
         ))
         return col
     }
@@ -759,9 +762,10 @@ class MainActivity : Activity() {
             empty.addView(ui.spacer(16))
             empty.addView(ui.label(L("No accounts yet", "Belum ada akun", "还没有账号"), 20f, ui.text, true))
             empty.addView(ui.spacer(6))
-            val desc = ui.mutedLabel(
-                "Add your first Muse account and switch between accounts without logging in again. " +
-                    "Each one keeps its own isolated session, with the real desktop muse.ai.", 15f)
+            val desc = ui.mutedLabel(L(
+                "Add your first Muse account and switch between accounts without logging in again. Each one keeps its own isolated session, with the real desktop muse.ai.",
+                "Tambahkan akun Muse pertama kamu dan berpindah antar-akun tanpa login lagi. Tiap akun punya sesi terpisah, dengan muse.ai desktop asli.",
+                "添加你的第一个 Muse 账号，在账号之间切换而无需重新登录。每个账号都有独立会话，使用真正的桌面版 muse.ai。"), 15f)
             desc.gravity = Gravity.CENTER
             empty.addView(desc)
             empty.addView(ui.spacer(16))
@@ -776,15 +780,15 @@ class MainActivity : Activity() {
             val heroInner = ui.column()
             val headRow = ui.row()
             val headCol = ui.column()
-            headCol.addView(ui.whiteLabel(if (n == 1) "1 account" else "$n accounts", 20f, bold = true))
+            headCol.addView(ui.whiteLabel(if (n == 1) L("1 account", "1 akun", "1 个账号") else L("$n accounts", "$n akun", "$n 个账号"), 20f, bold = true))
             headCol.addView(ui.spacer(2))
             val loggedIn = store.accounts.count { it.cookies.isNotEmpty() }
             val checked = store.accounts.count { store.quota[it.id] != null }
-            headCol.addView(ui.whiteLabel("$loggedIn logged in · $checked quota checked", 15f, alpha = 217))
+            headCol.addView(ui.whiteLabel(L("$loggedIn logged in · $checked quota checked", "$loggedIn sudah masuk · $checked kuota diperiksa", "$loggedIn 个已登录 · $checked 个已检查额度"), 15f, alpha = 217))
             headRow.addView(headCol, ui.lp(0, weight = 1f))
             if (webViews.liveIds().isNotEmpty()) {
                 val refreshing = store.accounts.any { webViews.quota.isRefreshing(it.id) }
-                val pill = ui.ghostPillButton(if (refreshing) "↻ Refreshing…" else "↻ Quota") { refreshLiveQuota() }
+                val pill = ui.ghostPillButton(if (refreshing) L("↻ Refreshing…", "↻ Memuat ulang…", "↻ 刷新中…") else L("↻ Quota", "↻ Kuota", "↻ 额度")) { refreshLiveQuota() }
                 if (refreshing) { pill.isEnabled = false; pill.alpha = 0.6f }
                 headRow.addView(pill)
             }
@@ -801,7 +805,7 @@ class MainActivity : Activity() {
                 val bestCol = ui.column()
                 bestCol.addView(ui.whiteLabel(L("Most quota left", "Kuota tersisa terbanyak", "剩余额度最多"), 12f, alpha = 217, bold = true))
                 bestCol.addView(ui.spacer(1))
-                bestCol.addView(ui.whiteLabel("${best.first.name} — ${best.second}% left", 17f, bold = true))
+                bestCol.addView(ui.whiteLabel(L("${best.first.name} — ${best.second}% left", "${best.first.name} — sisa ${best.second}%", "${best.first.name} — 剩余 ${best.second}%"), 17f, bold = true))
                 r.addView(bestCol, ui.lp(0, weight = 1f, start = 12))
                 r.addView(ui.whitePillButton(L("Open", "Buka", "打开")) { show(Screen.Account(best.first.id)) })
                 heroInner.addView(r)
@@ -809,7 +813,7 @@ class MainActivity : Activity() {
                 val r = ui.row()
                 r.addView(ui.whiteLabel("◉", 15f, alpha = 230))
                 r.addView(ui.whiteLabel(
-                    "Open an account and its quota will show up here.", 15f, alpha = 230),
+                    L("Open an account and its quota will show up here.", "Buka sebuah akun dan kuotanya akan muncul di sini.", "打开一个账号，它的额度会显示在这里。"), 15f, alpha = 230),
                     ui.lp(0, weight = 1f, start = 8))
                 heroInner.addView(r)
             }
@@ -904,12 +908,12 @@ class MainActivity : Activity() {
                     if (match) shown++
                 }
                 accountsCountPill.text =
-                    if (shown == n) "$n" else "$shown of $n"
+                    if (shown == n) "$n" else L("$shown of $n", "$shown dari $n", "$shown / $n")
                 if (shown == 0 && query.isNotEmpty()) {
-                    noSearchResults.text =
-                        "No accounts match \"${accountSearchQuery.trim()}\". " +
-                            "Try a different name or email, or clear the search " +
-                            "to see all $n accounts."
+                    noSearchResults.text = L(
+                        "No accounts match \"${accountSearchQuery.trim()}\". Try a different name or email, or clear the search to see all $n accounts.",
+                        "Tidak ada akun yang cocok dengan \"${accountSearchQuery.trim()}\". Coba nama atau email lain, atau hapus pencarian untuk melihat semua $n akun.",
+                        "没有与 \"${accountSearchQuery.trim()}\" 匹配的账号。换个名称或邮箱试试，或清除搜索查看全部 $n 个账号。")
                     noSearchResults.visibility = View.VISIBLE
                     noSearchSpacer.visibility = View.VISIBLE
                 } else {
@@ -973,7 +977,9 @@ class MainActivity : Activity() {
                 if (acc.autoApprove) {
                     inner.addView(ui.spacer(8))
                     inner.addView(ui.label(
-                        "🛡 Auto-approve ${acc.autoApproveModeLabel} — tool Allow buttons are clicked automatically",
+                        L("🛡 Auto-approve ${acc.autoApproveModeLabel} — tool Allow buttons are clicked automatically",
+                            "🛡 Auto-approve ${acc.autoApproveModeLabel} — tombol Allow tool diklik otomatis",
+                            "🛡 自动批准 ${acc.autoApproveModeLabel} — 工具的 Allow 按钮会被自动点击"),
                         13f, ui.warn, true))
                 }
                 inner.addView(ui.spacer(14))
@@ -1001,42 +1007,33 @@ class MainActivity : Activity() {
         val aaInner = autoApproveInner
         aaInner.addView(ui.label(L("Auto-approve", "Auto-approve", "自动批准"), 17f, ui.text, true))
         aaInner.addView(ui.spacer(12))
-        aaInner.addView(ui.mutedLabel(
-            "Off by default, per account (Manage accounts): Filtered clicks one-time “Allow” " +
-                "buttons but keeps payment, sending email/messages to people, delete-purpose, " +
-                "password/security and “Always allow” cards manual — publish/post/upload/schedule " +
-                "content is allowed. Full clicks every standard one-time “Allow”/“Approve” card " +
-                "whatever the task, payment/delete/password included; only “Always allow” is never " +
-                "clicked. While the app is in front, up to 4 auto-approve accounts are watched in " +
-                "hidden pages (rotating every 60 seconds when more are on), so you do not need to " +
-                "open each chat. The setting is local to this phone and is not included in cookie backups.", 13f))
+        aaInner.addView(ui.mutedLabel(L(
+            "Off by default, per account (Manage accounts): Filtered clicks one-time “Allow” buttons but keeps payment, sending email/messages to people, delete-purpose, password/security and “Always allow” cards manual — publish/post/upload/schedule content is allowed. Full clicks every standard one-time “Allow”/“Approve” card whatever the task, payment/delete/password included; only “Always allow” is never clicked. While the app is in front, up to 4 auto-approve accounts are watched in hidden pages (rotating every 60 seconds when more are on), so you do not need to open each chat. The setting is local to this phone and is not included in cookie backups.",
+            "Mati secara bawaan, per akun (Kelola akun): Filtered mengklik tombol “Allow” sekali pakai tapi kartu pembayaran, kirim email/pesan ke orang, tujuan hapus, password/keamanan, dan “Always allow” tetap manual — konten publish/post/upload/schedule boleh. Full mengklik semua kartu “Allow”/“Approve” sekali pakai standar apa pun tugasnya, termasuk pembayaran/hapus/password; hanya “Always allow” yang tidak pernah diklik. Saat aplikasi di depan, sampai 4 akun auto-approve dipantau di halaman tersembunyi (bergilir tiap 60 detik kalau lebih), jadi kamu tidak perlu membuka tiap chat. Pengaturan ini lokal di HP ini dan tidak ikut cadangan cookie.",
+            "默认关闭，按账号设置（管理账号）：Filtered 会点击一次性的“Allow”按钮，但付款、给人发邮件/消息、删除类、密码/安全类和“Always allow”卡片仍需手动——发布/发帖/上传/定时内容可以。Full 会点击所有标准的一次性“Allow”/“Approve”卡片，无论任务是什么，包括付款/删除/密码；只有“Always allow”永不点击。应用在前台时，最多 4 个自动批准账号会在隐藏页面中被监控（更多时每 60 秒轮换），无需逐个打开聊天。此设置只保存在本机，不包含在 Cookie 备份中。"), 13f))
         aaInner.addView(ui.spacer(10))
         val bgOn = AutoApproveService.isEnabled(this)
         val aaAccounts = store.accounts.filter { it.autoApprove }
         aaInner.addView(ui.label(
-            if (bgOn) "🌙 Background mode ON — approvals keep working with the app closed"
-            else "🌙 Background mode OFF", 14f, if (bgOn) ui.warn else ui.text, true))
+            if (bgOn) L("🌙 Background mode ON — approvals keep working with the app closed", "🌙 Mode latar AKTIF — persetujuan tetap jalan walau aplikasi ditutup", "🌙 后台模式已开启 — 关闭应用后批准仍可继续")
+            else L("🌙 Background mode OFF", "🌙 Mode latar MATI", "🌙 后台模式已关闭"), 14f, if (bgOn) ui.warn else ui.text, true))
         aaInner.addView(ui.spacer(4))
-        aaInner.addView(ui.mutedLabel(
-            "Keeps the pages of auto-approve accounts alive in a foreground service " +
-                "(persistent notification, Stop button included), so approvals are clicked " +
-                "while you are away — even after closing the app from recents. It loads the " +
-                "muse.ai home page and opens the Approvals panel itself. Accounts with an active " +
-                "proxy are skipped in background mode (Android proxy is app-wide; their " +
-                "page is never fetched direct). Max ${AutoApproveService.MAX_ACCOUNTS} accounts. " +
-                "Uses some battery while on.", 13f))
+        aaInner.addView(ui.mutedLabel(L(
+            "Keeps the pages of auto-approve accounts alive in a foreground service (persistent notification, Stop button included), so approvals are clicked while you are away — even after closing the app from recents. It loads the muse.ai home page and opens the Approvals panel itself. Accounts with an active proxy are skipped in background mode (Android proxy is app-wide; their page is never fetched direct). Max ${AutoApproveService.MAX_ACCOUNTS} accounts. Uses some battery while on.",
+            "Menjaga halaman akun auto-approve tetap hidup di foreground service (notifikasi permanen, ada tombol Stop), jadi persetujuan tetap diklik saat kamu pergi — bahkan setelah aplikasi ditutup dari recents. Ia memuat halaman utama muse.ai dan membuka panel Approvals sendiri. Akun dengan proxy aktif dilewati di mode latar (proxy Android berlaku se-aplikasi; halamannya tidak pernah dimuat langsung). Maks ${AutoApproveService.MAX_ACCOUNTS} akun. Memakai sedikit baterai saat aktif.",
+            "通过前台服务保持自动批准账号的页面存活（常驻通知，带 Stop 按钮），这样你不在时批准也能被点击——即使从最近任务中关闭应用。它会加载 muse.ai 首页并自己打开 Approvals 面板。启用了代理的账号在后台模式下会被跳过（Android 代理对整个应用生效；其页面绝不会直连加载）。最多 ${AutoApproveService.MAX_ACCOUNTS} 个账号。开启时会消耗一些电量。"), 13f))
         aaInner.addView(ui.spacer(8))
         aaInner.addView(ui.button(
-            if (bgOn) "Turn off background mode" else "Turn on background mode"
+            if (bgOn) L("Turn off background mode", "Matikan mode latar", "关闭后台模式") else L("Turn on background mode", "Nyalakan mode latar", "开启后台模式")
         ) { toggleBackgroundAutoApprove() }, ui.lp(ui.match))
         if (aaAccounts.isEmpty()) {
             aaInner.addView(ui.spacer(6))
             aaInner.addView(ui.mutedLabel(
-                "No account has auto-approve on yet — turn it on per account in Manage first.", 13f))
+                L("No account has auto-approve on yet — turn it on per account in Manage first.", "Belum ada akun dengan auto-approve aktif — nyalakan per akun di Kelola dulu.", "还没有账号开启自动批准——先在“管理”里按账号开启。"), 13f))
         }
         if (store.autoApproveLog.isEmpty()) {
             aaInner.addView(ui.spacer(8))
-            aaInner.addView(ui.mutedLabel("No auto-approvals logged yet.", 13f))
+            aaInner.addView(ui.mutedLabel(L("No auto-approvals logged yet.", "Belum ada auto-approve yang tercatat.", "暂无自动批准记录。"), 13f))
         } else {
             val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             for (entry in store.autoApproveLog.takeLast(10).reversed()) {
@@ -1061,9 +1058,10 @@ class MainActivity : Activity() {
         bkRow.addView(ui.label("›", 22f, ui.muted))
         bkInner.addView(bkRow)
         bkInner.addView(ui.spacer(8))
-        bkInner.addView(ui.mutedLabel(
-            "The backup file is unprotected — treat it like a password. It uses the same format as the Mac app, " +
-                "so you can move accounts between devices. Proxy settings and passwords are not included.", 12f))
+        bkInner.addView(ui.mutedLabel(L(
+            "The backup file is unprotected — treat it like a password. It uses the same format as the Mac app, so you can move accounts between devices. Proxy settings and passwords are not included.",
+            "File cadangan tidak terproteksi — perlakukan seperti password. Formatnya sama dengan aplikasi Mac, jadi kamu bisa memindahkan akun antar-perangkat. Pengaturan proxy dan password tidak ikut.",
+            "备份文件没有保护——请像对待密码一样对待它。它与 Mac 应用格式相同，可在设备间迁移账号。不包含代理设置和密码。"), 12f))
 
         // Backup, then Auto-approve last: both static full-width.
         // (With no accounts, Group Chats already added the 24dp gap.)
@@ -1118,20 +1116,23 @@ class MainActivity : Activity() {
 
     private fun updateBanner(info: UpdateInfo): View {
         val inner = ui.column()
-        inner.addView(ui.label("Update v${info.version} available", 17f, ui.text, true))
+        inner.addView(ui.label(L("Update v${info.version} available", "Pembaruan v${info.version} tersedia", "有可用更新 v${info.version}"), 17f, ui.text, true))
         inner.addView(ui.spacer(4))
         inner.addView(ui.mutedLabel(
-            "You have v${currentVersion ?: "?"}." +
+            L("You have v${currentVersion ?: "?"}.", "Versi kamu v${currentVersion ?: "?"}.", "你当前是 v${currentVersion ?: "?"}。") +
                 if (info.apkUrl != null) {
-                    " Tap Update to download the Android .apk from GitHub Releases " +
-                        "and install it over this copy \u2014 your accounts stay on this phone."
+                    L(" Tap Update to download the Android .apk from GitHub Releases and install it over this copy \u2014 your accounts stay on this phone.",
+                        " Ketuk Perbarui untuk mengunduh .apk Android dari GitHub Releases dan memasangnya menimpa salinan ini \u2014 akun kamu tetap di HP ini.",
+                        " 点“更新”从 GitHub Releases 下载 Android .apk 并覆盖安装\u2014\u2014你的账号仍保留在本机。")
                 } else {
-                    " No .apk was found in that release, so Update opens the release page instead."
+                    L(" No .apk was found in that release, so Update opens the release page instead.",
+                        " Tidak ada .apk di rilis itu, jadi Perbarui membuka halaman rilis saja.",
+                        " 该版本中没有 .apk，所以“更新”会改为打开版本页面。")
                 }, 13f))
         inner.addView(ui.spacer(10))
         val row = ui.row()
         val updateButton = ui.button(
-            if (updateDownloading) "Downloading\u2026" else "Update",
+            if (updateDownloading) L("Downloading\u2026", "Mengunduh\u2026", "下载中\u2026") else L("Update", "Perbarui", "更新"),
             primary = true
         ) { startUpdate(info) }
         if (updateDownloading) {
@@ -1139,7 +1140,7 @@ class MainActivity : Activity() {
             updateButton.alpha = 0.6f
         }
         row.addView(updateButton, ui.lp(0, weight = 1f, end = 8))
-        row.addView(ui.button("Later") { dismissUpdate(info) }, ui.lp(0, weight = 1f))
+        row.addView(ui.button(L("Later", "Nanti", "稍后")) { dismissUpdate(info) }, ui.lp(0, weight = 1f))
         inner.addView(row)
         return ui.cardView(inner)
     }
@@ -1195,10 +1196,10 @@ class MainActivity : Activity() {
         val textCol = ui.column()
         textCol.addView(ui.label(L("Check for updates", "Cek pembaruan", "检查更新"), 15f, ui.text, true))
         textCol.addView(ui.mutedLabel(
-            "Installed version v${currentVersion ?: "?"}", 12f))
+            L("Installed version v${currentVersion ?: "?"}", "Versi terpasang v${currentVersion ?: "?"}", "已安装版本 v${currentVersion ?: "?"}"), 12f))
         row.addView(textCol, ui.lp(0, weight = 1f, start = 12))
         val button = ui.button(
-            if (updateChecking) "Checking…" else "Check"
+            if (updateChecking) L("Checking…", "Memeriksa…", "检查中…") else L("Check", "Cek", "检查")
         ) { manualCheckForUpdate() }
         if (updateChecking) {
             button.isEnabled = false
@@ -1218,7 +1219,7 @@ class MainActivity : Activity() {
     /** Refreshes the check row in place (no dashboard rebuild). */
     private fun refreshUpdateCheckRow() {
         updateCheckButton?.let { button ->
-            button.text = if (updateChecking) "Checking…" else "Check"
+            button.text = if (updateChecking) L("Checking…", "Memeriksa…", "检查中…") else L("Check", "Cek", "检查")
             button.isEnabled = !updateChecking
             button.alpha = if (updateChecking) 0.6f else 1f
         }
@@ -1251,8 +1252,8 @@ class MainActivity : Activity() {
                         updateInfo = result.info
                         manualUpdateOverride = result.info.version
                         updateCheckMessage =
-                            "Update v${result.info.version} available — see the banner above."
-                        toast("Update v${result.info.version} available")
+                            L("Update v${result.info.version} available — see the banner above.", "Pembaruan v${result.info.version} tersedia — lihat banner di atas.", "有可用更新 v${result.info.version} — 见上方横幅。")
+                        toast(L("Update v${result.info.version} available", "Pembaruan v${result.info.version} tersedia", "有可用更新 v${result.info.version}"))
                         // The banner lives at the top: rebuild so it
                         // is actually on screen.
                         if (screen == Screen.Dashboard) show(Screen.Dashboard)
@@ -1261,17 +1262,17 @@ class MainActivity : Activity() {
                         updateInfo = null
                         manualUpdateOverride = null
                         updateCheckMessage =
-                            "You're on the latest version (v${currentVersion ?: "?"})"
+                            L("You're on the latest version (v${currentVersion ?: "?"})", "Kamu sudah di versi terbaru (v${currentVersion ?: "?"})", "你已是最新版本（v${currentVersion ?: "?"}）")
                         if (screen != Screen.Dashboard) toast(updateCheckMessage!!)
                     }
                     UpdateCheck.ManualResult.Failed -> {
                         updateCheckMessage =
-                            "Couldn't check for updates. Check your connection and try again."
+                            L("Couldn't check for updates. Check your connection and try again.", "Tidak bisa memeriksa pembaruan. Cek koneksi kamu dan coba lagi.", "无法检查更新。请检查网络后重试。")
                         if (screen != Screen.Dashboard) toast(updateCheckMessage!!)
                     }
                     UpdateCheck.ManualResult.Busy -> {
                         updateCheckMessage =
-                            "A check is already in progress — try again in a moment."
+                            L("A check is already in progress — try again in a moment.", "Pemeriksaan sedang berjalan — coba lagi sebentar lagi.", "已有检查正在进行 — 请稍后再试。")
                     }
                 }
             } finally {
@@ -1297,7 +1298,7 @@ class MainActivity : Activity() {
         UpdateCheck.dismiss(this, info.version)
         if (manualUpdateOverride == info.version) manualUpdateOverride = null
         if (updateInfo?.version == info.version) updateInfo = null
-        toast("Update v${info.version} hidden. The next version will show again.")
+        toast(L("Update v${info.version} hidden. The next version will show again.", "Pembaruan v${info.version} disembunyikan. Versi berikutnya akan muncul lagi.", "更新 v${info.version} 已隐藏。下一个版本会再次显示。"))
         if (screen == Screen.Dashboard) show(Screen.Dashboard)
     }
 
@@ -1319,7 +1320,7 @@ class MainActivity : Activity() {
                 DownloadManager.STATUS_RUNNING,
                 DownloadManager.STATUS_PAUSED -> {
                     updateDownloading = true
-                    toast("Update v${info.version} is already downloading\u2026")
+                    toast(L("Update v${info.version} is already downloading\u2026", "Pembaruan v${info.version} sudah sedang diunduh\u2026", "更新 v${info.version} 已在下载中\u2026"))
                     if (screen == Screen.Dashboard) show(Screen.Dashboard)
                     return
                 }
@@ -1351,12 +1352,11 @@ class MainActivity : Activity() {
      */
     private fun requestInstallPermission(info: UpdateInfo, afterDownload: Boolean) {
         confirm(
-            "Allow installing updates?",
-            "Android asks once per app before it may install an update. " +
-                "On the next screen, allow Muse Switcher to install unknown apps, " +
-                "then come back \u2014 the update continues from here. " +
-                "Your accounts are not touched.",
-            "Open setting"
+            L("Allow installing updates?", "Izinkan memasang pembaruan?", "允许安装更新？"),
+            L("Android asks once per app before it may install an update. On the next screen, allow Muse Switcher to install unknown apps, then come back \u2014 the update continues from here. Your accounts are not touched.",
+                "Android bertanya sekali per aplikasi sebelum boleh memasang pembaruan. Di layar berikutnya, izinkan Muse Switcher memasang aplikasi tidak dikenal, lalu kembali \u2014 pembaruan lanjut dari sini. Akun kamu tidak disentuh.",
+                "Android 会在应用首次安装更新前询问一次。在下一个界面允许 Muse Switcher 安装未知应用，然后返回\u2014\u2014更新会从这里继续。你的账号不会受影响。"),
+            L("Open setting", "Buka pengaturan", "打开设置")
         ) {
             awaitingInstallPermission = true
             updateAfterPermission = if (afterDownload) null else info
@@ -1367,7 +1367,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 awaitingInstallPermission = false
                 updateAfterPermission = null
-                toast("Could not open that setting \u2014 opening the release page instead.")
+                toast(L("Could not open that setting \u2014 opening the release page instead.", "Tidak bisa membuka pengaturan itu \u2014 membuka halaman rilis saja.", "无法打开该设置\u2014\u2014改为打开版本页面。"))
                 openReleasePage(info)
             }
         }
@@ -1389,7 +1389,7 @@ class MainActivity : Activity() {
             // as chat downloads, no storage permission needed.
             val request = DownloadManager.Request(Uri.parse(url))
                 .setTitle(fileName)
-                .setDescription("Muse Switcher update v${info.version}")
+                .setDescription(L("Muse Switcher update v${info.version}", "Pembaruan Muse Switcher v${info.version}", "Muse Switcher 更新 v${info.version}"))
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalPublicDir(
@@ -1403,11 +1403,11 @@ class MainActivity : Activity() {
             updateDownloading = true
             Log.d(UpdateCheck.TAG,
                 "decision=update-download-started version=${info.version}")
-            toast("Downloading update v${info.version}\u2026")
+            toast(L("Downloading update v${info.version}\u2026", "Mengunduh pembaruan v${info.version}\u2026", "正在下载更新 v${info.version}\u2026"))
             if (screen == Screen.Dashboard) show(Screen.Dashboard)
         } catch (e: Exception) {
             updateDownloading = false
-            toast("Update download could not start \u2014 opening the release page.")
+            toast(L("Update download could not start \u2014 opening the release page.", "Unduhan pembaruan tidak bisa dimulai \u2014 membuka halaman rilis.", "更新下载无法开始\u2014\u2014打开版本页面。"))
             openReleasePage(info)
         }
     }
@@ -1497,7 +1497,7 @@ class MainActivity : Activity() {
                 // Downloads app): fall back to the release page.
                 UpdateCheck.clearPendingDownload(this)
                 updateDownloading = false
-                toast("Update download failed \u2014 opening the release page.")
+                toast(L("Update download failed \u2014 opening the release page.", "Unduhan pembaruan gagal \u2014 membuka halaman rilis.", "更新下载失败\u2014\u2014打开版本页面。"))
                 if (screen == Screen.Dashboard) show(Screen.Dashboard)
                 updateInfo?.let { openReleasePage(it) }
             }
@@ -1524,7 +1524,7 @@ class MainActivity : Activity() {
         updateDownloading = false
         if (screen == Screen.Dashboard) show(Screen.Dashboard)
         if (uri == null) {
-            toast("Downloaded update could not be opened \u2014 opening the release page.")
+            toast(L("Downloaded update could not be opened \u2014 opening the release page.", "Pembaruan yang terunduh tidak bisa dibuka \u2014 membuka halaman rilis.", "无法打开已下载的更新\u2014\u2014打开版本页面。"))
             openReleasePage(info)
             return
         }
@@ -1541,7 +1541,7 @@ class MainActivity : Activity() {
                 "decision=update-install-opened version=${info.version}")
             startActivity(intent)
         } catch (e: Exception) {
-            toast("Could not open the installer \u2014 opening the release page.")
+            toast(L("Could not open the installer \u2014 opening the release page.", "Tidak bisa membuka pemasang \u2014 membuka halaman rilis.", "无法打开安装器\u2014\u2014打开版本页面。"))
             openReleasePage(info)
         }
     }
@@ -1571,7 +1571,7 @@ class MainActivity : Activity() {
                     return
                 }
             } else {
-                toast("Install permission not granted yet. Tap Update again when ready.")
+                toast(L("Install permission not granted yet. Tap Update again when ready.", "Izin pasang belum diberikan. Ketuk Perbarui lagi kalau sudah siap.", "尚未授予安装权限。准备好后再次点“更新”。"))
                 return
             }
         }
@@ -1601,19 +1601,19 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)))
         } catch (e: Exception) {
-            toast("No browser found. Release page: ${info.releaseUrl}")
+            toast(L("No browser found. Release page: ${info.releaseUrl}", "Browser tidak ditemukan. Halaman rilis: ${info.releaseUrl}", "未找到浏览器。版本页面：${info.releaseUrl}"))
         }
     }
 
     private fun toggleBackgroundAutoApprove() {
         if (AutoApproveService.isEnabled(this)) {
             AutoApproveService.stop(this)
-            toast("Background auto-approve off.")
+            toast(L("Background auto-approve off.", "Auto-approve latar mati.", "后台自动批准已关闭。"))
             show(Screen.Dashboard)
             return
         }
         if (store.accounts.none { it.autoApprove }) {
-            toast("Turn on auto-approve for at least one account first (Manage accounts).")
+            toast(L("Turn on auto-approve for at least one account first (Manage accounts).", "Nyalakan auto-approve untuk minimal satu akun dulu (Kelola akun).", "请先为至少一个账号开启自动批准（管理账号）。"))
             return
         }
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -1623,23 +1623,23 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 51)
         }
         AutoApproveService.start(this)
-        toast("Background auto-approve on. A persistent notification shows it is running.")
+        toast(L("Background auto-approve on. A persistent notification shows it is running.", "Auto-approve latar aktif. Notifikasi permanen menunjukkan ia berjalan.", "后台自动批准已开启。常驻通知会显示它正在运行。"))
         // Battery optimisation can still kill the service on some phones.
         val pm = getSystemService(PowerManager::class.java)
         if (pm != null && !pm.isIgnoringBatteryOptimizations(packageName)) {
             confirm(
-                "Allow unrestricted battery?",
-                "Android may stop background auto-approve to save battery. " +
-                    "Allow Muse Switcher to ignore battery optimisation so approvals " +
-                    "keep working while you are away?",
-                "Open setting"
+                L("Allow unrestricted battery?", "Izinkan baterai tanpa batas?", "允许不受限制地使用电池？"),
+                L("Android may stop background auto-approve to save battery. Allow Muse Switcher to ignore battery optimisation so approvals keep working while you are away?",
+                    "Android bisa menghentikan auto-approve latar demi menghemat baterai. Izinkan Muse Switcher mengabaikan optimasi baterai supaya persetujuan tetap jalan saat kamu pergi?",
+                    "Android 可能会为省电停止后台自动批准。允许 Muse Switcher 忽略电池优化，让批准在你不在时也能继续？"),
+                L("Open setting", "Buka pengaturan", "打开设置")
             ) {
                 try {
                     startActivity(Intent(
                         Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         Uri.parse("package:$packageName")))
                 } catch (e: Exception) {
-                    toast("Could not open the battery setting on this phone.")
+                    toast(L("Could not open the battery setting on this phone.", "Tidak bisa membuka pengaturan baterai di HP ini.", "无法打开本机的电池设置。"))
                 }
             }
         }
@@ -1650,7 +1650,7 @@ class MainActivity : Activity() {
         // Only live WebViews, like iOS: the dashboard never opens pages itself.
         val live = webViews.liveIds()
         if (live.isEmpty()) {
-            toast("No account page is open yet. Open an account once and its quota fills in.")
+            toast(L("No account page is open yet. Open an account once and its quota fills in.", "Belum ada halaman akun yang terbuka. Buka akun sekali dan kuotanya terisi.", "还没有打开任何账号页面。打开一次账号，额度就会填上。"))
             return
         }
         // Android's proxy is app-wide: refreshing an account whose
@@ -1666,8 +1666,9 @@ class MainActivity : Activity() {
             } else skipped++
         }
         if (skipped > 0) {
-            toast("$skipped account(s) skipped: open the account to refresh its quota " +
-                "through its own proxy.")
+            toast(L("$skipped account(s) skipped: open the account to refresh its quota through its own proxy.",
+                "$skipped akun dilewati: buka akunnya untuk memuat ulang kuota lewat proxy-nya sendiri.",
+                "已跳过 $skipped 个账号：打开账号，通过它自己的代理刷新额度。"))
         }
         show(Screen.Dashboard)
     }
@@ -1699,7 +1700,7 @@ class MainActivity : Activity() {
                     webViews.quota.refresh(acc.id, view, force = true)
                 }
             }
-            toast("Checking quota…")
+            toast(L("Checking quota…", "Memeriksa kuota…", "正在检查额度…"))
         }, ui.lp(ui.wrap, end = 8))
         bar.addView(ui.button("⌂") { view.loadUrl(WebViewManager.MUSE_URL) }, ui.lp(ui.wrap))
 
@@ -1711,8 +1712,8 @@ class MainActivity : Activity() {
         // Current host, always visible: a contained sign-in may be on an
         // IdP host inside this view, and the user must see which one.
         val routeText = acc.proxy?.takeIf { it.isActive }?.let {
-            " \u00b7 proxy ${it.type.label} ${it.host}:${it.port}"
-        } ?: " \u00b7 direct"
+            L(" \u00b7 proxy ${it.type.label} ${it.host}:${it.port}", " \u00b7 proxy ${it.type.label} ${it.host}:${it.port}", " \u00b7 代理 ${it.type.label} ${it.host}:${it.port}")
+        } ?: L(" \u00b7 direct", " \u00b7 langsung", " \u00b7 直连")
         val hostLabel = ui.mutedLabel(
             (view.url?.let { Uri.parse(it).host } ?: "muse.ai") + routeText, 11f)
         hostLabel.setPadding(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(4))
@@ -1726,10 +1727,10 @@ class MainActivity : Activity() {
 
     private fun quickSwitch(currentId: String) {
         val names = store.accounts.map { acc ->
-            val q = store.quota[acc.id]?.planRemainingPercent?.let { " · $it% left" } ?: ""
+            val q = store.quota[acc.id]?.planRemainingPercent?.let { L(" · $it% left", " · sisa $it%", " · 剩余 $it%") } ?: ""
             (if (acc.id == currentId) "● " else "") + acc.name + q
         }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Switch account")
+        AlertDialog.Builder(this).setTitle(L("Switch account", "Ganti akun", "切换账号"))
             .setItems(names) { _, which -> show(Screen.Account(store.accounts[which].id)) }
             .setNegativeButton(L("Cancel", "Batal", "取消"), null).show()
     }
@@ -1737,10 +1738,10 @@ class MainActivity : Activity() {
     // ---- Add account ----
 
     private fun addAccountScreen(): View {
-        val nameInput = ui.input("Account name (e.g. Main, Work 2)")
-        val emailInput = ui.input("Email (optional, only a label)")
-        val proxyInput = ui.input("Proxy (optional) protocol://user:pass@host:port")
-        val cookieInput = ui.input("Paste cookies…", multiline = true, minLines = 5)
+        val nameInput = ui.input(L("Account name (e.g. Main, Work 2)", "Nama akun (mis. Utama, Kerja 2)", "账号名称（如 Main、Work 2）"))
+        val emailInput = ui.input(L("Email (optional, only a label)", "Email (opsional, hanya label)", "邮箱（可选，仅作标签）"))
+        val proxyInput = ui.input(L("Proxy (optional) protocol://user:pass@host:port", "Proxy (opsional) protocol://user:pass@host:port", "代理（可选）protocol://user:pass@host:port"))
+        val cookieInput = ui.input(L("Paste cookies…", "Tempel cookie…", "粘贴 Cookie…"), multiline = true, minLines = 5)
 
         // Optional dedicated proxy, desktop create-account parity:
         // set it here and even the first sign-in uses it. Returns
@@ -1751,10 +1752,10 @@ class MainActivity : Activity() {
             if (text.isEmpty()) return null to null
             val parsed = ProxyLogic.parse(text)
             if (parsed == null) {
-                alert("Proxy address not recognised",
-                    "Use protocol://user:pass@host:port (protocol is http or socks5) " +
-                        "or host:port:user:pass \u2014 or clear the field to use your " +
-                        "normal connection. The proxy tutorial shows examples.")
+                alert(L("Proxy address not recognised", "Alamat proxy tidak dikenali", "无法识别代理地址"),
+                    L("Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass \u2014 or clear the field to use your normal connection. The proxy tutorial shows examples.",
+                        "Pakai protocol://user:pass@host:port (protocol-nya http atau socks5) atau host:port:user:pass \u2014 atau kosongkan kolomnya untuk pakai koneksi biasa. Tutorial proxy menunjukkan contohnya.",
+                        "请使用 protocol://user:pass@host:port（protocol 为 http 或 socks5）或 host:port:user:pass\u2014\u2014或清空此栏使用普通连接。代理教程里有示例。"))
                 return null
             }
             return parsed.first to parsed.second
@@ -1770,33 +1771,34 @@ class MainActivity : Activity() {
 
         fun named(): String? {
             val n = nameInput.text.toString().trim()
-            if (n.isEmpty()) { toast("Give the account a name first."); return null }
+            if (n.isEmpty()) { toast(L("Give the account a name first.", "Beri nama akunnya dulu.", "请先给账号起个名字。")); return null }
             if (store.accounts.any { it.name.equals(n, true) }) {
-                toast("An account with that name already exists."); return null
+                toast(L("An account with that name already exists.", "Akun dengan nama itu sudah ada.", "已存在同名账号。")); return null
             }
             return n
         }
 
         val col = ui.column()
-        col.addView(header("Add account") { show(Screen.Dashboard) })
+        col.addView(header(L("Add account", "Tambah akun", "添加账号")) { show(Screen.Dashboard) })
         col.addView(ui.spacer(16))
         col.addView(nameInput); col.addView(ui.spacer(10)); col.addView(emailInput)
         col.addView(ui.spacer(10)); col.addView(proxyInput)
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel(
-            "Optional dedicated proxy for this account only. Leave empty for your normal " +
-                "connection. Never use a free proxy for a logged-in account.", 12f))
+        col.addView(ui.mutedLabel(L(
+            "Optional dedicated proxy for this account only. Leave empty for your normal connection. Never use a free proxy for a logged-in account.",
+            "Proxy khusus opsional untuk akun ini saja. Kosongkan untuk koneksi biasa. Jangan pernah pakai proxy gratis untuk akun yang sudah login.",
+            "仅供此账号使用的可选专用代理。留空则使用普通连接。切勿为已登录账号使用免费代理。"), 12f))
         col.addView(ui.spacer(6))
-        col.addView(ui.button("How do I get a proxy?") {
+        col.addView(ui.button(L("How do I get a proxy?", "Bagaimana cara dapat proxy?", "如何获取代理？")) {
             proxyTutorialReturn = Screen.AddAccount
             show(Screen.ProxyTutorial)
         }, ui.lp(ui.match))
         col.addView(ui.spacer(20))
-        col.addView(ui.label("Sign in here", 16f, ui.text, true))
+        col.addView(ui.label(L("Sign in here", "Masuk di sini", "在此登录"), 16f, ui.text, true))
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel("After creating the account, muse.ai opens in its own isolated view. Sign in once — your session is saved automatically."))
+        col.addView(ui.mutedLabel(L("After creating the account, muse.ai opens in its own isolated view. Sign in once — your session is saved automatically.", "Setelah akun dibuat, muse.ai terbuka di tampilan terpisahnya sendiri. Masuk sekali — sesimu tersimpan otomatis.", "创建账号后，muse.ai 会在独立视图中打开。登录一次即可——会话会自动保存。")))
         col.addView(ui.spacer(10))
-        col.addView(ui.button("Create and sign in", primary = true) {
+        col.addView(ui.button(L("Create and sign in", "Buat dan masuk", "创建并登录"), primary = true) {
             val n = named() ?: return@button
             val parsed = parsedProxy() ?: return@button
             val acc = MuseAccount(
@@ -1812,18 +1814,18 @@ class MainActivity : Activity() {
             show(Screen.Account(acc.id))
         })
         col.addView(ui.spacer(24))
-        col.addView(ui.label("Or import cookies", 16f, ui.text, true))
+        col.addView(ui.label(L("Or import cookies", "Atau impor cookie", "或导入 Cookie"), 16f, ui.text, true))
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel("JSON array, Netscape cookies.txt, or a raw name=value; header. Cookies are your login — never send them to anyone."))
+        col.addView(ui.mutedLabel(L("JSON array, Netscape cookies.txt, or a raw name=value; header. Cookies are your login — never send them to anyone.", "Array JSON, Netscape cookies.txt, atau header mentah name=value;. Cookie adalah login kamu — jangan pernah kirim ke siapa pun.", "JSON 数组、Netscape cookies.txt，或原始 name=value; 头。Cookie 就是你的登录凭证——切勿发给任何人。")))
         col.addView(ui.spacer(10))
         col.addView(cookieInput)
         col.addView(ui.spacer(10))
-        col.addView(ui.button("Import cookies", primary = true) {
+        col.addView(ui.button(L("Import cookies", "Impor cookie", "导入 Cookie"), primary = true) {
             val n = named() ?: return@button
             val cookies = CookieLogic.parseCookieInput(cookieInput.text.toString())
             if (cookies.isEmpty()) {
-                alert("No cookies found",
-                    "That text did not contain cookies in JSON, Netscape, or raw header form. The tutorial shows exactly what to copy.")
+                alert(L("No cookies found", "Cookie tidak ditemukan", "未找到 Cookie"),
+                    L("That text did not contain cookies in JSON, Netscape, or raw header form. The tutorial shows exactly what to copy.", "Teks itu tidak berisi cookie dalam bentuk JSON, Netscape, atau header mentah. Tutorial menunjukkan persis apa yang harus disalin.", "该文本不包含 JSON、Netscape 或原始头格式的 Cookie。教程会说明具体要复制什么。"))
                 return@button
             }
             val parsed = parsedProxy() ?: return@button
@@ -1832,11 +1834,11 @@ class MainActivity : Activity() {
         })
         col.addView(ui.spacer(10))
         val r = ui.row()
-        r.addView(ui.button("Choose a file…") { pickImportFile() }, ui.lp(0, weight = 1f, end = 8))
-        r.addView(ui.button("How do I get cookies?") { show(Screen.Tutorial) }, ui.lp(0, weight = 1f))
+        r.addView(ui.button(L("Choose a file…", "Pilih file…", "选择文件…")) { pickImportFile() }, ui.lp(0, weight = 1f, end = 8))
+        r.addView(ui.button(L("How do I get cookies?", "Bagaimana cara dapat cookie?", "如何获取 Cookie？")) { show(Screen.Tutorial) }, ui.lp(0, weight = 1f))
         col.addView(r)
         col.addView(ui.spacer(10))
-        col.addView(ui.mutedLabel("A file can be a Muse Switcher plain backup (all accounts, duplicates skipped) or one account's cookies."))
+        col.addView(ui.mutedLabel(L("A file can be a Muse Switcher plain backup (all accounts, duplicates skipped) or one account's cookies.", "File bisa berupa cadangan polos Muse Switcher (semua akun, duplikat dilewati) atau cookie satu akun.", "文件可以是 Muse Switcher 明文备份（全部账号，跳过重复）或单个账号的 Cookie。")))
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
         return ui.scroll(page)
@@ -1860,9 +1862,9 @@ class MainActivity : Activity() {
         store.accounts.add(acc); store.saveAccounts()
         scope.launch {
             val report = webViews.importCookies(acc.id, cookies)
-            alert("Account added", report.summary() +
-                if (report.accepted == 0) "\n\nNothing usable was imported — the cookies may be expired. Copy fresh ones or sign in here once."
-                else "\n\nOpening the account now.")
+            alert(L("Account added", "Akun ditambahkan", "账号已添加"), report.summary() +
+                if (report.accepted == 0) L("\n\nNothing usable was imported — the cookies may be expired. Copy fresh ones or sign in here once.", "\n\nTidak ada yang bisa dipakai — cookie mungkin kedaluwarsa. Salin yang baru atau masuk sekali di sini.", "\n\n没有导入可用内容——Cookie 可能已过期。请复制新的，或在此登录一次。")
+                else L("\n\nOpening the account now.", "\n\nMembuka akunnya sekarang.", "\n\n正在打开该账号。"))
             if (report.accepted > 0) show(Screen.Account(acc.id)) else show(Screen.Dashboard)
         }
     }
@@ -1871,22 +1873,22 @@ class MainActivity : Activity() {
 
     private fun manageScreen(): View {
         val col = ui.column()
-        col.addView(header("Manage accounts") { show(Screen.Dashboard) })
+        col.addView(header(L("Manage accounts", "Kelola akun", "管理账号")) { show(Screen.Dashboard) })
         col.addView(ui.spacer(8))
-        col.addView(ui.mutedLabel("Rename, set a dedicated proxy, move accounts up or down, or tick several and delete them together. Deleting wipes that account's isolated profile on this phone; the Muse account itself is untouched."))
+        col.addView(ui.mutedLabel(L("Rename, set a dedicated proxy, move accounts up or down, or tick several and delete them together. Deleting wipes that account's isolated profile on this phone; the Muse account itself is untouched.", "Ganti nama, atur proxy khusus, pindahkan akun naik/turun, atau centang beberapa dan hapus sekaligus. Menghapus akan menghapus profil terpisah akun itu di HP ini; akun Muse-nya sendiri tidak disentuh.", "重命名、设置专用代理、上下移动账号，或勾选多个一起删除。删除会清除该账号在本机上的独立配置文件；Muse 账号本身不受影响。")))
         col.addView(ui.spacer(14))
         val top = ui.row()
-        top.addView(ui.button(if (manageSelected.size == store.accounts.size && store.accounts.isNotEmpty()) "Select none" else "Select all") {
+        top.addView(ui.button(if (manageSelected.size == store.accounts.size && store.accounts.isNotEmpty()) L("Select none", "Batalkan pilihan", "取消全选") else L("Select all", "Pilih semua", "全选")) {
             manageSelected = if (manageSelected.size == store.accounts.size) mutableSetOf()
             else store.accounts.map { it.id }.toMutableSet()
             show(Screen.Manage)
         }, ui.lp(0, weight = 1f, end = 8))
-        top.addView(ui.button("Delete selected (${manageSelected.size})", dangerBtn = true) {
-            if (manageSelected.isEmpty()) { toast("Tick at least one account first."); return@button }
+        top.addView(ui.button(L("Delete selected (${manageSelected.size})", "Hapus yang dipilih (${manageSelected.size})", "删除所选（${manageSelected.size}）"), dangerBtn = true) {
+            if (manageSelected.isEmpty()) { toast(L("Tick at least one account first.", "Centang minimal satu akun dulu.", "请先勾选至少一个账号。")); return@button }
             val names = store.accounts.filter { it.id in manageSelected }.joinToString(", ") { it.name }
-            confirm("Delete ${manageSelected.size} account(s)?",
-                "$names\n\nTheir saved sessions on this phone are wiped. The Muse accounts and chats themselves stay. This cannot be undone.",
-                "Delete") { deleteAccounts(manageSelected.toSet()) }
+            confirm(L("Delete ${manageSelected.size} account(s)?", "Hapus ${manageSelected.size} akun?", "删除 ${manageSelected.size} 个账号？"),
+                L("$names\n\nTheir saved sessions on this phone are wiped. The Muse accounts and chats themselves stay. This cannot be undone.", "$names\n\nSesi tersimpan mereka di HP ini dihapus. Akun dan chat Muse-nya sendiri tetap ada. Ini tidak bisa dibatalkan.", "$names\n\n它们在本机保存的会话会被清除。Muse 账号和聊天本身仍保留。此操作无法撤销。"),
+                L("Delete", "Hapus", "删除")) { deleteAccounts(manageSelected.toSet()) }
         }, ui.lp(0, weight = 1f))
         col.addView(top)
         col.addView(ui.spacer(14))
@@ -1913,27 +1915,27 @@ class MainActivity : Activity() {
             if (acc.autoApprove) {
                 inner.addView(ui.spacer(8))
                 inner.addView(ui.label(
-                    "🛡 Auto-approve ${acc.autoApproveModeLabel}", 13f, ui.warn, true))
+                    L("🛡 Auto-approve ${acc.autoApproveModeLabel}", "🛡 Auto-approve ${acc.autoApproveModeLabel}", "🛡 自动批准 ${acc.autoApproveModeLabel}"), 13f, ui.warn, true))
             }
             inner.addView(ui.spacer(8))
             inner.addView(ui.button(
-                if (acc.autoApprove) "Auto-approve ${acc.autoApproveModeLabel} — change…"
-                else "Turn on auto-approve…"
+                if (acc.autoApprove) L("Auto-approve ${acc.autoApproveModeLabel} — change…", "Auto-approve ${acc.autoApproveModeLabel} — ubah…", "自动批准 ${acc.autoApproveModeLabel} — 更改…")
+                else L("Turn on auto-approve…", "Nyalakan auto-approve…", "开启自动批准…")
             ) { toggleAutoApprove(acc) }, ui.lp(ui.match))
             inner.addView(ui.spacer(8))
             val r2 = ui.row()
-            r2.addView(ui.button("Rename") { renameAccount(acc) }, ui.lp(0, weight = 1f, end = 8))
-            r2.addView(ui.button("Proxy") { show(Screen.Proxy(acc.id)) }, ui.lp(0, weight = 1f, end = 8))
-            r2.addView(ui.button("Delete", dangerBtn = true) {
-                confirm("Delete ${acc.name}?",
-                    "Its saved session on this phone is wiped. The Muse account itself stays.",
-                    "Delete") { deleteAccounts(setOf(acc.id)) }
+            r2.addView(ui.button(L("Rename", "Ganti nama", "重命名")) { renameAccount(acc) }, ui.lp(0, weight = 1f, end = 8))
+            r2.addView(ui.button(L("Proxy", "Proxy", "代理")) { show(Screen.Proxy(acc.id)) }, ui.lp(0, weight = 1f, end = 8))
+            r2.addView(ui.button(L("Delete", "Hapus", "删除"), dangerBtn = true) {
+                confirm(L("Delete ${acc.name}?", "Hapus ${acc.name}?", "删除 ${acc.name}？"),
+                    L("Its saved session on this phone is wiped. The Muse account itself stays.", "Sesi tersimpannya di HP ini dihapus. Akun Muse-nya sendiri tetap ada.", "它在本机保存的会话会被清除。Muse 账号本身仍保留。"),
+                    L("Delete", "Hapus", "删除")) { deleteAccounts(setOf(acc.id)) }
             }, ui.lp(0, weight = 1f))
             inner.addView(r2)
             col.addView(ui.cardView(inner))
             col.addView(ui.spacer(10))
         }
-        if (store.accounts.isEmpty()) col.addView(ui.mutedLabel("No accounts yet."))
+        if (store.accounts.isEmpty()) col.addView(ui.mutedLabel(L("No accounts yet.", "Belum ada akun.", "还没有账号。")))
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
         return ui.scroll(page)
@@ -1941,26 +1943,18 @@ class MainActivity : Activity() {
 
     private fun toggleAutoApprove(acc: MuseAccount) {
         val items = if (acc.autoApprove) {
-            arrayOf("Filtered — danger cards stay manual",
-                "Full — allow everything", "Turn off")
+            arrayOf(L("Filtered — danger cards stay manual", "Filtered — kartu berbahaya tetap manual", "Filtered — 危险卡片仍需手动"),
+                L("Full — allow everything", "Full — izinkan semuanya", "Full — 允许一切"), L("Turn off", "Matikan", "关闭"))
         } else {
-            arrayOf("Filtered — danger cards stay manual",
-                "Full — allow everything")
+            arrayOf(L("Filtered — danger cards stay manual", "Filtered — kartu berbahaya tetap manual", "Filtered — 危险卡片仍需手动"),
+                L("Full — allow everything", "Full — izinkan semuanya", "Full — 允许一切"))
         }
         AlertDialog.Builder(this)
-            .setTitle("Auto-approve for ${acc.name}?")
-            .setMessage(
-                "Filtered: one-time tool “Allow” buttons for this account are clicked " +
-                "automatically, including publish/post/upload/schedule content. " +
-                "Payment/purchase, sending email or messages to people, cards whose main " +
-                "purpose is deleting, password/credential/security changes, “Always allow”, " +
-                "and anything ambiguous stay manual.\n\n" +
-                "Full: EVERY standard one-time “Allow”/“Approve” card is clicked " +
-                "automatically, whatever the task — including payment, deleting and " +
-                "password cards. Only “Always allow” (permanent permission) is never " +
-                "clicked. Full is dangerous: only choose it for an account where that is " +
-                "really what you want. Detection is text-based and cannot be perfect " +
-                "in either mode.")
+            .setTitle(L("Auto-approve for ${acc.name}?", "Auto-approve untuk ${acc.name}?", "为 ${acc.name} 开启自动批准？"))
+            .setMessage(L(
+                "Filtered: one-time tool “Allow” buttons for this account are clicked automatically, including publish/post/upload/schedule content. Payment/purchase, sending email or messages to people, cards whose main purpose is deleting, password/credential/security changes, “Always allow”, and anything ambiguous stay manual.\n\nFull: EVERY standard one-time “Allow”/“Approve” card is clicked automatically, whatever the task — including payment, deleting and password cards. Only “Always allow” (permanent permission) is never clicked. Full is dangerous: only choose it for an account where that is really what you want. Detection is text-based and cannot be perfect in either mode.",
+                "Filtered: tombol “Allow” tool sekali pakai untuk akun ini diklik otomatis, termasuk konten publish/post/upload/schedule. Pembayaran/pembelian, kirim email atau pesan ke orang, kartu yang tujuan utamanya menghapus, perubahan password/kredensial/keamanan, “Always allow”, dan apa pun yang ambigu tetap manual.\n\nFull: SEMUA kartu “Allow”/“Approve” sekali pakai standar diklik otomatis, apa pun tugasnya — termasuk kartu pembayaran, hapus, dan password. Hanya “Always allow” (izin permanen) yang tidak pernah diklik. Full berbahaya: pilih hanya untuk akun yang memang kamu inginkan begitu. Deteksinya berbasis teks dan tidak bisa sempurna di mode mana pun.",
+                "Filtered：此账号的一次性工具“Allow”按钮会被自动点击，包括发布/发帖/上传/定时内容。付款/购买、给人发邮件或消息、以删除为主要目的的卡片、密码/凭据/安全变更、“Always allow”以及任何不明确的内容仍需手动。\n\nFull：所有标准的一次性“Allow”/“Approve”卡片都会被自动点击，无论任务是什么——包括付款、删除和密码卡片。只有“Always allow”（永久权限）永不点击。Full 很危险：只为你确实想要如此的账号选择。检测基于文本，两种模式都无法完美。"))
             .setItems(items) { _, which ->
                 when {
                     acc.autoApprove && which == 2 -> {
@@ -1968,14 +1962,14 @@ class MainActivity : Activity() {
                         acc.autoApproveFull = false
                         store.saveAccounts()
                         webViews.applyAutoApprove(acc.id, false)
-                        toast("Auto-approve off for ${acc.name}. Approvals wait for you again.")
+                        toast(L("Auto-approve off for ${acc.name}. Approvals wait for you again.", "Auto-approve mati untuk ${acc.name}. Persetujuan menunggu kamu lagi.", "${acc.name} 的自动批准已关闭。批准会再次等你处理。"))
                     }
                     else -> {
                         acc.autoApprove = true
                         acc.autoApproveFull = which == 1
                         store.saveAccounts()
                         webViews.applyAutoApprove(acc.id, true, acc.autoApproveFull)
-                        toast("Auto-approve ${acc.autoApproveModeLabel} for ${acc.name}.")
+                        toast(L("Auto-approve ${acc.autoApproveModeLabel} for ${acc.name}.", "Auto-approve ${acc.autoApproveModeLabel} untuk ${acc.name}.", "${acc.name} 的自动批准：${acc.autoApproveModeLabel}。"))
                     }
                 }
                 refreshAutoApproveWatch()
@@ -1995,13 +1989,13 @@ class MainActivity : Activity() {
     }
 
     private fun renameAccount(acc: MuseAccount) {
-        val input = ui.input("Name", acc.name)
-        val email = ui.input("Email (optional)", acc.email ?: "")
+        val input = ui.input(L("Name", "Nama", "名称"), acc.name)
+        val email = ui.input(L("Email (optional)", "Email (opsional)", "邮箱（可选）"), acc.email ?: "")
         val box = ui.column(input, ui.spacer(10), email)
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
-        AlertDialog.Builder(this).setTitle("Rename account").setView(box)
+        AlertDialog.Builder(this).setTitle(L("Rename account", "Ganti nama akun", "重命名账号")).setView(box)
             .setNegativeButton(L("Cancel", "Batal", "取消"), null)
-            .setPositiveButton("Save") { _, _ ->
+            .setPositiveButton(L("Save", "Simpan", "保存")) { _, _ ->
                 val n = input.text.toString().trim()
                 if (n.isNotEmpty()) {
                     acc.name = n
@@ -2020,7 +2014,7 @@ class MainActivity : Activity() {
         // skips accounts that no longer exist and transcripts keep names.
         manageSelected.removeAll(ids)
         store.saveAccounts()
-        toast("Deleted. Profile data finishes clearing at next app start.")
+        toast(L("Deleted. Profile data finishes clearing at next app start.", "Dihapus. Data profil selesai dibersihkan saat aplikasi dibuka lagi.", "已删除。配置文件数据会在下次启动应用时清除完毕。"))
         show(Screen.Manage)
     }
 
@@ -2032,24 +2026,21 @@ class MainActivity : Activity() {
         var type = existing?.type ?: ProxyType.HTTP
 
         val col = ui.column()
-        col.addView(header("Proxy \u2014 ${acc.name}") { show(Screen.Manage) })
+        col.addView(header(L("Proxy \u2014 ${acc.name}", "Proxy \u2014 ${acc.name}", "代理 \u2014 ${acc.name}")) { show(Screen.Manage) })
         col.addView(ui.spacer(10))
-        col.addView(ui.mutedLabel(
-            "Only this account uses this proxy \u2014 sign-in, chats, quota, downloads and " +
-                "group chats included. If the proxy is down, this account will not load " +
-                "instead of silently using your real IP."))
+        col.addView(ui.mutedLabel(L(
+            "Only this account uses this proxy \u2014 sign-in, chats, quota, downloads and group chats included. If the proxy is down, this account will not load instead of silently using your real IP.",
+            "Hanya akun ini yang memakai proxy ini \u2014 termasuk masuk, chat, kuota, unduhan, dan chat grup. Kalau proxy mati, akun ini tidak akan dimuat, bukan diam-diam memakai IP asli kamu.",
+            "只有此账号使用该代理\u2014\u2014包括登录、聊天、额度、下载和群聊。如果代理不可用，此账号将不会加载，而不会悄悄使用你的真实 IP。")))
         col.addView(ui.spacer(8))
-        col.addView(ui.cardView(ui.mutedLabel(
-            "Honest Android limit: Android applies one proxy to the whole app at a time, " +
-                "not per account profile. This app switches it to the account in use " +
-                "before that account loads or sends, reloads a page that was loaded " +
-                "under another route, and runs group turns with different proxies one " +
-                "at a time so no account ever sends through another's proxy. On iPhone " +
-                "and desktop each account truly has its own.", 13f)))
+        col.addView(ui.cardView(ui.mutedLabel(L(
+            "Honest Android limit: Android applies one proxy to the whole app at a time, not per account profile. This app switches it to the account in use before that account loads or sends, reloads a page that was loaded under another route, and runs group turns with different proxies one at a time so no account ever sends through another's proxy. On iPhone and desktop each account truly has its own.",
+            "Limit Android yang jujur: Android menerapkan satu proxy ke seluruh aplikasi dalam satu waktu, bukan per profil akun. Aplikasi ini menggantinya ke akun yang dipakai sebelum akun itu dimuat atau mengirim, memuat ulang halaman yang dimuat lewat rute lain, dan menjalankan giliran grup dengan proxy berbeda satu per satu supaya tidak ada akun yang mengirim lewat proxy akun lain. Di iPhone dan desktop tiap akun benar-benar punya proxy sendiri.",
+            "实话实说 Android 的限制：Android 一次只能给整个应用应用一个代理，而不是按账号配置文件。本应用会在账号加载或发送前把代理切换到正在使用的账号，重新加载曾通过其他路线加载的页面，并让使用不同代理的群聊轮次逐个运行，确保没有账号会通过另一个账号的代理发送。在 iPhone 和桌面端，每个账号确实有自己的代理。"), 13f)))
         col.addView(ui.spacer(14))
 
         val enabledCheck = ui.check(
-            "Use a dedicated proxy for this account", existing?.enabled ?: false)
+            L("Use a dedicated proxy for this account", "Pakai proxy khusus untuk akun ini", "为此账号使用专用代理"), existing?.enabled ?: false)
         col.addView(enabledCheck)
         col.addView(ui.spacer(12))
 
@@ -2078,43 +2069,43 @@ class MainActivity : Activity() {
         typeRow.addView(socksChip, ui.lp(0, weight = 1f))
         col.addView(typeRow)
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel(
-            "Android note: SOCKS5 with a username/password cannot be sent by Android's " +
-                "WebView (a Chromium limit) \u2014 such a proxy will fail to load. Use the " +
-                "provider's HTTP endpoint for password proxies, or IP whitelist for " +
-                "SOCKS5. HTTP username/password works.", 12f))
+        col.addView(ui.mutedLabel(L(
+            "Android note: SOCKS5 with a username/password cannot be sent by Android's WebView (a Chromium limit) \u2014 such a proxy will fail to load. Use the provider's HTTP endpoint for password proxies, or IP whitelist for SOCKS5. HTTP username/password works.",
+            "Catatan Android: SOCKS5 dengan username/password tidak bisa dikirim WebView Android (limit Chromium) \u2014 proxy seperti itu akan gagal dimuat. Pakai endpoint HTTP provider untuk proxy ber-password, atau whitelist IP untuk SOCKS5. Username/password HTTP bisa.",
+            "Android 说明：Android 的 WebView 无法发送 SOCKS5 的用户名/密码（Chromium 的限制）\u2014\u2014这类代理会加载失败。带密码的代理请用服务商的 HTTP 端点，SOCKS5 请用 IP 白名单。HTTP 用户名/密码可以正常工作。"), 12f))
         col.addView(ui.spacer(12))
 
-        val hostInput = ui.input("Host (gate.example.com)", existing?.host ?: "")
+        val hostInput = ui.input(L("Host (gate.example.com)", "Host (gate.example.com)", "主机（gate.example.com）"), existing?.host ?: "")
         val portInput = ui.input(
-            "Port (8080)", existing?.let { it.port.toString() } ?: "")
+            L("Port (8080)", "Port (8080)", "端口（8080）"), existing?.let { it.port.toString() } ?: "")
         portInput.inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        val userInput = ui.input("Username (optional)", existing?.username ?: "")
+        val userInput = ui.input(L("Username (optional)", "Username (opsional)", "用户名（可选）"), existing?.username ?: "")
         val passInput = ui.passwordInput(
             if (existing?.hasPassword == true) {
-                "Password (saved \u2014 leave blank to keep)"
-            } else "Password (optional)")
+                L("Password (saved \u2014 leave blank to keep)", "Password (tersimpan \u2014 kosongkan untuk mempertahankan)", "密码（已保存 \u2014 留空保留）")
+            } else L("Password (optional)", "Password (opsional)", "密码（可选）"))
         col.addView(hostInput); col.addView(ui.spacer(10))
         col.addView(portInput); col.addView(ui.spacer(10))
         col.addView(userInput); col.addView(ui.spacer(10))
         col.addView(passInput)
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel(
-            "Leave username and password empty if your provider whitelists your IP. " +
-                "The password is stored encrypted with a key in this phone's keystore " +
-                "\u2014 never in the cookie backup.", 12f))
+        col.addView(ui.mutedLabel(L(
+            "Leave username and password empty if your provider whitelists your IP. The password is stored encrypted with a key in this phone's keystore \u2014 never in the cookie backup.",
+            "Kosongkan username dan password kalau provider kamu me-whitelist IP kamu. Password disimpan terenkripsi dengan kunci di keystore HP ini \u2014 tidak pernah di cadangan cookie.",
+            "如果服务商已将你的 IP 加入白名单，请留空用户名和密码。密码使用本机 keystore 中的密钥加密存储\u2014\u2014绝不会进入 Cookie 备份。"), 12f))
         col.addView(ui.spacer(16))
 
-        val pasteInput = ui.input("Paste protocol://user:pass@host:port")
+        val pasteInput = ui.input(L("Paste protocol://user:pass@host:port", "Tempel protocol://user:pass@host:port", "粘贴 protocol://user:pass@host:port"))
         col.addView(pasteInput)
         col.addView(ui.spacer(8))
         val pasteRow = ui.row()
-        pasteRow.addView(ui.button("Fill the fields from this") {
+        pasteRow.addView(ui.button(L("Fill the fields from this", "Isi kolom dari ini", "用这个填充字段")) {
             val parsed = ProxyLogic.parse(pasteInput.text.toString())
             if (parsed == null) {
-                alert("Proxy address not recognised",
-                    "Use protocol://user:pass@host:port (protocol is http or socks5) " +
-                        "or host:port:user:pass \u2014 the tutorial shows examples.")
+                alert(L("Proxy address not recognised", "Alamat proxy tidak dikenali", "无法识别代理地址"),
+                    L("Use protocol://user:pass@host:port (protocol is http or socks5) or host:port:user:pass \u2014 the tutorial shows examples.",
+                        "Pakai protocol://user:pass@host:port (protocol-nya http atau socks5) atau host:port:user:pass \u2014 tutorial menunjukkan contohnya.",
+                        "请使用 protocol://user:pass@host:port（protocol 为 http 或 socks5）或 host:port:user:pass\u2014\u2014教程里有示例。"))
             } else {
                 enabledCheck.isChecked = true
                 type = parsed.first.type; drawTypeChips()
@@ -2123,10 +2114,10 @@ class MainActivity : Activity() {
                 userInput.setText(parsed.first.username ?: "")
                 passInput.setText(parsed.second ?: "")
                 pasteInput.setText("")
-                toast("Filled in. Test the connection, then Save.")
+                toast(L("Filled in. Test the connection, then Save.", "Terisi. Tes koneksinya, lalu Simpan.", "已填充。测试连接，然后保存。"))
             }
         }, ui.lp(0, weight = 1f, end = 8))
-        pasteRow.addView(ui.button("How do I get a proxy?") {
+        pasteRow.addView(ui.button(L("How do I get a proxy?", "Bagaimana cara dapat proxy?", "如何获取代理？")) {
             proxyTutorialReturn = Screen.Proxy(acc.id)
             show(Screen.ProxyTutorial)
         }, ui.lp(0, weight = 1f))
@@ -2148,27 +2139,29 @@ class MainActivity : Activity() {
             }
             val port = portText.toIntOrNull()
             if (port == null) {
-                alert("Check the proxy", "The port must be a number between 1 and 65535, like 8080 or 1080.")
+                alert(L("Check the proxy", "Periksa proxy", "检查代理"), L("The port must be a number between 1 and 65535, like 8080 or 1080.", "Port harus angka antara 1 dan 65535, seperti 8080 atau 1080.", "端口必须是 1 到 65535 之间的数字，如 8080 或 1080。"))
                 return null
             }
             val problem = ProxyLogic.validate(
                 host, port, username.ifEmpty { null })
             if (problem != null) {
-                alert("Check the proxy", problem)
+                alert(L("Check the proxy", "Periksa proxy", "检查代理"), problem)
                 return null
             }
             if (username.isEmpty() && password.isNotEmpty()) {
-                alert("Check the proxy",
-                    "You typed a password but no username. Fill in both, or clear both " +
-                        "if your provider whitelists your IP.")
+                alert(L("Check the proxy", "Periksa proxy", "检查代理"),
+                    L("You typed a password but no username. Fill in both, or clear both if your provider whitelists your IP.",
+                        "Kamu mengisi password tapi tanpa username. Isi keduanya, atau kosongkan keduanya kalau provider kamu me-whitelist IP kamu.",
+                        "你填写了密码但没有用户名。请两者都填，或在服务商已白名单你的 IP 时两者都清空。"))
                 return null
             }
             if (username.isNotEmpty() && password.isEmpty() &&
                 existing?.hasPassword != true
             ) {
-                alert("Check the proxy",
-                    "You typed a username but no password. Fill in both, or clear both " +
-                        "if your provider whitelists your IP.")
+                alert(L("Check the proxy", "Periksa proxy", "检查代理"),
+                    L("You typed a username but no password. Fill in both, or clear both if your provider whitelists your IP.",
+                        "Kamu mengisi username tapi tanpa password. Isi keduanya, atau kosongkan keduanya kalau provider kamu me-whitelist IP kamu.",
+                        "你填写了用户名但没有密码。请两者都填，或在服务商已白名单你的 IP 时两者都清空。"))
                 return null
             }
             val settings = AccountProxySettings(
@@ -2184,20 +2177,21 @@ class MainActivity : Activity() {
             return settings to effectivePassword
         }
 
-        col.addView(ui.button("Test connection") {
+        col.addView(ui.button(L("Test connection", "Tes koneksi", "测试连接")) {
             val checked = validated(forTest = true) ?: return@button
             val settings = checked.first ?: return@button
-            testLabel.text = "Testing\u2026"
+            testLabel.text = L("Testing\u2026", "Menguji\u2026", "测试中\u2026")
             scope.launch {
                 var message = webViews.testProxy(settings, checked.second)
                 if (settings.type == ProxyType.SOCKS5 && !settings.username.isNullOrEmpty()) {
-                    message += "\nNote: this test can pass while the account page still " +
-                        "fails \u2014 Android's WebView cannot send a SOCKS5 password. " +
-                        "Use the provider's HTTP endpoint instead."
+                    message += L("\nNote: this test can pass while the account page still fails \u2014 Android's WebView cannot send a SOCKS5 password. Use the provider's HTTP endpoint instead.",
+                        "\nCatatan: tes ini bisa lolos tapi halaman akun tetap gagal \u2014 WebView Android tidak bisa mengirim password SOCKS5. Pakai endpoint HTTP provider saja.",
+                        "\n注意：此测试可能通过，但账号页面仍会失败\u2014\u2014Android 的 WebView 无法发送 SOCKS5 密码。请改用服务商的 HTTP 端点。")
                 }
                 if (!webViews.proxySupported()) {
-                    message += "\nWarning: this device's WebView does not support proxy " +
-                        "override, so the account page cannot use any proxy here."
+                    message += L("\nWarning: this device's WebView does not support proxy override, so the account page cannot use any proxy here.",
+                        "\nPeringatan: WebView perangkat ini tidak mendukung override proxy, jadi halaman akun tidak bisa memakai proxy apa pun di sini.",
+                        "\n警告：本设备的 WebView 不支持代理覆盖，所以账号页面在这里无法使用任何代理。")
                 }
                 testLabel.text = message
             }
@@ -2206,11 +2200,12 @@ class MainActivity : Activity() {
         col.addView(testLabel)
         col.addView(ui.spacer(16))
 
-        col.addView(ui.button("Save", primary = true) {
+        col.addView(ui.button(L("Save", "Simpan", "保存"), primary = true) {
             if (engine.isRunning) {
-                alert("Group round running",
-                    "Wait for the group round to finish (or cancel it) before changing " +
-                        "a proxy \u2014 Android's proxy is app-wide while it runs.")
+                alert(L("Group round running", "Ronde grup sedang jalan", "群聊轮次进行中"),
+                    L("Wait for the group round to finish (or cancel it) before changing a proxy \u2014 Android's proxy is app-wide while it runs.",
+                        "Tunggu ronde grup selesai (atau batalkan) sebelum mengganti proxy \u2014 proxy Android berlaku se-aplikasi selama ronde jalan.",
+                        "请等群聊轮次结束（或取消它）后再更改代理\u2014\u2014轮次运行期间 Android 代理对整个应用生效。"))
                 return@button
             }
             val checked = validated(forTest = false) ?: return@button
@@ -2222,9 +2217,10 @@ class MainActivity : Activity() {
                     typedPassword.isNotEmpty() -> {
                         val cipher = ProxyPasswordCrypto.encrypt(typedPassword)
                         if (cipher == null) {
-                            alert("Could not save",
-                                "The password could not be encrypted with this phone's " +
-                                    "keystore, so nothing was changed.")
+                            alert(L("Could not save", "Tidak bisa menyimpan", "无法保存"),
+                                L("The password could not be encrypted with this phone's keystore, so nothing was changed.",
+                                    "Password tidak bisa dienkripsi dengan keystore HP ini, jadi tidak ada yang berubah.",
+                                    "无法用本机的 keystore 加密密码，所以没有做任何更改。"))
                             return@button
                         }
                         cipher
@@ -2237,39 +2233,42 @@ class MainActivity : Activity() {
             webViews.onProxySaved(acc)
             toast(
                 if (settings?.enabled == true) {
-                    "Proxy saved. The account reloads under it next time it opens."
+                    L("Proxy saved. The account reloads under it next time it opens.", "Proxy tersimpan. Akun dimuat ulang di bawahnya saat dibuka lagi.", "代理已保存。下次打开账号时会通过它重新加载。")
                 } else if (settings != null) {
-                    "Proxy saved but off. The account uses your normal connection."
+                    L("Proxy saved but off. The account uses your normal connection.", "Proxy tersimpan tapi mati. Akun memakai koneksi biasa kamu.", "代理已保存但未启用。账号使用你的普通连接。")
                 } else {
-                    "Proxy removed. The account uses your normal connection."
+                    L("Proxy removed. The account uses your normal connection.", "Proxy dihapus. Akun memakai koneksi biasa kamu.", "代理已移除。账号使用你的普通连接。")
                 })
             show(Screen.Manage)
         }, ui.lp(ui.match))
         if (existing != null) {
             col.addView(ui.spacer(10))
-            col.addView(ui.button("Remove proxy from this account", dangerBtn = true) {
+            col.addView(ui.button(L("Remove proxy from this account", "Hapus proxy dari akun ini", "从此账号移除代理"), dangerBtn = true) {
                 if (engine.isRunning) {
-                    alert("Group round running",
-                        "Wait for the group round to finish (or cancel it) before " +
-                            "changing a proxy.")
+                    alert(L("Group round running", "Ronde grup sedang jalan", "群聊轮次进行中"),
+                        L("Wait for the group round to finish (or cancel it) before changing a proxy.",
+                            "Tunggu ronde grup selesai (atau batalkan) sebelum mengganti proxy.",
+                            "请等群聊轮次结束（或取消它）后再更改代理。"))
                     return@button
                 }
-                confirm("Remove this account's proxy?",
-                    "The saved password is deleted too, and the account goes back to " +
-                        "your normal connection.",
-                    "Remove") {
+                confirm(L("Remove this account's proxy?", "Hapus proxy akun ini?", "移除此账号的代理？"),
+                    L("The saved password is deleted too, and the account goes back to your normal connection.",
+                        "Password tersimpan juga dihapus, dan akun kembali ke koneksi biasa kamu.",
+                        "保存的密码也会被删除，账号恢复使用你的普通连接。"),
+                    L("Remove", "Hapus", "移除")) {
                     acc.proxy = null
                     store.saveAccounts()
                     webViews.onProxySaved(acc)
-                    toast("Proxy removed.")
+                    toast(L("Proxy removed.", "Proxy dihapus.", "代理已移除。"))
                     show(Screen.Manage)
                 }
             }, ui.lp(ui.match))
         }
         col.addView(ui.spacer(10))
-        col.addView(ui.mutedLabel(
-            "Saving reloads this account's page next time you open it, so the new route " +
-                "applies to everything. The login itself is kept.", 12f))
+        col.addView(ui.mutedLabel(L(
+            "Saving reloads this account's page next time you open it, so the new route applies to everything. The login itself is kept.",
+            "Menyimpan akan memuat ulang halaman akun ini saat dibuka lagi, jadi rute baru berlaku untuk semuanya. Login-nya sendiri tetap tersimpan.",
+            "保存后，下次打开此账号时页面会重新加载，新路线对所有内容生效。登录状态本身会保留。"), 12f))
 
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
@@ -2279,15 +2278,15 @@ class MainActivity : Activity() {
     // ---- Backup / files ----
 
     private fun backupMenu() {
-        AlertDialog.Builder(this).setTitle("Plain cookies backup (JSON)")
-            .setMessage("The same format as the Mac and iOS apps. Treat the file like a password: whoever holds it is logged in. Proxy settings and passwords are not included.")
-            .setPositiveButton("Export all") { _, _ -> exportBackup() }
-            .setNeutralButton("Import file…") { _, _ -> pickImportFile() }
+        AlertDialog.Builder(this).setTitle(L("Plain cookies backup (JSON)", "Cadangan cookie polos (JSON)", "明文 Cookie 备份（JSON）"))
+            .setMessage(L("The same format as the Mac and iOS apps. Treat the file like a password: whoever holds it is logged in. Proxy settings and passwords are not included.", "Format yang sama dengan aplikasi Mac dan iOS. Perlakukan file seperti password: siapa pun yang memegangnya bisa masuk. Pengaturan proxy dan password tidak ikut.", "与 Mac 和 iOS 应用格式相同。请像对待密码一样对待该文件：持有它的人就能登录。不包含代理设置和密码。"))
+            .setPositiveButton(L("Export all", "Ekspor semua", "导出全部")) { _, _ -> exportBackup() }
+            .setNeutralButton(L("Import file…", "Impor file…", "导入文件…")) { _, _ -> pickImportFile() }
             .setNegativeButton(L("Cancel", "Batal", "取消"), null).show()
     }
 
     private fun exportBackup() {
-        if (store.accounts.isEmpty()) { toast("No accounts to export yet."); return }
+        if (store.accounts.isEmpty()) { toast(L("No accounts to export yet.", "Belum ada akun untuk diekspor.", "还没有可导出的账号。")); return }
         var live = 0
         for (acc in store.accounts) if (webViews.syncMirror(acc.id)) live++
         pendingExport = CookieLogic.exportBackup(store.accounts)
@@ -2297,10 +2296,10 @@ class MainActivity : Activity() {
             type = "application/json"
             putExtra(Intent.EXTRA_TITLE, "muse-switcher-cookies-$stamp.json")
         }
-        toast(if (live > 0) "Read live cookies for $live account(s)."
-              else "WebView gave no live cookies; exporting the saved mirror.")
+        toast(if (live > 0) L("Read live cookies for $live account(s).", "Membaca cookie langsung untuk $live akun.", "已读取 $live 个账号的实时 Cookie。")
+              else L("WebView gave no live cookies; exporting the saved mirror.", "WebView tidak memberi cookie langsung; mengekspor salinan tersimpan.", "WebView 未提供实时 Cookie；正在导出已保存的镜像。"))
         try { startActivityForResult(intent, REQ_EXPORT_FILE) }
-        catch (e: Exception) { toast("No file picker on this device.") }
+        catch (e: Exception) { toast(L("No file picker on this device.", "Tidak ada pemilih file di perangkat ini.", "本设备没有文件选择器。")) }
     }
 
     private fun pickImportFile() {
@@ -2309,7 +2308,7 @@ class MainActivity : Activity() {
             type = "*/*"
         }
         try { startActivityForResult(intent, REQ_IMPORT_FILE) }
-        catch (e: Exception) { toast("No file picker on this device.") }
+        catch (e: Exception) { toast(L("No file picker on this device.", "Tidak ada pemilih file di perangkat ini.", "本设备没有文件选择器。")) }
     }
 
     private fun handleImportedText(text: String) {
@@ -2317,8 +2316,8 @@ class MainActivity : Activity() {
         if (trimmed.startsWith("{")) {
             val result = CookieLogic.importBackup(trimmed, store.accounts)
             if (!result.valid) {
-                alert("Not a backup file",
-                    "That JSON has no accounts list. A Muse Switcher plain backup, or one account's cookies, works here. The encrypted .musebackup file does not.")
+                alert(L("Not a backup file", "Bukan file cadangan", "不是备份文件"),
+                    L("That JSON has no accounts list. A Muse Switcher plain backup, or one account's cookies, works here. The encrypted .musebackup file does not.", "JSON itu tidak punya daftar akun. Cadangan polos Muse Switcher, atau cookie satu akun, bisa dipakai di sini. File .musebackup terenkripsi tidak bisa.", "该 JSON 没有账号列表。Muse Switcher 明文备份或单个账号的 Cookie 可以在这里使用，加密的 .musebackup 文件不行。"))
                 return
             }
             store.accounts.addAll(result.added); store.saveAccounts()
@@ -2328,29 +2327,30 @@ class MainActivity : Activity() {
                     val r = webViews.importCookies(acc.id, acc.cookies)
                     accepted += r.accepted; expired += r.expired.size; rejected += r.rejected.size
                 }
-                alert("Backup imported",
-                    "${result.added.size} account(s) added, ${result.skipped} duplicate(s) skipped. " +
-                        "$accepted cookies accepted, $expired already expired, $rejected rejected by WebView.")
+                alert(L("Backup imported", "Cadangan terimpor", "备份已导入"),
+                    L("${result.added.size} account(s) added, ${result.skipped} duplicate(s) skipped. $accepted cookies accepted, $expired already expired, $rejected rejected by WebView.",
+                        "${result.added.size} akun ditambahkan, ${result.skipped} duplikat dilewati. $accepted cookie diterima, $expired sudah kedaluwarsa, $rejected ditolak WebView.",
+                        "已添加 ${result.added.size} 个账号，跳过 ${result.skipped} 个重复。$accepted 个 Cookie 被接受，$expired 个已过期，$rejected 个被 WebView 拒绝。"))
                 show(Screen.Dashboard)
             }
             return
         }
         val cookies = CookieLogic.parseCookieInput(trimmed)
         if (cookies.isEmpty()) {
-            alert("No cookies found", "That file did not contain cookies in JSON, Netscape, or raw header form.")
+            alert(L("No cookies found", "Cookie tidak ditemukan", "未找到 Cookie"), L("That file did not contain cookies in JSON, Netscape, or raw header form.", "File itu tidak berisi cookie dalam bentuk JSON, Netscape, atau header mentah.", "该文件不包含 JSON、Netscape 或原始头格式的 Cookie。"))
             return
         }
-        val input = ui.input("Account name")
+        val input = ui.input(L("Account name", "Nama akun", "账号名称"))
         val box = ui.column(input)
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
-        AlertDialog.Builder(this).setTitle("Name this account")
-            .setMessage("${cookies.size} cookies found in the file.")
+        AlertDialog.Builder(this).setTitle(L("Name this account", "Beri nama akun ini", "为此账号命名"))
+            .setMessage(L("${cookies.size} cookies found in the file.", "${cookies.size} cookie ditemukan di file.", "在文件中找到 ${cookies.size} 个 Cookie。"))
             .setView(box)
             .setNegativeButton(L("Cancel", "Batal", "取消"), null)
-            .setPositiveButton("Import") { _, _ ->
+            .setPositiveButton(L("Import", "Impor", "导入")) { _, _ ->
                 val n = input.text.toString().trim()
                 if (n.isEmpty() || store.accounts.any { it.name.equals(n, true) }) {
-                    toast("That name is empty or already used.")
+                    toast(L("That name is empty or already used.", "Nama itu kosong atau sudah dipakai.", "该名称为空或已被使用。"))
                 } else createImportedAccount(n, null, cookies)
             }.show()
     }
@@ -2378,7 +2378,7 @@ class MainActivity : Activity() {
                 val text = try {
                     contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
                 } catch (e: Exception) { null }
-                if (text.isNullOrEmpty()) toast("That file could not be read.") else handleImportedText(text)
+                if (text.isNullOrEmpty()) toast(L("That file could not be read.", "File itu tidak bisa dibaca.", "无法读取该文件。")) else handleImportedText(text)
             }
             REQ_EXPORT_FILE -> {
                 val uri = data?.data; val text = pendingExport
@@ -2386,8 +2386,8 @@ class MainActivity : Activity() {
                 if (resultCode != RESULT_OK || uri == null || text == null) return
                 try {
                     contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                    toast("Backup saved. Keep it like a password, delete copies you do not need.")
-                } catch (e: Exception) { toast("The backup could not be written.") }
+                    toast(L("Backup saved. Keep it like a password, delete copies you do not need.", "Cadangan tersimpan. Simpan seperti password, hapus salinan yang tidak kamu butuhkan.", "备份已保存。请像保管密码一样保管它，删除不需要的副本。"))
+                } catch (e: Exception) { toast(L("The backup could not be written.", "Cadangan tidak bisa ditulis.", "无法写入备份。")) }
             }
             REQ_TEAM_FILE -> {
                 if (resultCode != RESULT_OK) return
@@ -2434,52 +2434,43 @@ class MainActivity : Activity() {
         fun note(s: String) {
             col.addView(ui.cardView(ui.label(s, 13f, ui.muted))); col.addView(ui.spacer(8))
         }
-        col.addView(header("How to get cookies") { show(Screen.AddAccount) })
+        col.addView(header(L("How to get cookies", "Cara mendapatkan cookie", "如何获取 Cookie")) { show(Screen.AddAccount) })
         col.addView(ui.spacer(10))
-        col.addView(ui.mutedLabel("Cookies are what keep you logged in. Copy them from a place where the account already works, paste them here once, and this phone is logged in too. Signing in directly in the app also works and needs none of this."))
+        col.addView(ui.mutedLabel(L("Cookies are what keep you logged in. Copy them from a place where the account already works, paste them here once, and this phone is logged in too. Signing in directly in the app also works and needs none of this.", "Cookie yang membuat kamu tetap masuk. Salin dari tempat akun sudah bekerja, tempel di sini sekali, dan HP ini ikut masuk. Masuk langsung di aplikasi juga bisa dan tidak butuh semua ini.", "Cookie 是保持你登录的东西。从账号已可用的地方复制，粘贴到这里一次，这部手机也就登录了。直接在本应用登录也可以，无需这些步骤。")))
 
-        section("Easiest: from Muse Switcher on your Mac")
-        step(1, "Open Muse Switcher on your Mac. Click the account you want, so it opens and its card expands. Check that it is logged in — you can see its chats.")
-        step(2, "On that account's card, click the small cookie icon in the bottom row. When you hover over it, it says “Copy Cookie (Netscape)”. The cookies are now copied — you will not see them yet.")
-        step(3, "Get the copy to your phone in a way only you control: paste it into a text file and move that file to your own phone (USB, or your own private storage), then open it and copy everything. Do not send cookies through chats or websites.")
-        step(4, "Back here: type a name for the account, tap the “Paste cookies” box, and paste. Long lines of gibberish are normal. Do not edit or shorten them.")
-        step(5, "Tap “Import cookies”. The account is added and opened.")
-        note("The cookie icon only shows on the account that is currently open, so always click the right account first.")
+        section(L("Easiest: from Muse Switcher on your Mac", "Paling gampang: dari Muse Switcher di Mac kamu", "最简单：从 Mac 上的 Muse Switcher"))
+        step(1, L("Open Muse Switcher on your Mac. Click the account you want, so it opens and its card expands. Check that it is logged in — you can see its chats.", "Buka Muse Switcher di Mac kamu. Klik akun yang kamu mau, sampai terbuka dan kartunya melebar. Pastikan sudah masuk — chat-nya kelihatan.", "在 Mac 上打开 Muse Switcher。点击你要的账号，使其打开且卡片展开。确认已登录——能看到它的聊天。"))
+        step(2, L("On that account's card, click the small cookie icon in the bottom row. When you hover over it, it says “Copy Cookie (Netscape)”. The cookies are now copied — you will not see them yet.", "Di kartu akun itu, klik ikon cookie kecil di baris bawah. Saat diarahkan, tulisannya “Copy Cookie (Netscape)”. Cookie sekarang tersalin — kamu belum akan melihatnya.", "在该账号卡片底部一排点击小 Cookie 图标。悬停时显示“Copy Cookie (Netscape)”。Cookie 已复制——你暂时还看不到。"))
+        step(3, L("Get the copy to your phone in a way only you control: paste it into a text file and move that file to your own phone (USB, or your own private storage), then open it and copy everything. Do not send cookies through chats or websites.", "Pindahkan salinannya ke HP kamu dengan cara yang cuma kamu yang pegang: tempel ke file teks dan pindahkan file itu ke HP kamu sendiri (USB, atau penyimpanan pribadi kamu), lalu buka dan salin semuanya. Jangan kirim cookie lewat chat atau website.", "用只有你能控制的方式把副本传到手机：粘贴到文本文件，把文件传到你自己的手机（USB 或你自己的私人存储），然后打开并复制全部。不要通过聊天或网站发送 Cookie。"))
+        step(4, L("Back here: type a name for the account, tap the “Paste cookies” box, and paste. Long lines of gibberish are normal. Do not edit or shorten them.", "Kembali ke sini: ketik nama akun, ketuk kotak “Tempel cookie”, lalu tempel. Baris panjang yang acak-acakan itu normal. Jangan edit atau pendekkan.", "回到这里：输入账号名称，点“粘贴 Cookie”框并粘贴。长长的乱码行是正常的。不要编辑或截短。"))
+        step(5, L("Tap “Import cookies”. The account is added and opened.", "Ketuk “Impor cookie”. Akun ditambahkan dan dibuka.", "点“导入 Cookie”。账号会被添加并打开。"))
+        note(L("The cookie icon only shows on the account that is currently open, so always click the right account first.", "Ikon cookie hanya muncul di akun yang sedang terbuka, jadi selalu klik akun yang benar dulu.", "Cookie 图标只显示在当前打开的账号上，所以先点对账号。"))
 
-        section("All accounts at once: the backup file")
-        step(1, "In Muse Switcher on your Mac, click the cloud icon at the top (“Encrypted backup & WebDAV sync”).")
-        step(2, "Find “Plain cookies backup (JSON)” and click “Export all cookies”. Save the file.")
-        step(3, "Move that file to your own phone.")
-        step(4, "Back here, tap “Choose a file…” and pick it. Every account in the file is added, and accounts you already have are skipped.")
-        note("Do not paste a backup file into the text box — always use “Choose a file…”. The encrypted .musebackup file does not work in this app; you need the plain JSON one, so treat the file like a password and delete it when you are done.")
+        section(L("All accounts at once: the backup file", "Semua akun sekaligus: file cadangan", "一次全部账号：备份文件"))
+        step(1, L("In Muse Switcher on your Mac, click the cloud icon at the top (“Encrypted backup & WebDAV sync”).", "Di Muse Switcher di Mac kamu, klik ikon awan di atas (“Encrypted backup & WebDAV sync”).", "在 Mac 的 Muse Switcher 中，点击顶部的云图标（“Encrypted backup & WebDAV sync”）。"))
+        step(2, L("Find “Plain cookies backup (JSON)” and click “Export all cookies”. Save the file.", "Cari “Plain cookies backup (JSON)” dan klik “Export all cookies”. Simpan file-nya.", "找到“Plain cookies backup (JSON)”并点击“Export all cookies”。保存文件。"))
+        step(3, L("Move that file to your own phone.", "Pindahkan file itu ke HP kamu sendiri.", "把文件传到你自己的手机。"))
+        step(4, L("Back here, tap “Choose a file…” and pick it. Every account in the file is added, and accounts you already have are skipped.", "Kembali ke sini, ketuk “Pilih file…” dan pilih file-nya. Semua akun di file ditambahkan, dan akun yang sudah kamu punya dilewati.", "回到这里，点“选择文件…”并选中它。文件中的每个账号都会被添加，已有的账号会被跳过。"))
+        note(L("Do not paste a backup file into the text box — always use “Choose a file…”. The encrypted .musebackup file does not work in this app; you need the plain JSON one, so treat the file like a password and delete it when you are done.", "Jangan tempel file cadangan ke kotak teks — selalu pakai “Pilih file…”. File .musebackup terenkripsi tidak bisa dipakai di aplikasi ini; kamu butuh yang JSON polos, jadi perlakukan file seperti password dan hapus kalau sudah selesai.", "不要把备份文件粘贴到文本框——始终用“选择文件…”。加密的 .musebackup 文件不能在本应用中使用；你需要明文 JSON，所以像对待密码一样对待该文件，用完删除。"))
 
-        section("From a desktop browser")
-        step(1, "On your computer, open muse.ai in your browser and log in. Check that your chats load. Make sure it is the account you want.")
-        step(2, "Install a cookie exporter extension, for example Cookie Editor. Only get it from your browser's official extension store.")
-        step(3, "Keep the muse.ai tab open and in front, then open the extension. Export or copy ALL cookies for this site, as JSON.")
-        step(4, "Move the text or file to your own phone, then paste it into the “Paste cookies” box here — or, if it is a .json file, use “Choose a file…”.")
-        step(5, "Type a name and tap “Import cookies”.")
-        note("Export while you are on muse.ai, not on another site. One browser profile holds one Muse account, so repeat this per account.")
+        section(L("From a desktop browser", "Dari browser desktop", "从桌面浏览器"))
+        step(1, L("On your computer, open muse.ai in your browser and log in. Check that your chats load. Make sure it is the account you want.", "Di komputer kamu, buka muse.ai di browser dan masuk. Pastikan chat kamu dimuat. Pastikan itu akun yang kamu mau.", "在电脑浏览器打开 muse.ai 并登录。确认聊天能加载。确认是你要的账号。"))
+        step(2, L("Install a cookie exporter extension, for example Cookie Editor. Only get it from your browser's official extension store.", "Pasang ekstensi pengekspor cookie, misalnya Cookie Editor. Ambil hanya dari toko ekstensi resmi browser kamu.", "安装 Cookie 导出扩展，例如 Cookie Editor。只从浏览器的官方扩展商店获取。"))
+        step(3, L("Keep the muse.ai tab open and in front, then open the extension. Export or copy ALL cookies for this site, as JSON.", "Biarkan tab muse.ai terbuka dan di depan, lalu buka ekstensinya. Ekspor atau salin SEMUA cookie untuk situs ini, sebagai JSON.", "保持 muse.ai 标签页打开并在前台，然后打开扩展。以 JSON 导出或复制此站点的全部 Cookie。"))
+        step(4, L("Move the text or file to your own phone, then paste it into the “Paste cookies” box here — or, if it is a .json file, use “Choose a file…”.", "Pindahkan teks atau file ke HP kamu sendiri, lalu tempel ke kotak “Tempel cookie” di sini — atau, kalau file .json, pakai “Pilih file…”.", "把文本或文件传到你自己的手机，然后粘贴到这里的“粘贴 Cookie”框——如果是 .json 文件，用“选择文件…”。"))
+        step(5, L("Type a name and tap “Import cookies”.", "Ketik nama dan ketuk “Impor cookie”.", "输入名称并点“导入 Cookie”。"))
+        note(L("Export while you are on muse.ai, not on another site. One browser profile holds one Muse account, so repeat this per account.", "Ekspor saat kamu di muse.ai, bukan situs lain. Satu profil browser memegang satu akun Muse, jadi ulangi per akun.", "在 muse.ai 上导出，不要在其他站点。一个浏览器配置文件对应一个 Muse 账号，所以每个账号重复一次。"))
 
-        section("What the paste box accepts")
-        bullet("A JSON array — text that starts with [ — like a browser extension export.")
-        bullet("Netscape cookies.txt — lines separated by tabs. This is what the Mac app's cookie icon copies.")
-        bullet("A raw cookie header, like name=value; name2=value2. This works, but it leaves out details, so JSON or Netscape is better.")
+        section(L("What the paste box accepts", "Yang diterima kotak tempel", "粘贴框接受什么"))
+        bullet(L("A JSON array — text that starts with [ — like a browser extension export.", "Array JSON — teks yang diawali [ — seperti ekspor ekstensi browser.", "JSON 数组——以 [ 开头的文本——如浏览器扩展导出。"))
+        bullet(L("Netscape cookies.txt — lines separated by tabs. This is what the Mac app's cookie icon copies.", "Netscape cookies.txt — baris dipisah tab. Ini yang disalin ikon cookie aplikasi Mac.", "Netscape cookies.txt——以制表符分隔的行。这正是 Mac 应用 Cookie 图标复制的格式。"))
+        bullet(L("A raw cookie header, like name=value; name2=value2. This works, but it leaves out details, so JSON or Netscape is better.", "Header cookie mentah, seperti name=value; name2=value2. Ini bisa, tapi detailnya kurang, jadi JSON atau Netscape lebih baik.", "原始 Cookie 头，如 name=value; name2=value2。可以，但缺少细节，所以 JSON 或 Netscape 更好。"))
 
-        section("If it still asks you to log in")
-        bullet("The cookies were expired or cut off in the middle — copy fresh ones, or just sign in once in this app.")
-        bullet("The cookies came from a different account or browser profile. On the Mac, click the right account before the cookie icon.")
-        bullet("The import report tells you how many cookies were accepted, expired, or rejected — if the login cookie expired, fresh cookies are the only fix.")
-        note("Important: cookies are your login. Anyone who has them can enter your account without a password, so never send them to anyone and never paste them into a website or chat.")
-
-        section("Ringkasan (Bahasa Indonesia)")
-        step(1, "Paling gampang dari Muse Switcher di Mac: klik akun yang mau dipindah sampai kartunya terbuka dan pastikan sudah login, lalu klik ikon cookie kecil di kartu itu (“Copy Cookie (Netscape)”). Cookies langsung ter-copy.")
-        step(2, "Pindahkan ke HP sendiri lewat cara yang cuma kamu yang pegang — file teks via USB atau penyimpanan pribadi sendiri. Jangan lewat chat atau website.")
-        step(3, "Di app ini: isi nama, paste ke kotak “Paste cookies” tanpa diedit, lalu tap “Import cookies”. Teks panjang kayak acak-acakan itu normal.")
-        bullet("Semua akun sekaligus: di Mac klik ikon awan di atas, cari “Plain cookies backup (JSON)”, klik “Export all cookies”, pindahkan file .json-nya ke HP, lalu di sini pakai “Choose a file…” — jangan di-paste ke kotak teks.")
-        bullet("Dari browser: login dulu di muse.ai, lalu pakai ekstensi cookie exporter (misalnya Cookie Editor) untuk ekspor SEMUA cookie situs itu sebagai JSON, baru paste di sini.")
-        bullet("Kalau tetap diminta login, cookies-nya sudah kedaluwarsa atau kepotong — login sekali di app ini, atau copy ulang yang masih segar.")
-        note("Penting: cookies itu sama dengan login kamu. Siapa pun yang punya bisa masuk akunmu tanpa password, jadi jangan kirim ke siapa pun dan jangan paste ke website atau chat.")
+        section(L("If it still asks you to log in", "Kalau tetap diminta masuk", "如果仍要求登录"))
+        bullet(L("The cookies were expired or cut off in the middle — copy fresh ones, or just sign in once in this app.", "Cookie sudah kedaluwarsa atau terpotong di tengah — salin yang baru, atau masuk sekali di aplikasi ini.", "Cookie 已过期或中途被截断——复制新的，或在本应用登录一次。"))
+        bullet(L("The cookies came from a different account or browser profile. On the Mac, click the right account before the cookie icon.", "Cookie berasal dari akun atau profil browser lain. Di Mac, klik akun yang benar sebelum ikon cookie.", "Cookie 来自其他账号或浏览器配置文件。在 Mac 上，先点对账号再点 Cookie 图标。"))
+        bullet(L("The import report tells you how many cookies were accepted, expired, or rejected — if the login cookie expired, fresh cookies are the only fix.", "Laporan impor memberi tahu berapa cookie yang diterima, kedaluwarsa, atau ditolak — kalau cookie login kedaluwarsa, cookie baru satu-satunya perbaikan.", "导入报告会告诉你多少 Cookie 被接受、过期或拒绝——如果登录 Cookie 过期，唯一的办法是新的 Cookie。"))
+        note(L("Important: cookies are your login. Anyone who has them can enter your account without a password, so never send them to anyone and never paste them into a website or chat.", "Penting: cookie adalah login kamu. Siapa pun yang punya bisa masuk akunmu tanpa password, jadi jangan kirim ke siapa pun dan jangan tempel ke website atau chat.", "重要：Cookie 就是你的登录凭证。任何持有它的人都能免密码进入你的账号，所以不要发给任何人，也不要粘贴到网站或聊天中。"))
 
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
@@ -2498,60 +2489,47 @@ class MainActivity : Activity() {
         fun note(s: String) {
             col.addView(ui.cardView(ui.label(s, 13f, ui.muted))); col.addView(ui.spacer(8))
         }
-        col.addView(header("How to get a proxy") { show(proxyTutorialReturn) })
+        col.addView(header(L("How to get a proxy", "Cara mendapatkan proxy", "如何获取代理")) { show(proxyTutorialReturn) })
         col.addView(ui.spacer(10))
-        col.addView(ui.mutedLabel(
-            "A dedicated proxy is a go-between server for one account: that account's " +
-                "traffic leaves through the proxy's address (its IP) instead of your " +
-                "phone's, like the account is sitting in another city or country. Give " +
-                "each account its own proxy and they no longer share one IP. Accounts " +
-                "without a proxy keep using your normal connection."))
+        col.addView(ui.mutedLabel(L(
+            "A dedicated proxy is a go-between server for one account: that account's traffic leaves through the proxy's address (its IP) instead of your phone's, like the account is sitting in another city or country. Give each account its own proxy and they no longer share one IP. Accounts without a proxy keep using your normal connection.",
+            "Proxy khusus adalah server perantara untuk satu akun: trafik akun itu keluar lewat alamat proxy (IP-nya) bukan HP kamu, seperti akunnya berada di kota atau negara lain. Beri tiap akun proxy sendiri dan mereka tidak lagi berbagi satu IP. Akun tanpa proxy tetap memakai koneksi biasa kamu.",
+            "专用代理是为一个账号准备的中转服务器：该账号的流量通过代理的地址（其 IP）出去，而不是你手机的，就像账号位于另一座城市或国家。给每个账号自己的代理，它们就不再共享一个 IP。没有代理的账号继续使用你的普通连接。")))
         col.addView(ui.spacer(10))
-        note("Never use a free proxy for a logged-in account. Whoever runs it can see " +
-            "which sites the account connects to and when, a dishonest one can tamper " +
-            "with unencrypted traffic or harvest sessions, and free IPs are shared by " +
-            "thousands of strangers so they are usually already flagged, slow, or banned.")
+        note(L("Never use a free proxy for a logged-in account. Whoever runs it can see which sites the account connects to and when, a dishonest one can tamper with unencrypted traffic or harvest sessions, and free IPs are shared by thousands of strangers so they are usually already flagged, slow, or banned.",
+            "Jangan pernah pakai proxy gratis untuk akun yang sudah masuk. Siapa pun yang menjalankannya bisa melihat situs apa yang dihubungi akun dan kapan, yang tidak jujur bisa mengutak-atik trafik tak terenkripsi atau memanen sesi, dan IP gratis dipakai ribuan orang asing jadi biasanya sudah kena flag, lambat, atau diblokir.",
+            "切勿为已登录账号使用免费代理。运营它的人能看到账号连接哪些站点以及何时连接，不诚实的运营者可以篡改未加密流量或窃取会话，而且免费 IP 被成千上万陌生人共享，通常已被标记、很慢或被封。"))
 
-        section("Buying one (residential is the usual choice)")
-        step(1, "Pick a proxy provider and a plan. For Muse accounts most people buy residential proxies \u2014 addresses that look like normal home internet \u2014 ideally static (the same IP every day) rather than rotating, so the account's location does not jump around.")
-        step(2, "Choose the country or city you want the account to appear from, and how many proxies you need \u2014 one per account you want to separate.")
-        step(3, "The provider gives you a host, a port, and usually a username and password, often as one line:")
+        section(L("Buying one (residential is the usual choice)", "Membeli (residential pilihan yang umum)", "购买（住宅代理是常见选择）"))
+        step(1, L("Pick a proxy provider and a plan. For Muse accounts most people buy residential proxies \u2014 addresses that look like normal home internet \u2014 ideally static (the same IP every day) rather than rotating, so the account's location does not jump around.", "Pilih provider proxy dan paketnya. Untuk akun Muse kebanyakan orang membeli proxy residential \u2014 alamat yang terlihat seperti internet rumah biasa \u2014 idealnya static (IP yang sama tiap hari) bukan rotating, supaya lokasi akun tidak meloncat-loncat.", "选择代理服务商和套餐。对于 Muse 账号，大多数人买住宅代理\u2014\u2014看起来像普通家庭宽带的地址\u2014\u2014最好是静态的（每天同一 IP）而不是轮换的，这样账号位置不会跳来跳去。"))
+        step(2, L("Choose the country or city you want the account to appear from, and how many proxies you need \u2014 one per account you want to separate.", "Pilih negara atau kota tempat akun ingin terlihat berasal, dan berapa proxy yang kamu butuh \u2014 satu per akun yang ingin dipisah.", "选择你希望账号显示所在的国家或城市，以及需要多少代理\u2014\u2014每个要分开的账号一个。"))
+        step(3, L("The provider gives you a host, a port, and usually a username and password, often as one line:", "Provider memberi host, port, dan biasanya username dan password, sering dalam satu baris:", "服务商会给你主机、端口，通常还有用户名和密码，常常是一行："))
         bullet("http://user:pass@gate.example.com:8080")
         bullet("socks5://user:pass@gate.example.com:1080")
         bullet("gate.example.com:8080:user:pass")
-        step(4, "On Android, prefer the HTTP endpoint when the proxy has a username/password: Android's WebView cannot send a SOCKS5 password (a Chromium limit), so a password-protected SOCKS5 proxy will not load here. SOCKS5 without a password (IP whitelist) works, and HTTP with a password works.")
-        note("Some providers authenticate by IP whitelist instead of a password: you register your own IP with them and leave username and password empty here. That breaks when your IP changes (mobile data changes it often), so username + password over HTTP is easier on a phone.")
+        step(4, L("On Android, prefer the HTTP endpoint when the proxy has a username/password: Android's WebView cannot send a SOCKS5 password (a Chromium limit), so a password-protected SOCKS5 proxy will not load here. SOCKS5 without a password (IP whitelist) works, and HTTP with a password works.", "Di Android, utamakan endpoint HTTP kalau proxy punya username/password: WebView Android tidak bisa mengirim password SOCKS5 (limit Chromium), jadi proxy SOCKS5 ber-password tidak akan dimuat di sini. SOCKS5 tanpa password (whitelist IP) bisa, dan HTTP dengan password bisa.", "在 Android 上，如果代理有用户名/密码，优先用 HTTP 端点：Android 的 WebView 无法发送 SOCKS5 密码（Chromium 的限制），所以带密码的 SOCKS5 代理在这里无法加载。无密码 SOCKS5（IP 白名单）可以，带密码的 HTTP 可以。"))
+        note(L("Some providers authenticate by IP whitelist instead of a password: you register your own IP with them and leave username and password empty here. That breaks when your IP changes (mobile data changes it often), so username + password over HTTP is easier on a phone.", "Sebagian provider autentikasi lewat whitelist IP bukan password: kamu mendaftarkan IP kamu sendiri ke mereka dan mengosongkan username dan password di sini. Itu rusak saat IP kamu berubah (data seluler sering mengubahnya), jadi username + password lewat HTTP lebih gampang di HP.", "有些服务商用 IP 白名单而非密码认证：你把自己的 IP 注册给他们，这里留空用户名和密码。IP 变化时就会失效（移动数据经常变），所以在手机上用 HTTP 的用户名+密码更方便。"))
 
-        section("Putting it on an account")
-        step(1, "Tap Manage on the dashboard, then Proxy on the account's row. You can also paste a proxy address while adding a new account, so even the first sign-in uses it.")
-        step(2, "Paste the whole line from your provider into the paste box and tap \u201cFill the fields from this\u201d. Check the filled host, port, type and username look right.")
-        step(3, "Tap \u201cTest connection\u201d. \u201cProxy reachable\u201d with a time in ms means the address and password work. Anything else, fix the fields before saving.")
-        step(4, "Make sure the switch at the top is ticked, then Save. The account's card now shows a \u201cDedicated proxy\u201d badge with the endpoint.")
-        step(5, "Open the account. Its page reloads once so everything \u2014 sign-in, chats, quota, downloads, group chats \u2014 goes through the proxy from then on. Your login is kept.")
-        note("The password is stored encrypted with a key in this phone's keystore. It is not in the cookie backup file, so after moving accounts to another device you type the proxy password there once more.")
+        section(L("Putting it on an account", "Memasangnya ke akun", "把它用到账号上"))
+        step(1, L("Tap Manage on the dashboard, then Proxy on the account's row. You can also paste a proxy address while adding a new account, so even the first sign-in uses it.", "Ketuk Kelola di dashboard, lalu Proxy di baris akun. Kamu juga bisa menempel alamat proxy saat menambah akun baru, jadi masuk pertama pun memakainya.", "在 Dashboard 点“管理”，再点账号行上的“代理”。你也可以在添加新账号时粘贴代理地址，这样第一次登录就用它。"))
+        step(2, L("Paste the whole line from your provider into the paste box and tap \u201cFill the fields from this\u201d. Check the filled host, port, type and username look right.", "Tempel seluruh baris dari provider kamu ke kotak tempel dan ketuk \u201cIsi kolom dari ini\u201d. Periksa host, port, tipe, dan username yang terisi terlihat benar.", "把服务商给的整行粘贴到粘贴框，点\u201c用这个填充字段\u201d。检查填好的主机、端口、类型和用户名是否正确。"))
+        step(3, L("Tap \u201cTest connection\u201d. \u201cProxy reachable\u201d with a time in ms means the address and password work. Anything else, fix the fields before saving.", "Ketuk \u201cTes koneksi\u201d. \u201cProxy reachable\u201d dengan waktu ms berarti alamat dan password bekerja. Selain itu, perbaiki kolomnya sebelum menyimpan.", "点\u201c测试连接\u201d。\u201cProxy reachable\u201d 带 ms 时间表示地址和密码可用。其他情况请在保存前修正字段。"))
+        step(4, L("Make sure the switch at the top is ticked, then Save. The account's card now shows a \u201cDedicated proxy\u201d badge with the endpoint.", "Pastikan sakelar di atas tercentang, lalu Simpan. Kartu akun sekarang menunjukkan badge \u201cProxy khusus\u201d dengan endpoint-nya.", "确保顶部开关已勾选，然后保存。账号卡片现在会显示带端点的\u201c专用代理\u201d徽章。"))
+        step(5, L("Open the account. Its page reloads once so everything \u2014 sign-in, chats, quota, downloads, group chats \u2014 goes through the proxy from then on. Your login is kept.", "Buka akunnya. Halamannya dimuat ulang sekali supaya semuanya \u2014 masuk, chat, kuota, unduhan, chat grup \u2014 lewat proxy sejak itu. Login kamu tetap tersimpan.", "打开账号。页面会重新加载一次，此后一切\u2014\u2014登录、聊天、额度、下载、群聊\u2014\u2014都通过代理。你的登录状态会保留。"))
+        note(L("The password is stored encrypted with a key in this phone's keystore. It is not in the cookie backup file, so after moving accounts to another device you type the proxy password there once more.", "Password disimpan terenkripsi dengan kunci di keystore HP ini. Tidak ada di file cadangan cookie, jadi setelah memindahkan akun ke perangkat lain kamu mengetik password proxy di sana sekali lagi.", "密码使用本机 keystore 中的密钥加密存储。它不在 Cookie 备份文件中，所以把账号迁移到其他设备后，你需要在那里再输入一次代理密码。"))
 
-        section("The Android limit, honestly")
-        bullet("Android applies one proxy to the whole app at a time; there is no per-account-profile proxy like on iPhone or desktop.")
-        bullet("This app switches the proxy to the account in use before that account loads or sends, and reloads a page that was loaded under another route \u2014 so switching accounts with different proxies can take a reload.")
-        bullet("Group chats still work: members whose proxies differ take their turns one at a time (the rest show Queued) so nobody sends through another account's proxy. Members on the same proxy, or all direct, still run in parallel.")
-        bullet("While a group round runs, opening an account on a different route waits until the round finishes.")
+        section(L("The Android limit, honestly", "Limit Android, jujur saja", "Android 的限制，实话实说"))
+        bullet(L("Android applies one proxy to the whole app at a time; there is no per-account-profile proxy like on iPhone or desktop.", "Android menerapkan satu proxy ke seluruh aplikasi dalam satu waktu; tidak ada proxy per profil akun seperti di iPhone atau desktop.", "Android 一次只能给整个应用应用一个代理；没有 iPhone 或桌面端那种按账号配置文件的代理。"))
+        bullet(L("This app switches the proxy to the account in use before that account loads or sends, and reloads a page that was loaded under another route \u2014 so switching accounts with different proxies can take a reload.", "Aplikasi ini mengganti proxy ke akun yang dipakai sebelum akun itu dimuat atau mengirim, dan memuat ulang halaman yang dimuat lewat rute lain \u2014 jadi berpindah akun dengan proxy berbeda bisa butuh muat ulang.", "本应用会在账号加载或发送前把代理切换到正在使用的账号，并重新加载曾通过其他路线加载的页面\u2014\u2014所以在不同代理的账号间切换可能需要重新加载。"))
+        bullet(L("Group chats still work: members whose proxies differ take their turns one at a time (the rest show Queued) so nobody sends through another account's proxy. Members on the same proxy, or all direct, still run in parallel.", "Chat grup tetap bekerja: anggota yang proxy-nya berbeda bergiliran satu per satu (sisanya menunjukkan Antre) supaya tidak ada yang mengirim lewat proxy akun lain. Anggota dengan proxy sama, atau semua langsung, tetap jalan paralel.", "群聊仍可工作：代理不同的成员逐个轮流（其余显示排队中），确保没人通过另一个账号的代理发送。同一代理或全部直连的成员仍并行运行。"))
+        bullet(L("While a group round runs, opening an account on a different route waits until the round finishes.", "Selama ronde grup jalan, membuka akun di rute berbeda menunggu sampai ronde selesai.", "群聊轮次运行期间，打开不同路线的账号要等轮次结束。"))
 
-        section("If something goes wrong")
-        bullet("Test says \u201cProxy unavailable\u201d: the host, port, username or password is wrong, the plan expired, or the provider only allows whitelisted IPs. Copy the line again exactly and check the type matches the port.")
-        bullet("The account page will not load at all: the app refuses to fall back to your real IP when the proxy is down, by design. Fix the proxy, or untick its switch to use your normal connection.")
-        bullet("SOCKS5 with a password tests OK but the page fails: that is the Android WebView limit above. Switch to the provider's HTTP host/port.")
-        bullet("It asks you to sign in again: a new IP can look like a new location, so one fresh sign-in or security check is normal. Avoid switching one account between many IPs.")
-        bullet("Everything is slow: pick a proxy city closer to you, or static residential instead of rotating. The test button's ms number compares quickly.")
-
-        section("Ringkasan (Bahasa Indonesia)")
-        step(1, "Proxy itu server perantara buat satu akun: trafik akun itu keluar lewat IP proxy, bukan IP HP kamu. Tiap akun bisa punya proxy sendiri, jadi IP-nya nggak campur.")
-        step(2, "Beli di provider proxy, biasanya yang residential dan static (IP tetap), pilih negara/kota dan jumlahnya sesuai akun yang mau dipisah.")
-        step(3, "Provider ngasih host, port, username, password \u2014 sering dalam satu baris kayak http://user:pass@gate.example.com:8080 atau gate.example.com:8080:user:pass. Di Android pilih endpoint HTTP kalau pakai password; SOCKS5 ber-password nggak bisa dikirim WebView Android.")
-        step(4, "Di app: Manage \u2192 Proxy di baris akun, paste baris itu, tap \u201cFill the fields from this\u201d, lalu \u201cTest connection\u201d. Kalau \u201cProxy reachable\u201d, tap Save.")
-        step(5, "Buka akunnya, halamannya reload sekali, setelah itu semua trafik akun itu lewat proxy. Login tetap aman.")
-        bullet("Jangan pakai proxy gratis buat akun yang sudah login: yang punya proxy bisa lihat kamu connect ke mana, IP-nya dipakai ribuan orang dan biasanya sudah kena flag/banned.")
-        bullet("Limit Android: proxy berlaku buat seluruh app, jadi app ini ganti proxy mengikuti akun yang lagi dipakai, dan group chat yang proxynya beda-beda jalan gantian (Queued), bukan barengan \u2014 biar nggak ada akun yang nyasar lewat proxy akun lain.")
-        note("Kalau proxy mati, akunnya sengaja tidak bisa load daripada diam-diam pakai IP asli kamu. Perbaiki proxynya, atau matikan switch-nya buat balik ke koneksi biasa.")
+        section(L("If something goes wrong", "Kalau ada yang salah", "如果出了问题"))
+        bullet(L("Test says \u201cProxy unavailable\u201d: the host, port, username or password is wrong, the plan expired, or the provider only allows whitelisted IPs. Copy the line again exactly and check the type matches the port.", "Tes bilang \u201cProxy unavailable\u201d: host, port, username, atau password salah, paket kedaluwarsa, atau provider hanya mengizinkan IP whitelist. Salin barisnya lagi persis dan periksa tipenya cocok dengan port.", "测试显示\u201cProxy unavailable\u201d：主机、端口、用户名或密码错误，套餐过期，或服务商只允许白名单 IP。重新准确复制整行，并检查类型与端口匹配。"))
+        bullet(L("The account page will not load at all: the app refuses to fall back to your real IP when the proxy is down, by design. Fix the proxy, or untick its switch to use your normal connection.", "Halaman akun tidak mau dimuat sama sekali: aplikasi menolak kembali ke IP asli kamu saat proxy mati, memang disengaja. Perbaiki proxy-nya, atau hilangkan centang sakelarnya untuk memakai koneksi biasa.", "账号页面完全无法加载：代理不可用时应用拒绝回退到你的真实 IP，这是设计如此。修复代理，或取消勾选开关使用普通连接。"))
+        bullet(L("SOCKS5 with a password tests OK but the page fails: that is the Android WebView limit above. Switch to the provider's HTTP host/port.", "SOCKS5 dengan password tesnya OK tapi halaman gagal: itu limit WebView Android di atas. Ganti ke host/port HTTP provider.", "带密码的 SOCKS5 测试 OK 但页面失败：这是上面的 Android WebView 限制。改用服务商的 HTTP 主机/端口。"))
+        bullet(L("It asks you to sign in again: a new IP can look like a new location, so one fresh sign-in or security check is normal. Avoid switching one account between many IPs.", "Diminta masuk lagi: IP baru bisa terlihat seperti lokasi baru, jadi satu kali masuk atau pemeriksaan keamanan baru itu normal. Hindari berpindah satu akun di antara banyak IP.", "要求重新登录：新 IP 看起来像新位置，所以一次新的登录或安全检查是正常的。避免一个账号在多个 IP 间切换。"))
+        bullet(L("Everything is slow: pick a proxy city closer to you, or static residential instead of rotating. The test button's ms number compares quickly.", "Semuanya lambat: pilih kota proxy yang lebih dekat dengan kamu, atau residential static bukan rotating. Angka ms tombol tes membandingkan dengan cepat.", "一切都很慢：选择离你更近的代理城市，或用静态住宅而非轮换。测试按钮的 ms 数字可以快速比较。"))
 
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
@@ -2564,10 +2542,10 @@ class MainActivity : Activity() {
         val col = ui.column()
         col.addView(header(L("Group chats", "Chat grup", "群聊")) { show(Screen.Dashboard) })
         col.addView(ui.spacer(8))
-        col.addView(ui.mutedLabel("One prompt to several accounts, answers side by side. Prompts go into each account's chat that is already open, like the Mac app — a group does not start new muse.ai chats. At most ${GroupEngine.MAX_CONCURRENT} accounts run at once; the rest queue."))
+        col.addView(ui.mutedLabel(L("One prompt to several accounts, answers side by side. Prompts go into each account's chat that is already open, like the Mac app — a group does not start new muse.ai chats. At most ${GroupEngine.MAX_CONCURRENT} accounts run at once; the rest queue.", "Satu prompt ke beberapa akun, jawaban berdampingan. Prompt masuk ke chat tiap akun yang sudah terbuka, seperti aplikasi Mac — grup tidak memulai chat muse.ai baru. Maksimal ${GroupEngine.MAX_CONCURRENT} akun jalan sekaligus; sisanya antre.", "一个提示词发给多个账号，回答并排显示。提示词会进入每个账号已打开的聊天，和 Mac 应用一样——群组不会新建 muse.ai 聊天。最多 ${GroupEngine.MAX_CONCURRENT} 个账号同时运行；其余排队。")))
         col.addView(ui.spacer(14))
         col.addView(ui.button(L("+ New group", "+ Grup baru", "+ 新建群聊"), primary = true) {
-            if (store.accounts.isEmpty()) toast("Add at least one account first.")
+            if (store.accounts.isEmpty()) toast(L("Add at least one account first.", "Tambahkan minimal satu akun dulu.", "请先添加至少一个账号。"))
             else show(Screen.GroupSettings(null))
         })
         col.addView(ui.spacer(16))
@@ -2576,15 +2554,15 @@ class MainActivity : Activity() {
         for (group in groupChats) {
             val inner = ui.column()
             val r = ui.row()
-            r.addView(ui.label(group.name.ifEmpty { "Group" }, 17f, ui.text, true), ui.lp(0, weight = 1f))
+            r.addView(ui.label(group.name.ifEmpty { L("Group", "Grup", "群组") }, 17f, ui.text, true), ui.lp(0, weight = 1f))
             r.addView(ui.chip(group.workflowMode.label, false) { show(Screen.Thread(group.id)) })
             inner.addView(r)
             inner.addView(ui.spacer(6))
             val names = group.members.mapNotNull { store.account(it.accountId)?.name }
             inner.addView(ui.mutedLabel(
-                "${names.size} member(s)" + if (names.isNotEmpty()) ": " + names.joinToString(", ") else ""))
-            inner.addView(ui.mutedLabel("${group.messages.size} message(s)" +
-                if (engine.runningGroupId == group.id) " · round running…" else "", 12f))
+                L("${names.size} member(s)", "${names.size} anggota", "${names.size} 名成员") + if (names.isNotEmpty()) ": " + names.joinToString(", ") else ""))
+            inner.addView(ui.mutedLabel(L("${group.messages.size} message(s)", "${group.messages.size} pesan", "${group.messages.size} 条消息") +
+                if (engine.runningGroupId == group.id) L(" · round running…", " · ronde berjalan…", " · 轮次进行中…") else "", 12f))
             col.addView(ui.cardView(inner) { show(Screen.Thread(group.id)) })
             col.addView(ui.spacer(12))
         }
@@ -2607,9 +2585,9 @@ class MainActivity : Activity() {
         }
         bar.addView(ui.button("‹") { show(Screen.Groups) }, ui.lp(ui.wrap, end = 8))
         val titles = ui.column()
-        titles.addView(ui.label(group.name.ifEmpty { "Group" }, 17f, ui.text, true))
+        titles.addView(ui.label(group.name.ifEmpty { L("Group", "Grup", "群组") }, 17f, ui.text, true))
         titles.addView(ui.mutedLabel(
-            "${group.workflowMode.label} · ${group.members.count { store.account(it.accountId) != null }} members · max ${GroupEngine.MAX_CONCURRENT} at once", 11f))
+            L("${group.workflowMode.label} · ${group.members.count { store.account(it.accountId) != null }} members · max ${GroupEngine.MAX_CONCURRENT} at once", "${group.workflowMode.label} · ${group.members.count { store.account(it.accountId) != null }} anggota · maks ${GroupEngine.MAX_CONCURRENT} sekaligus", "${group.workflowMode.label} · ${group.members.count { store.account(it.accountId) != null }} 名成员 · 最多同时 ${GroupEngine.MAX_CONCURRENT} 个"), 11f))
         bar.addView(titles, ui.lp(0, weight = 1f))
         bar.addView(ui.button(L("Settings", "Pengaturan", "设置")) { show(Screen.GroupSettings(groupId)) }, ui.lp(ui.wrap))
         col.addView(bar)
@@ -2630,7 +2608,7 @@ class MainActivity : Activity() {
         }
         col.addView(chipScroll)
 
-        val composer = ui.input("Message…  @all, @name, or @Muse",
+        val composer = ui.input(L("Message…  @all, @name, or @Muse", "Pesan…  @all, @nama, atau @Muse", "消息…  @all、@名称 或 @Muse"),
             drafts[groupId] ?: "", multiline = true, minLines = 2)
         composer.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -2660,8 +2638,10 @@ class MainActivity : Activity() {
         val messages = threadMessages ?: return
         messages.removeAllViews()
         if (group.messages.isEmpty()) {
-            messages.addView(ui.mutedLabel(
-                "No rounds yet. Write a prompt below. No mention sends to everyone; @name picks members, @Muse picks the account with the healthiest quota."))
+            messages.addView(ui.mutedLabel(L(
+                "No rounds yet. Write a prompt below. No mention sends to everyone; @name picks members, @Muse picks the account with the healthiest quota.",
+                "Belum ada ronde. Tulis prompt di bawah. Tanpa mention terkirim ke semua; @nama memilih anggota, @Muse memilih akun dengan kuota paling sehat.",
+                "还没有轮次。在下方写提示词。不提及会发给所有人；@名称 选择成员，@Muse 选择额度最健康的账号。")))
         }
         for (m in group.messages) {
             messages.addView(messageView(groupId, m))
@@ -2670,7 +2650,7 @@ class MainActivity : Activity() {
         // Chips: targets used only when the text names nobody (iOS rule).
         threadChips?.let { chips ->
             chips.removeAllViews()
-            chips.addView(ui.chip("@Muse auto", chipAuto) {
+            chips.addView(ui.chip(L("@Muse auto", "@Muse auto", "@Muse 自动"), chipAuto) {
                 chipAuto = !chipAuto; if (chipAuto) chipTargets.clear(); updateThread(groupId)
             }, ui.lp(ui.wrap, end = 6))
             for (member in group.members) {
@@ -2690,7 +2670,7 @@ class MainActivity : Activity() {
                 actions.addView(ui.button(L("Send", "Kirim", "发送"), primary = true) {
                     val text = threadComposer?.text?.toString() ?: ""
                     val refusal = engine.send(groupId, text, chipTargets.toList(), chipAuto)
-                    if (refusal != null) alert("Not sent", refusal)
+                    if (refusal != null) alert(L("Not sent", "Tidak terkirim", "未发送"), refusal)
                     else {
                         drafts[groupId] = ""
                         threadComposer?.setText("")
@@ -2708,7 +2688,7 @@ class MainActivity : Activity() {
         val inner = ui.column()
         val r = ui.row()
         if (m.isUser) {
-            r.addView(ui.label("Me", 14f, ui.accent, true), ui.lp(0, weight = 1f))
+            r.addView(ui.label(L("Me", "Saya", "我"), 14f, ui.accent, true), ui.lp(0, weight = 1f))
         } else {
             r.addView(ui.avatar(m.senderName, m.colorHex ?: "#2462EA", 30))
             var head = "  " + m.senderName
@@ -2735,8 +2715,8 @@ class MainActivity : Activity() {
         } else if (!m.isUser && !m.status.isTerminal) {
             inner.addView(ui.spacer(6))
             inner.addView(ui.mutedLabel(progress ?: when (m.status) {
-                GroupChatStatus.QUEUED -> "Queued — starts when a slot frees up."
-                else -> "Working…"
+                GroupChatStatus.QUEUED -> L("Queued — starts when a slot frees up.", "Antre — mulai saat slot kosong.", "排队中 — 有空位时开始。")
+                else -> L("Working…", "Bekerja…", "工作中…")
             }, 13f))
         }
         m.error?.let {
@@ -2753,7 +2733,7 @@ class MainActivity : Activity() {
             wrapCol.addView(ui.spacer(6))
             val r2 = ui.row()
             r2.addView(ui.button(L("Retry", "Coba lagi", "重试")) {
-                engine.retry(groupId, m.id)?.let { alert("Not retried", it) }
+                engine.retry(groupId, m.id)?.let { alert(L("Not retried", "Tidak dicoba lagi", "未重试"), it) }
             }, ui.lp(0, weight = 1f, end = 8))
             r2.addView(ui.button(L("Open account", "Buka akun", "打开账号")) {
                 m.accountId?.let { if (store.account(it) != null) show(Screen.Account(it)) }
@@ -2765,34 +2745,34 @@ class MainActivity : Activity() {
     }
 
     private fun messageMenu(groupId: String, m: GroupChatMessage) {
-        val options = mutableListOf("Copy text")
-        if (!m.isUser && store.account(m.accountId) != null) options.add("Continue in account")
+        val options = mutableListOf(L("Copy text", "Salin teks", "复制文本"))
+        if (!m.isUser && store.account(m.accountId) != null) options.add(L("Continue in account", "Lanjutkan di akun", "在账号中继续"))
         if (!m.isUser && m.status in listOf(
                 GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN, GroupChatStatus.TIMED_OUT)
-        ) options.add("Retry")
-        AlertDialog.Builder(this).setTitle(m.senderName.ifEmpty { "Message" })
+        ) options.add(L("Retry", "Coba lagi", "重试"))
+        AlertDialog.Builder(this).setTitle(m.senderName.ifEmpty { L("Message", "Pesan", "消息") })
             .setItems(options.toTypedArray()) { _, which ->
                 when (options[which]) {
-                    "Copy text" -> {
+                    L("Copy text", "Salin teks", "复制文本") -> {
                         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("Muse Switcher", m.content))
-                        toast("Copied.")
+                        toast(L("Copied.", "Tersalin.", "已复制。"))
                     }
-                    "Continue in account" -> m.accountId?.let { show(Screen.Account(it)) }
-                    "Retry" -> engine.retry(groupId, m.id)?.let { alert("Not retried", it) }
+                    L("Continue in account", "Lanjutkan di akun", "在账号中继续") -> m.accountId?.let { show(Screen.Account(it)) }
+                    L("Retry", "Coba lagi", "重试") -> engine.retry(groupId, m.id)?.let { alert(L("Not retried", "Tidak dicoba lagi", "未重试"), it) }
                 }
             }.show()
     }
 
     private fun mentionPicker(groupId: String) {
         val group = store.group(groupId) ?: return
-        val options = mutableListOf("@all — everyone", "@Muse — healthiest quota")
+        val options = mutableListOf(L("@all — everyone", "@all — semua orang", "@all — 所有人"), L("@Muse — healthiest quota", "@Muse — kuota paling sehat", "@Muse — 额度最健康"))
         val tokens = mutableListOf("@all ", "@Muse ")
         for (member in group.members) {
             val acc = store.account(member.accountId) ?: continue
             options.add("@" + acc.name); tokens.add("@" + acc.name + " ")
         }
-        AlertDialog.Builder(this).setTitle("Mention")
+        AlertDialog.Builder(this).setTitle(L("Mention", "Mention", "提及"))
             .setItems(options.toTypedArray()) { _, which ->
                 val composer = threadComposer ?: return@setItems
                 val at = composer.selectionStart.coerceAtLeast(0)
@@ -2816,7 +2796,7 @@ class MainActivity : Activity() {
         col.addView(ui.spacer(18))
         col.addView(ui.label(L("Workflow", "Workflow", "工作模式"), 16f, ui.text, true))
         col.addView(ui.spacer(6))
-        col.addView(ui.mutedLabel("Parallel: everyone answers the same prompt. Review: draft, cross-review, final synthesis. A2A relay: members can hand off to each other by @mention."))
+        col.addView(ui.mutedLabel(L("Parallel: everyone answers the same prompt. Review: draft, cross-review, final synthesis. A2A relay: members can hand off to each other by @mention.", "Parallel: semua menjawab prompt yang sama. Review: draf, review silang, sintesis akhir. A2A relay: anggota bisa saling menyerahkan lewat @mention.", "Parallel：所有人回答同一提示词。Review：草稿、交叉评审、最终综合。A2A relay：成员可通过 @提及 互相交接。")))
         col.addView(ui.spacer(8))
         var mode = group.workflowMode
         val modeRow = ui.row()
@@ -2834,7 +2814,7 @@ class MainActivity : Activity() {
         val hopRow = ui.row()
         fun drawHops() {
             hopRow.removeAllViews()
-            hopRow.addView(ui.mutedLabel("A2A hops:  "), ui.lp(ui.wrap))
+            hopRow.addView(ui.mutedLabel(L("A2A hops:  ", "Lompatan A2A:  ", "A2A 跳数：  ")), ui.lp(ui.wrap))
             for (h in 1..3) {
                 hopRow.addView(ui.chip(h.toString(), hops == h) { hops = h; drawHops() },
                     ui.lp(ui.wrap, end = 6))
@@ -2845,13 +2825,13 @@ class MainActivity : Activity() {
 
         col.addView(ui.spacer(18))
         col.addView(ui.label(L("Members", "Anggota", "成员"), 16f, ui.text, true))
-        col.addView(ui.mutedLabel("No upper limit — but every member is a full desktop muse.ai, run in waves of ${GroupEngine.MAX_CONCURRENT}, and every account spends its own quota. Two to five is the sweet spot on a phone.", 12f))
+        col.addView(ui.mutedLabel(L("No upper limit — but every member is a full desktop muse.ai, run in waves of ${GroupEngine.MAX_CONCURRENT}, and every account spends its own quota. Two to five is the sweet spot on a phone.", "Tidak ada batas atas — tapi tiap anggota adalah muse.ai desktop penuh, jalan bergelombang ${GroupEngine.MAX_CONCURRENT}, dan tiap akun memakai kuotanya sendiri. Dua sampai lima paling pas di HP.", "没有上限——但每个成员都是完整的桌面版 muse.ai，以每波 ${GroupEngine.MAX_CONCURRENT} 个运行，每个账号消耗自己的额度。在手机上二到五个最合适。"), 12f))
         col.addView(ui.spacer(8))
         val memberBoxes = mutableListOf<Triple<MuseAccount, android.widget.CheckBox, EditText>>()
         for (acc in store.accounts) {
             val member = group.members.firstOrNull { it.accountId == acc.id }
             val box = ui.check(acc.name, member != null)
-            val role = ui.input("Role (optional, e.g. skeptical reviewer)", member?.role ?: "")
+            val role = ui.input(L("Role (optional, e.g. skeptical reviewer)", "Peran (opsional, mis. reviewer skeptis)", "角色（可选，如怀疑型评审）"), member?.role ?: "")
             col.addView(box)
             col.addView(role)
             col.addView(ui.spacer(8))
@@ -2860,15 +2840,15 @@ class MainActivity : Activity() {
 
         col.addView(ui.spacer(10))
         col.addView(ui.label(L("Shared context", "Konteks bersama", "共享上下文"), 16f, ui.text, true))
-        col.addView(ui.mutedLabel("Sent with a member's first turn (and again when it changes). Up to 8000 characters.", 12f))
+        col.addView(ui.mutedLabel(L("Sent with a member's first turn (and again when it changes). Up to 8000 characters.", "Dikirim dengan giliran pertama anggota (dan lagi saat berubah). Maks 8000 karakter.", "随成员的第一轮发送（变更时再次发送）。最多 8000 字符。"), 12f))
         col.addView(ui.spacer(8))
-        val contextInput = ui.input("What this group should know…", group.sharedContext,
+        val contextInput = ui.input(L("What this group should know…", "Yang perlu diketahui grup ini…", "这个群组应该知道什么…"), group.sharedContext,
             multiline = true, minLines = 4)
         col.addView(contextInput)
 
         col.addView(ui.spacer(18))
         col.addView(ui.label(L("Skills (this group)", "Skill (grup ini)", "Skill（本群）"), 16f, ui.text, true))
-        col.addView(ui.mutedLabel("Manual snippets shared with the group, like iOS — there is no skill library on the phone yet.", 12f))
+        col.addView(ui.mutedLabel(L("Manual snippets shared with the group, like iOS — there is no skill library on the phone yet.", "Cuplikan manual yang dibagikan ke grup, seperti iOS — belum ada pustaka skill di HP.", "与群组共享的手动片段，和 iOS 一样——手机上还没有 Skill 库。"), 12f))
         col.addView(ui.spacer(8))
         val skillsCol = ui.column()
         col.addView(skillsCol)
@@ -2876,7 +2856,7 @@ class MainActivity : Activity() {
             skillsCol.removeAllViews()
             for (skill in group.skills) {
                 val r = ui.row()
-                val box = ui.check(skill.name.ifEmpty { "Skill" }, skill.enabled)
+                val box = ui.check(skill.name.ifEmpty { L("Skill", "Skill", "Skill") }, skill.enabled)
                 box.setOnCheckedChangeListener { _, checked -> skill.enabled = checked }
                 r.addView(box, ui.lp(0, weight = 1f))
                 r.addView(ui.button(L("Edit", "Edit", "编辑")) { editSkill(skill) { drawSkills() } }, ui.lp(ui.wrap, end = 6))
@@ -2886,7 +2866,7 @@ class MainActivity : Activity() {
                 skillsCol.addView(r)
                 skillsCol.addView(ui.spacer(6))
             }
-            if (group.skills.isEmpty()) skillsCol.addView(ui.mutedLabel("No skills yet."))
+            if (group.skills.isEmpty()) skillsCol.addView(ui.mutedLabel(L("No skills yet.", "Belum ada skill.", "还没有 Skill。")))
         }
         drawSkills()
         col.addView(ui.spacer(6))
@@ -2903,8 +2883,8 @@ class MainActivity : Activity() {
             val members = memberBoxes.filter { it.second.isChecked }.map {
                 GroupChatMember(it.first.id, it.third.text.toString().trim().ifEmpty { null })
             }
-            if (members.isEmpty()) { toast("Pick at least one member."); return@button }
-            group.name = nameInput.text.toString().trim().ifEmpty { "Group" }
+            if (members.isEmpty()) { toast(L("Pick at least one member.", "Pilih minimal satu anggota.", "请至少选择一名成员。")); return@button }
+            group.name = nameInput.text.toString().trim().ifEmpty { L("Group", "Grup", "群组") }
             group.workflowMode = mode
             group.maxRelayHops = hops.coerceIn(1, 3)
             group.members = members.toMutableList()
@@ -2917,22 +2897,22 @@ class MainActivity : Activity() {
 
         if (existing != null) {
             col.addView(ui.spacer(22))
-            col.addView(ui.button("Add last round summary to shared context") {
+            col.addView(ui.button(L("Add last round summary to shared context", "Tambah ringkasan ronde terakhir ke konteks bersama", "把上一轮摘要加入共享上下文")) {
                 val summary = GroupLogic.summarizeLatestRound(group.messages)
-                if (summary == null) toast("No finished round to summarize yet.")
+                if (summary == null) toast(L("No finished round to summarize yet.", "Belum ada ronde selesai untuk diringkas.", "还没有已完成的轮次可摘要。"))
                 else {
                     group.sharedContext =
                         (group.sharedContext.trim() + "\n\n" + summary).trim().take(8000)
                     store.saveGroups(); engine.invalidateKnowledge(group.id)
-                    toast("Summary added. Members get it on the next round.")
+                    toast(L("Summary added. Members get it on the next round.", "Ringkasan ditambahkan. Anggota menerimanya di ronde berikutnya.", "摘要已添加。成员会在下一轮收到。"))
                     show(Screen.GroupSettings(group.id))
                 }
             })
             col.addView(ui.spacer(10))
-            col.addView(ui.button("New topic (clear messages)") {
-                confirm("Clear this group's messages?",
-                    "“${group.name}” starts over: its messages here are cleared and every member is re-briefed on the next send. Members, roles and skills stay. Nothing is deleted inside the accounts' own muse.ai chats.",
-                    "Clear") {
+            col.addView(ui.button(L("New topic (clear messages)", "Topik baru (hapus pesan)", "新话题（清除消息）")) {
+                confirm(L("Clear this group's messages?", "Hapus pesan grup ini?", "清除此群组的消息？"),
+                    L("“${group.name}” starts over: its messages here are cleared and every member is re-briefed on the next send. Members, roles and skills stay. Nothing is deleted inside the accounts' own muse.ai chats.", "“${group.name}” mulai dari awal: pesannya di sini dihapus dan tiap anggota diberi briefing ulang saat pengiriman berikutnya. Anggota, peran, dan skill tetap. Tidak ada yang dihapus di chat muse.ai akun sendiri.", "“${group.name}”将重新开始：这里的消息会被清除，下次发送时每位成员都会重新收到简报。成员、角色和 Skill 保留。账号自己的 muse.ai 聊天中不会删除任何内容。"),
+                    L("Clear", "Hapus", "清除")) {
                     group.messages.clear(); store.saveGroups()
                     engine.invalidateKnowledge(group.id)
                     show(Screen.Thread(group.id))
@@ -2940,9 +2920,9 @@ class MainActivity : Activity() {
             })
             col.addView(ui.spacer(10))
             col.addView(ui.button(L("Delete group", "Hapus grup", "删除群聊"), dangerBtn = true) {
-                confirm("Delete “${group.name}”?",
-                    "The group and its whole message history (${group.messages.size} message(s)), shared context and skills are removed from this phone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.",
-                    "Delete") {
+                confirm(L("Delete “${group.name}”?", "Hapus “${group.name}”?", "删除“${group.name}”？"),
+                    L("The group and its whole message history (${group.messages.size} message(s)), shared context and skills are removed from this phone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.", "Grup dan seluruh riwayat pesannya (${group.messages.size} pesan), konteks bersama, dan skill dihapus dari HP ini. Akunnya sendiri, dan chat di dalam muse.ai, tidak disentuh. Ini tidak bisa dibatalkan.", "该群组及其全部消息历史（${group.messages.size} 条消息）、共享上下文和 Skill 将从本机移除。账号本身和 muse.ai 内的聊天不受影响。此操作无法撤销。"),
+                    L("Delete", "Hapus", "删除")) {
                     store.groups.remove(group); store.saveGroups()
                     show(Screen.Groups)
                 }
@@ -3063,9 +3043,9 @@ class MainActivity : Activity() {
         for (team in teams) {
             val inner = ui.column()
             val r = ui.row()
-            r.addView(ui.label(team.name.ifEmpty { "Team" }, 17f, ui.text, true),
+            r.addView(ui.label(team.name.ifEmpty { L("Team", "Tim", "团队") }, 17f, ui.text, true),
                 ui.lp(0, weight = 1f))
-            r.addView(ui.badge("Room", true))
+            r.addView(ui.badge(L("Room", "Ruang", "房间"), true))
             inner.addView(r)
             inner.addView(ui.spacer(6))
             val names = teamMembers(team).map { it.second }
@@ -3123,11 +3103,11 @@ class MainActivity : Activity() {
         }
         bar.addView(ui.button("‹") { show(Screen.Teams) }, ui.lp(ui.wrap, end = 8))
         val titles = ui.column()
-        titles.addView(ui.label(group.name.ifEmpty { "Team" }, 17f, ui.text, true))
+        titles.addView(ui.label(group.name.ifEmpty { L("Team", "Tim", "团队") }, 17f, ui.text, true))
         val orchestrator = teamMembers(group)
             .firstOrNull { it.first == group.orchestratorId }?.second
         titles.addView(ui.mutedLabel(
-            "Room · ${teamMembers(group).size} " +
+            L("Room · ${teamMembers(group).size} ", "Ruang · ${teamMembers(group).size} ", "房间 · ${teamMembers(group).size} ") +
                 L("members", "anggota", "位成员") +
                 (orchestrator?.let { " · @$it" } ?: ""), 11f))
         bar.addView(titles, ui.lp(0, weight = 1f))
@@ -3207,7 +3187,7 @@ class MainActivity : Activity() {
             L("Delete team", "Hapus tim", "删除团队")
         )
         AlertDialog.Builder(this)
-            .setTitle(group.name.ifEmpty { "Team" })
+            .setTitle(group.name.ifEmpty { L("Team", "Tim", "团队") })
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> show(Screen.TeamSettings(groupId))
@@ -3792,17 +3772,7 @@ class MainActivity : Activity() {
         return outer
     }
 
-    private fun statusLabel(status: GroupChatStatus): String = when (status) {
-        GroupChatStatus.QUEUED -> L("Queued", "Antre", "排队中")
-        GroupChatStatus.PREPARING -> L("Preparing", "Menyiapkan", "准备中")
-        GroupChatStatus.SENDING -> L("Sending", "Mengirim", "发送中")
-        GroupChatStatus.WAITING -> L("Waiting for reply", "Nunggu balasan", "等待回复")
-        GroupChatStatus.DONE -> L("Done", "Selesai", "已完成")
-        GroupChatStatus.FAILED -> L("Failed", "Gagal", "失败")
-        GroupChatStatus.NEEDS_LOGIN -> L("Needs sign-in", "Perlu masuk", "需要登录")
-        GroupChatStatus.TIMED_OUT -> L("Timed out", "Kedaluwarsa", "超时")
-        GroupChatStatus.CANCELLED -> L("Cancelled", "Batal", "已取消")
-    }
+    private fun statusLabel(status: GroupChatStatus): String = status.label
 
     private fun attachmentView(
         group: GroupChatGroup, attachment: TeamAttachment, isUser: Boolean
@@ -4130,7 +4100,7 @@ class MainActivity : Activity() {
                     "Pilih minimal satu anggota.", "请至少选择一位成员。"))
                 return@button
             }
-            group.name = nameInput.text.toString().trim().ifEmpty { "Team" }
+            group.name = nameInput.text.toString().trim().ifEmpty { L("Team", "Tim", "团队") }
             group.workflowMode = GroupWorkflowMode.ROOM
             group.maxRelayHops = 8
             group.members = picked.map {
@@ -4162,15 +4132,8 @@ class MainActivity : Activity() {
 
     // ---- Task board ----
 
-    private fun taskStatusLabel(status: String): String = when (status) {
-        "backlog" -> L("Backlog", "Antrean", "待办")
-        "in_progress" -> L("In progress", "Jalan", "进行中")
-        "waiting_user" -> L("Waiting for you", "Nunggu kamu", "等待你")
-        "review" -> L("In review", "Diperiksa", "待检查")
-        "done" -> L("Done", "Selesai", "已完成")
-        "cancelled" -> L("Cancelled", "Batal", "已取消")
-        else -> status
-    }
+    private fun taskStatusLabel(status: String): String =
+        TeamLogic.statusLabel(status)
 
     private fun taskPriorityLabel(priority: String): String = when (priority) {
         "high" -> L("High", "Tinggi", "高")
@@ -4527,15 +4490,15 @@ class MainActivity : Activity() {
     }
 
     private fun editSkill(skill: GroupSharedSkill, done: () -> Unit) {
-        val name = ui.input("Skill name", skill.name)
-        val desc = ui.input("Description (optional)", skill.description)
-        val content = ui.input("Skill content…", skill.content, multiline = true, minLines = 5)
+        val name = ui.input(L("Skill name", "Nama skill", "Skill 名称"), skill.name)
+        val desc = ui.input(L("Description (optional)", "Deskripsi (opsional)", "描述（可选）"), skill.description)
+        val content = ui.input(L("Skill content…", "Isi skill…", "Skill 内容…"), skill.content, multiline = true, minLines = 5)
         val box = ui.column(name, ui.spacer(10), desc, ui.spacer(10), content)
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
         val scroll = ScrollView(this).apply { addView(box) }
-        AlertDialog.Builder(this).setTitle("Skill").setView(scroll)
-            .setNegativeButton("Cancel") { _, _ -> done() }
-            .setPositiveButton("Save") { _, _ ->
+        AlertDialog.Builder(this).setTitle(L("Skill", "Skill", "Skill")).setView(scroll)
+            .setNegativeButton(L("Cancel", "Batal", "取消")) { _, _ -> done() }
+            .setPositiveButton(L("Save", "Simpan", "保存")) { _, _ ->
                 skill.name = name.text.toString().trim()
                 skill.description = desc.text.toString().trim()
                 skill.content = content.text.toString()

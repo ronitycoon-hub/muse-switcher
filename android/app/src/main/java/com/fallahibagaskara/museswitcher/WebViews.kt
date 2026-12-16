@@ -464,10 +464,10 @@ class WebViewManager(
                 }
             }
             val ms = System.currentTimeMillis() - start
-            "Proxy reachable \u00b7 $ms ms (HTTP $code)"
+            L("Proxy reachable \u00b7 $ms ms (HTTP $code)", "Proxy terjangkau \u00b7 $ms ms (HTTP $code)", "代理可达 \u00b7 $ms ms（HTTP $code）")
         } catch (e: Exception) {
             val ms = System.currentTimeMillis() - start
-            "Proxy unavailable (${e.message ?: e.javaClass.simpleName}, took $ms ms)"
+            L("Proxy unavailable (${e.message ?: e.javaClass.simpleName}, took $ms ms)", "Proxy tidak tersedia (${e.message ?: e.javaClass.simpleName}, $ms ms)", "代理不可用（${e.message ?: e.javaClass.simpleName}，耗时 $ms ms）")
         }
     }
 
@@ -600,8 +600,7 @@ class WebViewManager(
                 val key = effectiveProxyKey(account)
                 if (!prepareProxyFor(account)) {
                     toastOnMain(
-                        "This account's proxy could not be applied on this device, " +
-                            "so its page was not loaded. Check the proxy settings.")
+                        L("This account's proxy could not be applied on this device, so its page was not loaded. Check the proxy settings.", "Proxy akun ini tidak bisa diterapkan di perangkat ini, jadi halamannya tidak dimuat. Periksa pengaturan proxy.", "此账号的代理无法在本设备上应用，所以页面未加载。请检查代理设置。"))
                     existing.stopLoading()
                     return@launch
                 }
@@ -641,8 +640,7 @@ class WebViewManager(
                         view.loadUrl(MUSE_URL)
                     } else {
                         toastOnMain(
-                            "This account's proxy could not be applied on this device, " +
-                                "so its page was not loaded. Check the proxy settings.")
+                            L("This account's proxy could not be applied on this device, so its page was not loaded. Check the proxy settings.", "Proxy akun ini tidak bisa diterapkan di perangkat ini, jadi halamannya tidak dimuat. Periksa pengaturan proxy.", "此账号的代理无法在本设备上应用，所以页面未加载。请检查代理设置。"))
                     }
                 }
             }
@@ -758,20 +756,20 @@ class WebViewManager(
     private fun showSaveImageDialog(accountId: String, view: WebView, imageUrl: String) {
         try {
             AlertDialog.Builder(context)
-                .setTitle("Save image?")
-                .setMessage("Save this image to the gallery (Pictures/Muse Switcher)?")
-                .setPositiveButton("Save") { _, _ ->
+                .setTitle(L("Save image?", "Simpan gambar?", "保存图片？"))
+                .setMessage(L("Save this image to the gallery (Pictures/Muse Switcher)?", "Simpan gambar ini ke galeri (Pictures/Muse Switcher)?", "把这张图片保存到相册（Pictures/Muse Switcher）？"))
+                .setPositiveButton(L("Save", "Simpan", "保存")) { _, _ ->
                     startDownload(
                         accountId, view, imageUrl,
                         view.settings.userAgentString, null,
                         MIME_FOR_EXTENSION[extensionOf(Uri.parse(imageUrl).path)]
                     )
                 }
-                .setNegativeButton("Cancel", null)
+                .setNegativeButton(L("Cancel", "Batal", "取消"), null)
                 .show()
         } catch (e: Exception) {
             // Activity finishing / dialog refused: never crash on a hold.
-            toastOnMain("Could not show the save dialog")
+            toastOnMain(L("Could not show the save dialog", "Tidak bisa menampilkan dialog simpan", "无法显示保存对话框"))
         }
     }
 
@@ -786,7 +784,7 @@ class WebViewManager(
         fun toast(message: String) =
             Toast.makeText(context.applicationContext, message, Toast.LENGTH_LONG).show()
         if (url.isNullOrEmpty()) {
-            toast("Download failed: empty URL")
+            toast(L("Download failed: empty URL", "Unduhan gagal: URL kosong", "下载失败：URL 为空"))
             return
         }
         val uri = Uri.parse(url)
@@ -801,7 +799,7 @@ class WebViewManager(
             return
         }
         if (scheme != "http" && scheme != "https") {
-            toast("Download failed: unsupported link")
+            toast(L("Download failed: unsupported link", "Unduhan gagal: tautan tidak didukung", "下载失败：不支持的链接"))
             return
         }
         val (fileName, mime) = normalizedNameMime(
@@ -846,10 +844,10 @@ class WebViewManager(
             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             manager.enqueue(request)
             Log.d(NAV_TAG, "decision=download-started host=${uri.host ?: ""}")
-            toast("Downloading $fileName…")
+            toast(L("Downloading $fileName…", "Mengunduh $fileName…", "正在下载 $fileName…"))
         } catch (e: Exception) {
             Log.d(NAV_TAG, "decision=download-failed host=${uri.host ?: ""}")
-            toast("Download failed: ${e.message ?: "unknown error"}")
+            toast(L("Download failed: ${e.message ?: "unknown error"}", "Unduhan gagal: ${e.message ?: "kesalahan tidak diketahui"}", "下载失败：${e.message ?: "未知错误"}"))
         }
     }
 
@@ -891,7 +889,7 @@ class WebViewManager(
         )
         session.fileName = session.fallbackName
         synchronized(blobSessions) { blobSessions[session.token] = session }
-        toastOnMain("Downloading ${session.fileName} via this account's proxy\u2026")
+        toastOnMain(L("Downloading ${session.fileName} via this account's proxy\u2026", "Mengunduh ${session.fileName} lewat proxy akun ini\u2026", "正在通过此账号的代理下载 ${session.fileName}\u2026"))
         scope.launch(Dispatchers.IO) {
             try {
                 val headers = mutableMapOf<String, String>()
@@ -906,7 +904,7 @@ class WebViewManager(
                 try {
                     val code = connection.responseCode
                     if (code !in 200..299) {
-                        abortBlobSession(session, "Download failed: HTTP $code")
+                        abortBlobSession(session, L("Download failed: HTTP $code", "Unduhan gagal: HTTP $code", "下载失败：HTTP $code"))
                         return@launch
                     }
                     val opened = synchronized(session) {
@@ -915,7 +913,7 @@ class WebViewManager(
                     }
                     if (!opened) {
                         abortBlobSession(
-                            session, "Download failed: could not create ${session.fileName}")
+                            session, L("Download failed: could not create ${session.fileName}", "Unduhan gagal: tidak bisa membuat ${session.fileName}", "下载失败：无法创建 ${session.fileName}"))
                         return@launch
                     }
                     connection.inputStream.use { input ->
@@ -942,9 +940,9 @@ class WebViewManager(
                 abortBlobSession(
                     session,
                     if (e.message == "too large") {
-                        "File is too large to download in-app. Open the chat on desktop to save it."
+                        L("File is too large to download in-app. Open the chat on desktop to save it.", "File terlalu besar untuk diunduh di aplikasi. Buka chat di desktop untuk menyimpannya.", "文件太大，无法在应用内下载。在桌面端打开聊天保存它。")
                     } else {
-                        "Download failed via this account's proxy: " +
+                        L("Download failed via this account's proxy: ", "Unduhan gagal lewat proxy akun ini: ", "通过此账号代理下载失败：") +
                             (e.message ?: e.javaClass.simpleName)
                     })
             }
@@ -963,7 +961,7 @@ class WebViewManager(
         var mediaUri: Uri? = null
         var file: File? = null
         /** Where the finished file landed, for the Saved toast. */
-        var savedWhere: String = "in the Download folder"
+        var savedWhere: String = L("in the Download folder", "di folder Download", "在 Download 文件夹中")
         var begun: Boolean = false
         @Volatile var lastActivityAt: Long = System.currentTimeMillis()
     }
@@ -991,7 +989,7 @@ class WebViewManager(
         )
         synchronized(blobSessions) { blobSessions[session.token] = session }
         Log.d(NAV_TAG, "decision=blob-download-started")
-        toastOnMain("Downloading ${session.fallbackName}…")
+        toastOnMain(L("Downloading ${session.fallbackName}…", "Mengunduh ${session.fallbackName}…", "正在下载 ${session.fallbackName}…"))
         // Inactivity watchdog: a dead page must not leak a pending
         // MediaStore row or a half-written file forever.
         scope.launch {
@@ -1000,7 +998,7 @@ class WebViewManager(
                 val alive = synchronized(blobSessions) { blobSessions[session.token] === session }
                 if (!alive) break
                 if (System.currentTimeMillis() - session.lastActivityAt > BLOB_TIMEOUT_MS) {
-                    abortBlobSession(session, "Download timed out: ${session.fileName}")
+                    abortBlobSession(session, L("Download timed out: ${session.fileName}", "Unduhan kehabisan waktu: ${session.fileName}", "下载超时：${session.fileName}"))
                     break
                 }
             }
@@ -1171,9 +1169,9 @@ class WebViewManager(
                 else -> Environment.DIRECTORY_DOWNLOADS
             }
             session.savedWhere = when (directory) {
-                Environment.DIRECTORY_PICTURES -> "in the gallery (Pictures/Muse Switcher)"
-                Environment.DIRECTORY_MOVIES -> "in the gallery (Movies/Muse Switcher)"
-                else -> "in the Download folder"
+                Environment.DIRECTORY_PICTURES -> L("in the gallery (Pictures/Muse Switcher)", "di galeri (Pictures/Muse Switcher)", "在相册中（Pictures/Muse Switcher）")
+                Environment.DIRECTORY_MOVIES -> L("in the gallery (Movies/Muse Switcher)", "di galeri (Movies/Muse Switcher)", "在相册中（Movies/Muse Switcher）")
+                else -> L("in the Download folder", "di folder Download", "在 Download 文件夹中")
             }
             session.fileName = uniqueFileName(session.fileName) { candidate ->
                 try {
@@ -1239,7 +1237,7 @@ class WebViewManager(
                 if (session.begun) return false
                 if (totalBytes < 0 || totalBytes > BLOB_MAX_BYTES) {
                     abortBlobSession(session,
-                        "File is too large to download in-app. Open the chat on desktop to save it.")
+                        L("File is too large to download in-app. Open the chat on desktop to save it.", "File terlalu besar untuk diunduh di aplikasi. Buka chat di desktop untuk menyimpannya.", "文件太大，无法在应用内下载。在桌面端打开聊天保存它。"))
                     return false
                 }
                 // Prefer a real name from the page's download attribute
@@ -1257,7 +1255,7 @@ class WebViewManager(
                     openBlobOutput(session, mime)
                 } catch (e: Exception) { false }
                 if (!opened) {
-                    abortBlobSession(session, "Download failed: could not create ${session.fileName}")
+                    abortBlobSession(session, L("Download failed: could not create ${session.fileName}", "Unduhan gagal: tidak bisa membuat ${session.fileName}", "下载失败：无法创建 ${session.fileName}"))
                     return false
                 }
                 session.begun = true
@@ -1276,7 +1274,7 @@ class WebViewManager(
                     val bytes = Base64.decode(base64, Base64.DEFAULT)
                     if (session.writtenBytes + bytes.size > BLOB_MAX_BYTES) {
                         abortBlobSession(session,
-                            "File is too large to download in-app. Open the chat on desktop to save it.")
+                            L("File is too large to download in-app. Open the chat on desktop to save it.", "File terlalu besar untuk diunduh di aplikasi. Buka chat di desktop untuk menyimpannya.", "文件太大，无法在应用内下载。在桌面端打开聊天保存它。"))
                         return false
                     }
                     out.write(bytes)
@@ -1284,7 +1282,7 @@ class WebViewManager(
                     session.lastActivityAt = System.currentTimeMillis()
                     true
                 } catch (e: Exception) {
-                    abortBlobSession(session, "Download failed: ${session.fileName}")
+                    abortBlobSession(session, L("Download failed: ${session.fileName}", "Unduhan gagal: ${session.fileName}", "下载失败：${session.fileName}"))
                     false
                 }
             }
@@ -1296,15 +1294,14 @@ class WebViewManager(
             synchronized(session) {
                 if (session.totalBytes >= 0 && session.writtenBytes != session.totalBytes) {
                     abortBlobSession(session,
-                        "Download incomplete: ${session.fileName} " +
-                            "(${session.writtenBytes} of ${session.totalBytes} bytes)")
+                        L("Download incomplete: ${session.fileName} (${session.writtenBytes} of ${session.totalBytes} bytes)", "Unduhan tidak lengkap: ${session.fileName} (${session.writtenBytes} dari ${session.totalBytes} byte)", "下载不完整：${session.fileName}（${session.writtenBytes} / ${session.totalBytes} 字节）"))
                     return
                 }
                 try {
                     session.output?.flush()
                     session.output?.close()
                 } catch (e: Exception) {
-                    abortBlobSession(session, "Download failed: ${session.fileName}")
+                    abortBlobSession(session, L("Download failed: ${session.fileName}", "Unduhan gagal: ${session.fileName}", "下载失败：${session.fileName}"))
                     return
                 }
                 session.output = null
@@ -1319,8 +1316,8 @@ class WebViewManager(
                 synchronized(blobSessions) { blobSessions.remove(session.token) }
                 Log.d(NAV_TAG, "decision=blob-download-finished bytes=${session.writtenBytes}")
                 val where = if (session.mediaUri != null) session.savedWhere
-                    else "in Files \u203a Android/data \u203a Muse Switcher \u203a Download"
-                toastOnMain("Saved ${session.fileName} $where")
+                    else L("in Files \u203a Android/data \u203a Muse Switcher \u203a Download", "di Files \u203a Android/data \u203a Muse Switcher \u203a Download", "在 Files \u203a Android/data \u203a Muse Switcher \u203a Download 中")
+                toastOnMain(L("Saved ${session.fileName} $where", "Tersimpan ${session.fileName} $where", "已保存 ${session.fileName} $where"))
             }
         }
 
@@ -1328,7 +1325,7 @@ class WebViewManager(
         fun fail(token: String?, message: String?) {
             val session = synchronized(blobSessions) { blobSessions[token] } ?: return
             abortBlobSession(session,
-                message?.take(300)?.ifEmpty { null } ?: "Download failed: ${session.fileName}")
+                message?.take(300)?.ifEmpty { null } ?: L("Download failed: ${session.fileName}", "Unduhan gagal: ${session.fileName}", "下载失败：${session.fileName}"))
         }
     }
 
@@ -1430,9 +1427,9 @@ class WebViewManager(
 
     data class ImportReport(val accepted: Int, val rejected: List<String>, val expired: List<String>) {
         fun summary(): String {
-            val bits = mutableListOf("$accepted cookies accepted")
-            if (expired.isNotEmpty()) bits.add("${expired.size} already expired (${expired.joinToString(", ")})")
-            if (rejected.isNotEmpty()) bits.add("${rejected.size} rejected by WebView (${rejected.joinToString(", ")})")
+            val bits = mutableListOf(L("$accepted cookies accepted", "$accepted cookie diterima", "$accepted 个 Cookie 被接受"))
+            if (expired.isNotEmpty()) bits.add(L("${expired.size} already expired (${expired.joinToString(", ")})", "${expired.size} sudah kedaluwarsa (${expired.joinToString(", ")})", "${expired.size} 个已过期（${expired.joinToString(", ")}）"))
+            if (rejected.isNotEmpty()) bits.add(L("${rejected.size} rejected by WebView (${rejected.joinToString(", ")})", "${rejected.size} ditolak WebView (${rejected.joinToString(", ")})", "${rejected.size} 个被 WebView 拒绝（${rejected.joinToString(", ")}）"))
             return bits.joinToString("; ") + "."
         }
     }

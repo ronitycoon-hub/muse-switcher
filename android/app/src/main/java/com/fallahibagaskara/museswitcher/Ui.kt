@@ -61,14 +61,14 @@ class Ui(val activity: Activity) {
      *  AppTheme.relativeText (RelativeDateTimeFormatter, short style). */
     fun relativeTime(millis: Long): String {
         val diff = System.currentTimeMillis() - millis
-        if (diff < 60_000) return "just now"
+        if (diff < 60_000) return L("just now", "baru saja", "刚刚")
         val min = diff / 60_000
-        if (min < 60) return "$min min ago"
+        if (min < 60) return L("$min min ago", "$min mnt lalu", "$min 分钟前")
         val hr = min / 60
-        if (hr < 24) return "$hr hr ago"
+        if (hr < 24) return L("$hr hr ago", "$hr jam lalu", "$hr 小时前")
         val days = hr / 24
-        if (days == 1L) return "yesterday"
-        return "$days days ago"
+        if (days == 1L) return L("yesterday", "kemarin", "昨天")
+        return L("$days days ago", "$days hari lalu", "$days 天前")
     }
 
     fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()

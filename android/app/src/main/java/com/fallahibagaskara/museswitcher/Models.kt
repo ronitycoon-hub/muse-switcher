@@ -116,7 +116,7 @@ data class MuseAccount(
 ) {
     /** Badge wording for the account card. */
     val autoApproveModeLabel: String
-        get() = if (!autoApprove) "OFF" else if (autoApproveFull) "Full" else "Filtered"
+        get() = if (!autoApprove) L("OFF", "MATI", "关闭") else if (autoApproveFull) "Full" else "Filtered"
 
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -204,8 +204,8 @@ data class AccountProxySettings(
 
     /** Card indicator, desktop badge wording; never credentials. */
     val badgeText: String
-        get() = if (enabled) "Dedicated proxy \u00b7 ${type.label} $host:$port"
-        else "Proxy off \u00b7 ${type.label} $host:$port"
+        get() = if (enabled) L("Dedicated proxy \u00b7 ${type.label} $host:$port", "Proxy khusus \u00b7 ${type.label} $host:$port", "专用代理 \u00b7 ${type.label} $host:$port")
+        else L("Proxy off \u00b7 ${type.label} $host:$port", "Proxy mati \u00b7 ${type.label} $host:$port", "代理已关闭 \u00b7 ${type.label} $host:$port")
 
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -238,16 +238,16 @@ object ProxyLogic {
     fun validate(host: String, port: Int, username: String?): String? {
         val h = host.trim()
         if (h.isEmpty()) {
-            return "Enter the proxy host \u2014 the address your provider gave you, like gate.example.com or 203.0.113.10."
+            return L("Enter the proxy host \u2014 the address your provider gave you, like gate.example.com or 203.0.113.10.", "Isi host proxy \u2014 alamat yang diberikan provider kamu, seperti gate.example.com atau 203.0.113.10.", "请输入代理主机\u2014\u2014服务商给你的地址，如 gate.example.com 或 203.0.113.10。")
         }
         if (!isValidHost(h)) {
-            return "\"$h\" does not look like a host. Use only the address, without http://, a port, or a path \u2014 for example gate.example.com."
+            return L("\"$h\" does not look like a host. Use only the address, without http://, a port, or a path \u2014 for example gate.example.com.", "\"$h\" tidak terlihat seperti host. Pakai alamatnya saja, tanpa http://, port, atau path \u2014 misalnya gate.example.com.", "\"$h\" 不像主机。只填地址，不要 http://、端口或路径\u2014\u2014例如 gate.example.com。")
         }
         if (port !in 1..65535) {
-            return "The port must be a number between 1 and 65535, like 8080 or 1080."
+            return L("The port must be a number between 1 and 65535, like 8080 or 1080.", "Port harus angka antara 1 dan 65535, seperti 8080 atau 1080.", "端口必须是 1 到 65535 之间的数字，如 8080 或 1080。")
         }
         if (username != null && username.any { it.isWhitespace() }) {
-            return "The username cannot contain spaces. Copy it exactly as your provider gave it."
+            return L("The username cannot contain spaces. Copy it exactly as your provider gave it.", "Username tidak boleh mengandung spasi. Salin persis seperti yang diberikan provider kamu.", "用户名不能包含空格。请按服务商给的原样复制。")
         }
         return null
     }
@@ -458,10 +458,22 @@ data class QuotaSnapshot(
 
 // ---- Group chat models (iOS GroupChatModels.swift) ----
 
-enum class GroupChatStatus(val label: String) {
-    QUEUED("Queued"), PREPARING("Preparing"), SENDING("Sending"),
-    WAITING("Waiting for reply"), DONE("Done"), FAILED("Failed"),
-    NEEDS_LOGIN("Needs sign-in"), TIMED_OUT("Timed out"), CANCELLED("Cancelled");
+enum class GroupChatStatus {
+    QUEUED, PREPARING, SENDING, WAITING, DONE, FAILED,
+    NEEDS_LOGIN, TIMED_OUT, CANCELLED;
+
+    val label: String
+        get() = when (this) {
+            QUEUED -> L("Queued", "Antre", "排队中")
+            PREPARING -> L("Preparing", "Menyiapkan", "准备中")
+            SENDING -> L("Sending", "Mengirim", "发送中")
+            WAITING -> L("Waiting for reply", "Nunggu balasan", "等待回复")
+            DONE -> L("Done", "Selesai", "已完成")
+            FAILED -> L("Failed", "Gagal", "失败")
+            NEEDS_LOGIN -> L("Needs sign-in", "Perlu masuk", "需要登录")
+            TIMED_OUT -> L("Timed out", "Kedaluwarsa", "超时")
+            CANCELLED -> L("Cancelled", "Batal", "已取消")
+        }
 
     val isTerminal: Boolean
         get() = this == DONE || this == FAILED || this == NEEDS_LOGIN ||
@@ -473,14 +485,22 @@ enum class GroupChatStatus(val label: String) {
     }
 }
 
-enum class GroupWorkflowMode(val raw: String, val label: String) {
-    PARALLEL("parallel", "Parallel"),
-    REVIEW("review", "Review"),
-    A2A_RELAY("a2a_relay", "A2A relay"),
+enum class GroupWorkflowMode(val raw: String) {
+    PARALLEL("parallel"),
+    REVIEW("review"),
+    A2A_RELAY("a2a_relay"),
     // Team chat room (desktop workflowMode "room"): one shared room,
     // an orchestrator, mention routing, and a task board. A room is a
     // GroupChatGroup with this mode, exactly like the desktop store.
-    ROOM("room", "Room");
+    ROOM("room");
+
+    val label: String
+        get() = when (this) {
+            PARALLEL -> "Parallel"
+            REVIEW -> "Review"
+            A2A_RELAY -> "A2A relay"
+            ROOM -> L("Room", "Ruang", "房间")
+        }
 
     companion object {
         fun of(s: String): GroupWorkflowMode =
@@ -874,7 +894,7 @@ class AppStore(context: Context) {
         for (g in groups) for (m in g.messages) {
             if (!m.isUser && !m.status.isTerminal) {
                 m.status = GroupChatStatus.FAILED
-                m.error = "The app closed while this round was running. The prompt may already have been sent — open the account to check the chat."
+                m.error = L("The app closed while this round was running. The prompt may already have been sent — open the account to check the chat.", "Aplikasi ditutup saat ronde ini jalan. Prompt mungkin sudah terkirim — buka akunnya untuk memeriksa chat.", "应用在这一轮运行期间关闭。提示词可能已经发送——打开账号查看聊天。")
                 repaired = true
             }
         }
