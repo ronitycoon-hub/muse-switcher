@@ -83,6 +83,7 @@ class MainActivity : Activity() {
         data class Proxy(val id: String) : Screen()
         object Groups : Screen()
         object Teams : Screen()
+        object Help : Screen()
         data class Account(val id: String) : Screen()
         data class Thread(val groupId: String) : Screen()
         data class GroupSettings(val groupId: String?) : Screen() // null = new
@@ -362,6 +363,7 @@ class MainActivity : Activity() {
             }
             is Screen.Thread -> show(Screen.Groups)
             Screen.Teams -> show(Screen.Dashboard)
+            Screen.Help -> show(Screen.Dashboard)
             is Screen.TeamThread -> show(Screen.Teams)
             is Screen.TaskBoard -> show(Screen.TeamThread(s.groupId))
             is Screen.TeamSettings ->
@@ -463,6 +465,7 @@ class MainActivity : Activity() {
             is Screen.Proxy -> proxyScreen(s.id)
             Screen.Groups -> groupsScreen()
             Screen.Teams -> teamsScreen()
+            Screen.Help -> helpScreen()
             is Screen.TeamThread -> teamThreadScreen(s.groupId)
             is Screen.TeamSettings -> teamSettingsScreen(s.groupId)
             is Screen.TaskBoard -> taskBoardScreen(s.groupId)
@@ -606,7 +609,7 @@ class MainActivity : Activity() {
         val hostLabel = ui.label("Sign in", 16f, ui.text, true)
         popupHostLabel = hostLabel
         bar.addView(hostLabel, ui.lp(0, weight = 1f))
-        bar.addView(ui.button("Close") { webViews.closePopup(accountId) }, ui.lp(ui.wrap))
+        bar.addView(ui.button(L("Close", "Tutup", "关闭")) { webViews.closePopup(accountId) }, ui.lp(ui.wrap))
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -636,7 +639,7 @@ class MainActivity : Activity() {
 
     private fun confirm(title: String, message: String, action: String, onYes: () -> Unit) {
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
             .setPositiveButton(action) { _, _ -> onYes() }
             .show()
     }
@@ -644,7 +647,7 @@ class MainActivity : Activity() {
     private fun header(title: String, back: (() -> Unit)? = null): View {
         val row = ui.row()
         if (back != null) {
-            row.addView(ui.button("‹ Back") { back() }, ui.lp(ui.wrap, end = 10))
+            row.addView(ui.button(L("‹ Back", "‹ Kembali", "‹ 返回")) { back() }, ui.lp(ui.wrap, end = 10))
         }
         row.addView(ui.title(title, 21f), ui.lp(0, weight = 1f))
         return row
@@ -738,12 +741,12 @@ class MainActivity : Activity() {
 
         // ---- Group Chats card (iOS DashboardView.groupChatsCard) ----
         // Static full-width card under Check for updates.
-        groupChatsInner.addView(ui.label("Group Chats", 17f, ui.text, true))
+        groupChatsInner.addView(ui.label(L("Group Chats", "Chat grup", "群聊"), 17f, ui.text, true))
         groupChatsInner.addView(ui.spacer(12))
         val gcRow = ui.row()
         gcRow.addView(ui.gradientTile("👥", 52, 22f))
         gcRow.addView(
-            ui.mutedLabel("Your groups, with @mentions, roles, review and A2A relay.", 15f),
+            ui.mutedLabel(L("Your groups, with @mentions, roles, review and A2A relay.", "Grup kamu, dengan @mention, peran, review, dan A2A relay.", "你的群组，支持 @提及、角色、评审和 A2A 接力。"), 15f),
             ui.lp(0, weight = 1f, start = 14))
         gcRow.addView(ui.label("›", 22f, ui.muted))
         groupChatsInner.addView(gcRow)
@@ -754,7 +757,7 @@ class MainActivity : Activity() {
             empty.gravity = Gravity.CENTER_HORIZONTAL
             empty.addView(ui.gradientTile("👥", 84, 34f, 42))
             empty.addView(ui.spacer(16))
-            empty.addView(ui.label("No accounts yet", 20f, ui.text, true))
+            empty.addView(ui.label(L("No accounts yet", "Belum ada akun", "还没有账号"), 20f, ui.text, true))
             empty.addView(ui.spacer(6))
             val desc = ui.mutedLabel(
                 "Add your first Muse account and switch between accounts without logging in again. " +
@@ -762,9 +765,9 @@ class MainActivity : Activity() {
             desc.gravity = Gravity.CENTER
             empty.addView(desc)
             empty.addView(ui.spacer(16))
-            empty.addView(ui.button("+ Add account", primary = true) { show(Screen.AddAccount) }, ui.lp(ui.match))
+            empty.addView(ui.button(L("+ Add account", "+ Tambah akun", "+ 添加账号"), primary = true) { show(Screen.AddAccount) }, ui.lp(ui.match))
             empty.addView(ui.spacer(8))
-            empty.addView(ui.textButton("Import a backup instead") { pickImportFile() })
+            empty.addView(ui.textButton(L("Import a backup instead", "Impor cadangan saja", "改为导入备份")) { pickImportFile() })
             col.addView(ui.cardView(empty))
             col.addView(ui.spacer(24))
         } else {
@@ -796,11 +799,11 @@ class MainActivity : Activity() {
                 val r = ui.row()
                 r.addView(ui.ghostCircle("⚡", 36, 16f))
                 val bestCol = ui.column()
-                bestCol.addView(ui.whiteLabel("Most quota left", 12f, alpha = 217, bold = true))
+                bestCol.addView(ui.whiteLabel(L("Most quota left", "Kuota tersisa terbanyak", "剩余额度最多"), 12f, alpha = 217, bold = true))
                 bestCol.addView(ui.spacer(1))
                 bestCol.addView(ui.whiteLabel("${best.first.name} — ${best.second}% left", 17f, bold = true))
                 r.addView(bestCol, ui.lp(0, weight = 1f, start = 12))
-                r.addView(ui.whitePillButton("Open") { show(Screen.Account(best.first.id)) })
+                r.addView(ui.whitePillButton(L("Open", "Buka", "打开")) { show(Screen.Account(best.first.id)) })
                 heroInner.addView(r)
             } else {
                 val r = ui.row()
@@ -854,7 +857,7 @@ class MainActivity : Activity() {
             val n = store.accounts.size
             // ---- Accounts header (iOS DashboardView.accountsSection) ----
             val accHead = ui.row()
-            accHead.addView(ui.label("Accounts", 17f, ui.text, true))
+            accHead.addView(ui.label(L("Accounts", "Akun", "账号"), 17f, ui.text, true))
             val accountsCountPill = ui.countPill("$n")
             accHead.addView(accountsCountPill, ui.lp(ui.wrap, start = 8))
             // Height must be an explicit 0, never WRAP_CONTENT: spacer() is a
@@ -867,7 +870,7 @@ class MainActivity : Activity() {
             // accounts the content exceeded the viewport, no remeasure
             // happened, and the cards appeared — the reported bug.
             accHead.addView(ui.spacer(0), ui.lp(0, 0, weight = 1f))
-            accHead.addView(ui.textButton("Manage") { manageSelected.clear(); show(Screen.Manage) })
+            accHead.addView(ui.textButton(L("Manage", "Kelola", "管理")) { manageSelected.clear(); show(Screen.Manage) })
             col.addView(accHead)
             col.addView(ui.spacer(12))
 
@@ -918,7 +921,7 @@ class MainActivity : Activity() {
                 accountsCarousel.post { accountsCarousel.scrollTo(0, 0) }
             }
             val searchRow = ui.row()
-            val searchInput = ui.input("Search accounts by name or email", accountSearchQuery)
+            val searchInput = ui.input(L("Search accounts by name or email", "Cari akun berdasarkan nama atau email", "按名称或邮箱搜索账号"), accountSearchQuery)
             searchInput.imeOptions = EditorInfo.IME_ACTION_SEARCH
             searchInput.setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -954,7 +957,7 @@ class MainActivity : Activity() {
                 val names = ui.column()
                 names.addView(ui.label(acc.name, 17f, ui.text, true))
                 names.addView(ui.mutedLabel(
-                    acc.email ?: if (acc.cookies.isNotEmpty()) "Logged in" else "Not logged in", 15f))
+                    acc.email ?: if (acc.cookies.isNotEmpty()) L("Logged in", "Sudah masuk", "已登录") else L("Not logged in", "Belum masuk", "未登录"), 15f))
                 acc.proxy?.let { proxy ->
                     names.addView(ui.spacer(4))
                     names.addView(ui.badge(proxy.badgeText, proxy.enabled),
@@ -996,7 +999,7 @@ class MainActivity : Activity() {
 
         // ---- Auto-approve audit (populated here, attached last) ----
         val aaInner = autoApproveInner
-        aaInner.addView(ui.label("Auto-approve", 17f, ui.text, true))
+        aaInner.addView(ui.label(L("Auto-approve", "Auto-approve", "自动批准"), 17f, ui.text, true))
         aaInner.addView(ui.spacer(12))
         aaInner.addView(ui.mutedLabel(
             "Off by default, per account (Manage accounts): Filtered clicks one-time “Allow” " +
@@ -1047,13 +1050,13 @@ class MainActivity : Activity() {
         // ---- Backup (iOS DashboardView.backupSection; Android's dialog covers export + import) ----
         // Static full-width card above Auto-approve.
         val bkInner = backupInner
-        bkInner.addView(ui.label("Backup", 17f, ui.text, true))
+        bkInner.addView(ui.label(L("Backup", "Cadangan", "备份"), 17f, ui.text, true))
         bkInner.addView(ui.spacer(12))
         val bkRow = ui.row()
         bkRow.addView(ui.colorTile("⇪", "#007AFF", 36, 18f, 9))
         val bkCol = ui.column()
-        bkCol.addView(ui.label("Export / Import backup", 15f, ui.text, true))
-        bkCol.addView(ui.mutedLabel("Plain cookies backup (JSON)", 12f))
+        bkCol.addView(ui.label(L("Export / Import backup", "Ekspor / Impor cadangan", "导出 / 导入备份"), 15f, ui.text, true))
+        bkCol.addView(ui.mutedLabel(L("Plain cookies backup (JSON)", "Cadangan cookie polos (JSON)", "明文 Cookie 备份（JSON）"), 12f))
         bkRow.addView(bkCol, ui.lp(0, weight = 1f, start = 12))
         bkRow.addView(ui.label("›", 22f, ui.muted))
         bkInner.addView(bkRow)
@@ -1068,6 +1071,40 @@ class MainActivity : Activity() {
         col.addView(ui.cardView(backupInner) { backupMenu() })
         col.addView(ui.spacer(24))
         col.addView(ui.cardView(autoApproveInner))
+
+        col.addView(ui.spacer(24))
+        val langInner = ui.column()
+        langInner.addView(ui.label(
+            L("Language", "Bahasa", "语言"), 17f, ui.text, true))
+        langInner.addView(ui.spacer(6))
+        langInner.addView(ui.mutedLabel(L(
+            "Follows the system by default. English, Bahasa Indonesia, and Simplified Chinese switch immediately.",
+            "Ikuti sistem secara bawaan. English, Bahasa Indonesia, dan 简体中文 berganti langsung.",
+            "默认跟随系统。English、Bahasa Indonesia 和简体中文立即切换。"), 13f))
+        langInner.addView(ui.spacer(10))
+        val langRow = ui.row()
+        val langOptions = listOf(
+            "auto" to L("Auto (System)", "Ikuti sistem", "跟随系统"),
+            Lang.EN to "English",
+            Lang.ID to "Bahasa Indonesia",
+            Lang.ZH to "简体中文"
+        )
+        for ((value, label) in langOptions) {
+            langRow.addView(ui.chip(label, Lang.pref(this) == value) {
+                Lang.set(this, value)
+                show(Screen.Dashboard)
+            }, ui.lp(ui.wrap, end = 6))
+        }
+        langInner.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(langRow)
+        })
+        langInner.addView(ui.spacer(12))
+        langInner.addView(ui.button(
+            L("Help", "Bantuan", "帮助"), primary = true) {
+            show(Screen.Help)
+        }, ui.lp(ui.match))
+        col.addView(ui.cardView(langInner))
 
         col.addView(ui.spacer(12))
         col.addView(ui.mutedLabel(
@@ -1135,7 +1172,7 @@ class MainActivity : Activity() {
      * cards row: this one never moves sideways.
      */
     private fun addUpdatesSection(col: LinearLayout) {
-        col.addView(ui.label("Updates", 17f, ui.text, true))
+        col.addView(ui.label(L("Updates", "Pembaruan", "更新"), 17f, ui.text, true))
         col.addView(ui.spacer(8))
         col.addView(updateCheckCard())
     }
@@ -1156,7 +1193,7 @@ class MainActivity : Activity() {
         val row = ui.row()
         row.addView(ui.colorTile("↻", "#34C759", 36, 18f, 9))
         val textCol = ui.column()
-        textCol.addView(ui.label("Check for updates", 15f, ui.text, true))
+        textCol.addView(ui.label(L("Check for updates", "Cek pembaruan", "检查更新"), 15f, ui.text, true))
         textCol.addView(ui.mutedLabel(
             "Installed version v${currentVersion ?: "?"}", 12f))
         row.addView(textCol, ui.lp(0, weight = 1f, start = 12))
@@ -1694,7 +1731,7 @@ class MainActivity : Activity() {
         }.toTypedArray()
         AlertDialog.Builder(this).setTitle("Switch account")
             .setItems(names) { _, which -> show(Screen.Account(store.accounts[which].id)) }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null).show()
     }
 
     // ---- Add account ----
@@ -1944,7 +1981,7 @@ class MainActivity : Activity() {
                 refreshAutoApproveWatch()
                 show(Screen.Manage)
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
             .show()
     }
 
@@ -1963,7 +2000,7 @@ class MainActivity : Activity() {
         val box = ui.column(input, ui.spacer(10), email)
         box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
         AlertDialog.Builder(this).setTitle("Rename account").setView(box)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
             .setPositiveButton("Save") { _, _ ->
                 val n = input.text.toString().trim()
                 if (n.isNotEmpty()) {
@@ -2246,7 +2283,7 @@ class MainActivity : Activity() {
             .setMessage("The same format as the Mac and iOS apps. Treat the file like a password: whoever holds it is logged in. Proxy settings and passwords are not included.")
             .setPositiveButton("Export all") { _, _ -> exportBackup() }
             .setNeutralButton("Import file…") { _, _ -> pickImportFile() }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null).show()
     }
 
     private fun exportBackup() {
@@ -2309,7 +2346,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle("Name this account")
             .setMessage("${cookies.size} cookies found in the file.")
             .setView(box)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
             .setPositiveButton("Import") { _, _ ->
                 val n = input.text.toString().trim()
                 if (n.isEmpty() || store.accounts.any { it.name.equals(n, true) }) {
@@ -2525,17 +2562,17 @@ class MainActivity : Activity() {
 
     private fun groupsScreen(): View {
         val col = ui.column()
-        col.addView(header("Group chats") { show(Screen.Dashboard) })
+        col.addView(header(L("Group chats", "Chat grup", "群聊")) { show(Screen.Dashboard) })
         col.addView(ui.spacer(8))
         col.addView(ui.mutedLabel("One prompt to several accounts, answers side by side. Prompts go into each account's chat that is already open, like the Mac app — a group does not start new muse.ai chats. At most ${GroupEngine.MAX_CONCURRENT} accounts run at once; the rest queue."))
         col.addView(ui.spacer(14))
-        col.addView(ui.button("+ New group", primary = true) {
+        col.addView(ui.button(L("+ New group", "+ Grup baru", "+ 新建群聊"), primary = true) {
             if (store.accounts.isEmpty()) toast("Add at least one account first.")
             else show(Screen.GroupSettings(null))
         })
         col.addView(ui.spacer(16))
         val groupChats = store.groups.filter { !it.isTeam }
-        if (groupChats.isEmpty()) col.addView(ui.mutedLabel("No groups yet."))
+        if (groupChats.isEmpty()) col.addView(ui.mutedLabel(L("No groups yet.", "Belum ada grup.", "还没有群组。")))
         for (group in groupChats) {
             val inner = ui.column()
             val r = ui.row()
@@ -2574,7 +2611,7 @@ class MainActivity : Activity() {
         titles.addView(ui.mutedLabel(
             "${group.workflowMode.label} · ${group.members.count { store.account(it.accountId) != null }} members · max ${GroupEngine.MAX_CONCURRENT} at once", 11f))
         bar.addView(titles, ui.lp(0, weight = 1f))
-        bar.addView(ui.button("Settings") { show(Screen.GroupSettings(groupId)) }, ui.lp(ui.wrap))
+        bar.addView(ui.button(L("Settings", "Pengaturan", "设置")) { show(Screen.GroupSettings(groupId)) }, ui.lp(ui.wrap))
         col.addView(bar)
 
         val messages = ui.column()
@@ -2647,10 +2684,10 @@ class MainActivity : Activity() {
         threadActions?.let { actions ->
             actions.removeAllViews()
             if (engine.isRunning) {
-                actions.addView(ui.button("Cancel round", dangerBtn = true) { engine.cancel() },
+                actions.addView(ui.button(L("Cancel round", "Batalkan ronde", "取消回合"), dangerBtn = true) { engine.cancel() },
                     ui.lp(0, weight = 1f))
             } else {
-                actions.addView(ui.button("Send", primary = true) {
+                actions.addView(ui.button(L("Send", "Kirim", "发送"), primary = true) {
                     val text = threadComposer?.text?.toString() ?: ""
                     val refusal = engine.send(groupId, text, chipTargets.toList(), chipAuto)
                     if (refusal != null) alert("Not sent", refusal)
@@ -2715,10 +2752,10 @@ class MainActivity : Activity() {
             wrapCol.addView(card)
             wrapCol.addView(ui.spacer(6))
             val r2 = ui.row()
-            r2.addView(ui.button("Retry") {
+            r2.addView(ui.button(L("Retry", "Coba lagi", "重试")) {
                 engine.retry(groupId, m.id)?.let { alert("Not retried", it) }
             }, ui.lp(0, weight = 1f, end = 8))
-            r2.addView(ui.button("Open account") {
+            r2.addView(ui.button(L("Open account", "Buka akun", "打开账号")) {
                 m.accountId?.let { if (store.account(it) != null) show(Screen.Account(it)) }
             }, ui.lp(0, weight = 1f))
             wrapCol.addView(r2)
@@ -2770,14 +2807,14 @@ class MainActivity : Activity() {
         val existing = groupId?.let { store.group(it) }
         val group = existing ?: GroupChatGroup()
         val col = ui.column()
-        col.addView(header(if (existing == null) "New group" else "Group settings") {
+        col.addView(header(if (existing == null) L("New group", "Grup baru", "新建群聊") else L("Group settings", "Pengaturan grup", "群组设置")) {
             if (existing != null) show(Screen.Thread(group.id)) else show(Screen.Groups)
         })
         col.addView(ui.spacer(14))
-        val nameInput = ui.input("Group name", group.name)
+        val nameInput = ui.input(L("Group name", "Nama grup", "群组名称"), group.name)
         col.addView(nameInput)
         col.addView(ui.spacer(18))
-        col.addView(ui.label("Workflow", 16f, ui.text, true))
+        col.addView(ui.label(L("Workflow", "Workflow", "工作模式"), 16f, ui.text, true))
         col.addView(ui.spacer(6))
         col.addView(ui.mutedLabel("Parallel: everyone answers the same prompt. Review: draft, cross-review, final synthesis. A2A relay: members can hand off to each other by @mention."))
         col.addView(ui.spacer(8))
@@ -2807,7 +2844,7 @@ class MainActivity : Activity() {
         col.addView(hopRow)
 
         col.addView(ui.spacer(18))
-        col.addView(ui.label("Members", 16f, ui.text, true))
+        col.addView(ui.label(L("Members", "Anggota", "成员"), 16f, ui.text, true))
         col.addView(ui.mutedLabel("No upper limit — but every member is a full desktop muse.ai, run in waves of ${GroupEngine.MAX_CONCURRENT}, and every account spends its own quota. Two to five is the sweet spot on a phone.", 12f))
         col.addView(ui.spacer(8))
         val memberBoxes = mutableListOf<Triple<MuseAccount, android.widget.CheckBox, EditText>>()
@@ -2822,7 +2859,7 @@ class MainActivity : Activity() {
         }
 
         col.addView(ui.spacer(10))
-        col.addView(ui.label("Shared context", 16f, ui.text, true))
+        col.addView(ui.label(L("Shared context", "Konteks bersama", "共享上下文"), 16f, ui.text, true))
         col.addView(ui.mutedLabel("Sent with a member's first turn (and again when it changes). Up to 8000 characters.", 12f))
         col.addView(ui.spacer(8))
         val contextInput = ui.input("What this group should know…", group.sharedContext,
@@ -2830,7 +2867,7 @@ class MainActivity : Activity() {
         col.addView(contextInput)
 
         col.addView(ui.spacer(18))
-        col.addView(ui.label("Skills (this group)", 16f, ui.text, true))
+        col.addView(ui.label(L("Skills (this group)", "Skill (grup ini)", "Skill（本群）"), 16f, ui.text, true))
         col.addView(ui.mutedLabel("Manual snippets shared with the group, like iOS — there is no skill library on the phone yet.", 12f))
         col.addView(ui.spacer(8))
         val skillsCol = ui.column()
@@ -2842,7 +2879,7 @@ class MainActivity : Activity() {
                 val box = ui.check(skill.name.ifEmpty { "Skill" }, skill.enabled)
                 box.setOnCheckedChangeListener { _, checked -> skill.enabled = checked }
                 r.addView(box, ui.lp(0, weight = 1f))
-                r.addView(ui.button("Edit") { editSkill(skill) { drawSkills() } }, ui.lp(ui.wrap, end = 6))
+                r.addView(ui.button(L("Edit", "Edit", "编辑")) { editSkill(skill) { drawSkills() } }, ui.lp(ui.wrap, end = 6))
                 r.addView(ui.button("✕", dangerBtn = true) {
                     group.skills.remove(skill); drawSkills()
                 }, ui.lp(ui.wrap))
@@ -2853,7 +2890,7 @@ class MainActivity : Activity() {
         }
         drawSkills()
         col.addView(ui.spacer(6))
-        col.addView(ui.button("+ Add skill") {
+        col.addView(ui.button(L("+ Add skill", "+ Tambah skill", "+ 添加 Skill")) {
             val skill = GroupSharedSkill()
             editSkill(skill) {
                 if (skill.name.isNotEmpty() || skill.content.isNotEmpty()) group.skills.add(skill)
@@ -2862,7 +2899,7 @@ class MainActivity : Activity() {
         })
 
         col.addView(ui.spacer(22))
-        col.addView(ui.button(if (existing == null) "Create group" else "Save", primary = true) {
+        col.addView(ui.button(if (existing == null) L("Create group", "Buat grup", "创建群聊") else L("Save", "Simpan", "保存"), primary = true) {
             val members = memberBoxes.filter { it.second.isChecked }.map {
                 GroupChatMember(it.first.id, it.third.text.toString().trim().ifEmpty { null })
             }
@@ -2902,7 +2939,7 @@ class MainActivity : Activity() {
                 }
             })
             col.addView(ui.spacer(10))
-            col.addView(ui.button("Delete group", dangerBtn = true) {
+            col.addView(ui.button(L("Delete group", "Hapus grup", "删除群聊"), dangerBtn = true) {
                 confirm("Delete “${group.name}”?",
                     "The group and its whole message history (${group.messages.size} message(s)), shared context and skills are removed from this phone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.",
                     "Delete") {
@@ -2910,6 +2947,59 @@ class MainActivity : Activity() {
                     show(Screen.Groups)
                 }
             })
+        }
+        val page = ui.column(col)
+        page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
+        return ui.scroll(page)
+    }
+
+
+    // ---- Help: expandable cards, three languages ----
+
+    private val openHelpSections = mutableSetOf<String>()
+
+    private fun helpScreen(): View {
+        val col = ui.column()
+        col.addView(header(L("Help", "Bantuan", "帮助")) {
+            show(Screen.Dashboard)
+        })
+        col.addView(ui.spacer(8))
+        col.addView(ui.mutedLabel(L(
+            "Everything in the app, page by page. Open a card to read more.",
+            "Semua isi aplikasi, halaman per halaman. Buka card-nya buat membaca lebih lanjut.",
+            "应用里的全部功能，按页面逐一说明。打开卡片查看详情。")))
+        col.addView(ui.spacer(16))
+        for (section in helpSections) {
+            val inner = ui.column()
+            val open = section.id in openHelpSections
+            val headRow = ui.row()
+            val texts = ui.column()
+            texts.addView(ui.label(section.titleText(), 16f, ui.text, true))
+            texts.addView(ui.spacer(2))
+            texts.addView(ui.mutedLabel(section.summaryText(), 13f))
+            headRow.addView(texts, ui.lp(0, weight = 1f))
+            headRow.addView(ui.label(if (open) "▾" else "▸", 18f, ui.muted),
+                ui.lp(ui.wrap, start = 10))
+            headRow.minimumHeight = ui.dp(44)
+            inner.addView(headRow)
+            if (open) {
+                for (para in section.bodyText()) {
+                    inner.addView(ui.spacer(10))
+                    inner.addView(ui.label(para, 14f))
+                }
+                for (bullet in section.bulletText()) {
+                    inner.addView(ui.spacer(8))
+                    inner.addView(ui.label("•  $bullet", 14f))
+                }
+            }
+            val card = ui.cardView(inner) {
+                if (open) openHelpSections.remove(section.id)
+                else openHelpSections.add(section.id)
+                show(Screen.Help)
+            }
+            card.contentDescription = section.titleText()
+            col.addView(card)
+            col.addView(ui.spacer(12))
         }
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
