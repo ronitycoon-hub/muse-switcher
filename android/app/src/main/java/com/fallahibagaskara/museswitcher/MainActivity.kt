@@ -39,6 +39,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.provider.OpenableColumns
+import android.view.inputmethod.EditorInfo as ImeInfo
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -78,9 +82,13 @@ class MainActivity : Activity() {
         object ProxyTutorial : Screen()
         data class Proxy(val id: String) : Screen()
         object Groups : Screen()
+        object Teams : Screen()
         data class Account(val id: String) : Screen()
         data class Thread(val groupId: String) : Screen()
         data class GroupSettings(val groupId: String?) : Screen() // null = new
+        data class TeamThread(val groupId: String) : Screen()
+        data class TeamSettings(val groupId: String?) : Screen() // null = new
+        data class TaskBoard(val groupId: String) : Screen()
     }
 
     private var screen: Screen = Screen.Dashboard
@@ -92,6 +100,25 @@ class MainActivity : Activity() {
     private var threadComposer: EditText? = null
     private var threadChips: LinearLayout? = null
     private var threadActions: LinearLayout? = null
+    // Team room pieces kept across streaming updates, same anti-reset
+    // rule as the group thread: the composer is never rebuilt.
+    private var teamMessages: LinearLayout? = null
+    private var teamScroll: ScrollView? = null
+    private var teamComposer: EditText? = null
+    private var teamActions: LinearLayout? = null
+    private var teamReplyBar: LinearLayout? = null
+    private var teamPendingBar: LinearLayout? = null
+    private var teamMentionBar: LinearLayout? = null
+    private var teamPinnedBar: LinearLayout? = null
+    private var teamReplyToId: String? = null
+    private var teamReplyGroupId: String? = null
+    private val teamPendingFiles = mutableListOf<TeamAttachment>()
+    private var teamPendingGroupId: String? = null
+    private val drafts = mutableMapOf<String, String>()
+    private var taskFilter: String = "all"
+    private var pendingAvatarProfile: TeamMemberProfile? = null
+    private var pendingAvatarGroupId: String? = null
+    private var avatarRefresh: (() -> Unit)? = null
     private val chipTargets = mutableSetOf<String>()
     private var chipAuto = false
     private var chipGroupId: String? = null
@@ -152,10 +179,13 @@ class MainActivity : Activity() {
         private const val REQ_IMPORT_FILE = 41
         private const val REQ_EXPORT_FILE = 42
         private const val REQ_WEB_FILE = 43
+        private const val REQ_TEAM_FILE = 44
+        private const val REQ_TEAM_AVATAR = 45
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Lang.init(this)
         ui = Ui(this)
         store = AppStore(this)
 
@@ -331,6 +361,12 @@ class MainActivity : Activity() {
                 if (view != null && view.canGoBack()) view.goBack() else show(Screen.Dashboard)
             }
             is Screen.Thread -> show(Screen.Groups)
+            Screen.Teams -> show(Screen.Dashboard)
+            is Screen.TeamThread -> show(Screen.Teams)
+            is Screen.TaskBoard -> show(Screen.TeamThread(s.groupId))
+            is Screen.TeamSettings ->
+                if (s.groupId != null) show(Screen.TeamThread(s.groupId))
+                else show(Screen.Teams)
             is Screen.GroupSettings ->
                 if (s.groupId != null) show(Screen.Thread(s.groupId)) else show(Screen.Groups)
             Screen.Tutorial -> show(Screen.AddAccount)
@@ -413,6 +449,9 @@ class MainActivity : Activity() {
         screen = s
         threadMessages = null; threadScroll = null; threadComposer = null
         threadChips = null; threadActions = null
+        teamMessages = null; teamScroll = null; teamComposer = null
+        teamActions = null; teamReplyBar = null; teamPendingBar = null
+        teamMentionBar = null; teamPinnedBar = null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiLayer.removeAllViews()
         val view = when (s) {
@@ -423,6 +462,10 @@ class MainActivity : Activity() {
             Screen.ProxyTutorial -> proxyTutorialScreen()
             is Screen.Proxy -> proxyScreen(s.id)
             Screen.Groups -> groupsScreen()
+            Screen.Teams -> teamsScreen()
+            is Screen.TeamThread -> teamThreadScreen(s.groupId)
+            is Screen.TeamSettings -> teamSettingsScreen(s.groupId)
+            is Screen.TaskBoard -> taskBoardScreen(s.groupId)
             is Screen.Account -> accountScreen(s.id)
             is Screen.Thread -> threadScreen(s.groupId)
             is Screen.GroupSettings -> groupSettingsScreen(s.groupId)
@@ -509,6 +552,11 @@ class MainActivity : Activity() {
     private fun refreshSoft() {
         when (val s = screen) {
             is Screen.Thread -> updateThread(s.groupId)
+            is Screen.TeamThread -> updateTeamThread(s.groupId)
+            is Screen.TaskBoard ->
+                if (engine.isRunning && engine.runningGroupId == s.groupId) {
+                    show(Screen.TaskBoard(s.groupId))
+                }
             Screen.Dashboard -> if (!engine.isRunning) show(Screen.Dashboard)
             else -> { }
         }
@@ -769,6 +817,33 @@ class MainActivity : Activity() {
         // Check for updates: static full-width row (the update banner
         // itself stays at the top when shown).
         addUpdatesSection(col)
+        col.addView(ui.spacer(24))
+
+        // Team chat: static full-width card above Group Chats.
+        val teamInner = ui.column()
+        teamInner.addView(ui.label(
+            L("Team chat", "Chat tim", "团队聊天"), 17f, ui.text, true))
+        teamInner.addView(ui.spacer(12))
+        val teamRow = ui.row()
+        teamRow.addView(ui.gradientTile("👥", 52, 22f))
+        val teamCount = store.groups.count { it.isTeam }
+        val openTasks = store.groups.filter { it.isTeam }
+            .sumOf { g -> g.tasks.count { it.status != "done" && it.status != "cancelled" } }
+        teamRow.addView(
+            ui.mutedLabel(
+                if (teamCount == 0) L(
+                    "One room, an orchestrator, and a task board for your agents.",
+                    "Satu ruang, satu orkestrator, dan papan tugas buat agent kamu.",
+                    "一个房间、一位协调者和一块任务板，管理你的 Agent。")
+                else L(
+                    "$teamCount team(s) · $openTasks open task(s)",
+                    "$teamCount tim · $openTasks tugas terbuka",
+                    "$teamCount 个团队 · $openTasks 个未完成任务"),
+                15f),
+            ui.lp(0, weight = 1f, start = 14))
+        teamRow.addView(ui.label("›", 22f, ui.muted))
+        teamInner.addView(teamRow)
+        col.addView(ui.cardView(teamInner) { show(Screen.Teams) })
         col.addView(ui.spacer(24))
 
         // Group Chats: static full-width card.
@@ -2277,6 +2352,26 @@ class MainActivity : Activity() {
                     toast("Backup saved. Keep it like a password, delete copies you do not need.")
                 } catch (e: Exception) { toast("The backup could not be written.") }
             }
+            REQ_TEAM_FILE -> {
+                if (resultCode != RESULT_OK) return
+                val uris = mutableListOf<Uri>()
+                data?.clipData?.let { clip ->
+                    for (i in 0 until clip.itemCount) {
+                        clip.getItemAt(i).uri?.let { uris.add(it) }
+                    }
+                }
+                if (uris.isEmpty()) data?.data?.let { uris.add(it) }
+                val groupId = teamPendingGroupId ?: return
+                for (uri in uris) stageTeamAttachment(groupId, uri)
+                (screen as? Screen.TeamThread)?.let { updateTeamThread(it.groupId) }
+            }
+            REQ_TEAM_AVATAR -> {
+                if (resultCode != RESULT_OK) return
+                val uri = data?.data ?: return
+                val profile = pendingAvatarProfile ?: return
+                saveAvatarPhoto(profile, uri)
+                avatarRefresh?.invoke()
+            }
             REQ_WEB_FILE -> {
                 val callback = webFileCallback; webFileCallback = null
                 val uris = when {
@@ -2439,8 +2534,9 @@ class MainActivity : Activity() {
             else show(Screen.GroupSettings(null))
         })
         col.addView(ui.spacer(16))
-        if (store.groups.isEmpty()) col.addView(ui.mutedLabel("No groups yet."))
-        for (group in store.groups) {
+        val groupChats = store.groups.filter { !it.isTeam }
+        if (groupChats.isEmpty()) col.addView(ui.mutedLabel("No groups yet."))
+        for (group in groupChats) {
             val inner = ui.column()
             val r = ui.row()
             r.addView(ui.label(group.name.ifEmpty { "Group" }, 17f, ui.text, true), ui.lp(0, weight = 1f))
@@ -2497,7 +2593,15 @@ class MainActivity : Activity() {
         }
         col.addView(chipScroll)
 
-        val composer = ui.input("Message…  @all, @name, or @Muse", multiline = true, minLines = 2)
+        val composer = ui.input("Message…  @all, @name, or @Muse",
+            drafts[groupId] ?: "", multiline = true, minLines = 2)
+        composer.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                drafts[groupId] = s?.toString() ?: ""
+            }
+        })
         threadComposer = composer
         val inputRow = ui.row()
         inputRow.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(4))
@@ -2551,6 +2655,7 @@ class MainActivity : Activity() {
                     val refusal = engine.send(groupId, text, chipTargets.toList(), chipAuto)
                     if (refusal != null) alert("Not sent", refusal)
                     else {
+                        drafts[groupId] = ""
                         threadComposer?.setText("")
                         updateThread(groupId, scrollToBottom = true)
                     }
@@ -2585,7 +2690,11 @@ class MainActivity : Activity() {
         val progress = engine.progressByMessage[m.id]
         if (m.content.isNotEmpty()) {
             inner.addView(ui.spacer(6))
-            inner.addView(ui.label(m.content, 14f).apply { setTextIsSelectable(true) })
+            val group = store.group(groupId)
+            val mentionColors = group?.members?.mapNotNull { member ->
+                store.account(member.accountId)?.let { it.name to parseColor(it.colorHex) }
+            }?.toMap() ?: emptyMap()
+            inner.addView(MarkdownView(ui).render(m.content, mentionColors))
         } else if (!m.isUser && !m.status.isTerminal) {
             inner.addView(ui.spacer(6))
             inner.addView(ui.mutedLabel(progress ?: when (m.status) {
@@ -2676,7 +2785,7 @@ class MainActivity : Activity() {
         val modeRow = ui.row()
         fun drawModes() {
             modeRow.removeAllViews()
-            for (m in GroupWorkflowMode.values()) {
+            for (m in GroupWorkflowMode.values().filter { it != GroupWorkflowMode.ROOM }) {
                 modeRow.addView(ui.chip(m.label, mode == m) { mode = m; drawModes() },
                     ui.lp(ui.wrap, end = 6))
             }
@@ -2805,6 +2914,1526 @@ class MainActivity : Activity() {
         val page = ui.column(col)
         page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
         return ui.scroll(page)
+    }
+
+    // ---- Team chat (room + orchestrator + task board) ----
+
+    private fun parseColor(hex: String): Int =
+        try { Color.parseColor(hex) } catch (e: Exception) { ui.accent }
+
+    private fun teamMembers(group: GroupChatGroup): List<Pair<String, String>> =
+        group.members.mapNotNull { member ->
+            val account = store.account(member.accountId) ?: return@mapNotNull null
+            member.accountId to (group.profileFor(member.accountId)
+                ?.displayName?.trim()?.ifEmpty { null } ?: account.name)
+        }
+
+    private fun memberColor(group: GroupChatGroup, accountId: String?): Int {
+        val profile = group.profileFor(accountId)
+        if (profile != null) return parseColor(profile.colorHex)
+        return parseColor(store.account(accountId)?.colorHex ?: "#2563eb")
+    }
+
+    private fun memberAvatar(
+        group: GroupChatGroup, accountId: String?, name: String, sizeDp: Int = 36
+    ): View {
+        val profile = group.profileFor(accountId)
+        val color = profile?.colorHex
+            ?: store.account(accountId)?.colorHex ?: "#2563eb"
+        return ui.avatarPhoto(name, color,
+            profile?.let { store.avatarFile(it) }, sizeDp)
+    }
+
+    private fun teamsScreen(): View {
+        val col = ui.column()
+        col.addView(header(L("Team chat", "Chat tim", "团队聊天")) {
+            show(Screen.Dashboard)
+        })
+        col.addView(ui.spacer(8))
+        col.addView(ui.mutedLabel(L(
+            "One shared room per team. Without a mention the orchestrator replies and can brief the team; @name wakes that member, @all wakes everyone. Tasks live on the board.",
+            "Satu ruang bersama per tim. Tanpa mention, orkestrator yang balas dan bisa memberi brief ke tim; @nama membangunkan anggota itu, @all membangunkan semua. Tugas ada di papan tugas.",
+            "每个团队一个共享房间。不提及时由协调者回复并向团队派活；@名字唤醒该成员，@all 唤醒所有人。任务在任务板上。")))
+        col.addView(ui.spacer(14))
+        col.addView(ui.button(
+            L("+ New team", "+ Tim baru", "+ 新建团队"), primary = true) {
+            if (store.accounts.isEmpty()) {
+                toast(L("Add at least one account first.",
+                    "Tambahkan minimal satu akun dulu.", "请先添加至少一个账号。"))
+            } else show(Screen.TeamSettings(null))
+        })
+        col.addView(ui.spacer(16))
+        val teams = store.groups.filter { it.isTeam }
+        if (teams.isEmpty()) {
+            col.addView(ui.mutedLabel(L(
+                "No team yet. Create a team, pick an orchestrator, then coordinate in one room.",
+                "Belum ada tim. Buat tim, pilih orkestrator, lalu koordinasi di satu ruang.",
+                "还没有团队。创建团队、选一位协调者，然后在一个房间里协调。")))
+        }
+        for (team in teams) {
+            val inner = ui.column()
+            val r = ui.row()
+            r.addView(ui.label(team.name.ifEmpty { "Team" }, 17f, ui.text, true),
+                ui.lp(0, weight = 1f))
+            r.addView(ui.badge("Room", true))
+            inner.addView(r)
+            inner.addView(ui.spacer(6))
+            val names = teamMembers(team).map { it.second }
+            val orchestrator = teamMembers(team)
+                .firstOrNull { it.first == team.orchestratorId }?.second
+            inner.addView(ui.mutedLabel(
+                "${names.size} " + L("member(s)", "anggota", "位成员") +
+                    if (names.isNotEmpty()) ": " + names.joinToString(", ") else ""))
+            val open = team.tasks.count {
+                it.status != "done" && it.status != "cancelled"
+            }
+            inner.addView(ui.mutedLabel(
+                "${team.messages.size} " + L("message(s)", "pesan", "条消息") +
+                    " · $open " + L("open task(s)", "tugas terbuka", "个未完成任务") +
+                    (orchestrator?.let {
+                        " · " + L("Orchestrator", "Orkestrator", "协调者") + " $it"
+                    } ?: "") +
+                    if (engine.runningGroupId == team.id)
+                        " · " + L("round running…", "ronde jalan…", "回合进行中…")
+                    else "", 12f))
+            col.addView(ui.cardView(inner) { show(Screen.TeamThread(team.id)) })
+            col.addView(ui.spacer(12))
+        }
+        val page = ui.column(col)
+        page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
+        return ui.scroll(page)
+    }
+
+    private fun teamThreadScreen(groupId: String): View {
+        val group = store.group(groupId) ?: return teamsScreen()
+        if (teamPendingGroupId != groupId) {
+            // Staged files belong to the room they were picked in;
+            // leaving the room discards them and their bytes.
+            val oldGroupId = teamPendingGroupId
+            if (oldGroupId != null) {
+                for (attachment in teamPendingFiles) {
+                    try { store.attachmentFile(oldGroupId, attachment).delete() }
+                    catch (e: Exception) { }
+                }
+            }
+            teamPendingFiles.clear()
+            teamPendingGroupId = groupId
+            teamReplyToId = null
+            teamReplyGroupId = groupId
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundColor(ui.bg)
+        }
+        // Compact mobile bar: back, title, Tasks, overflow. The desktop
+        // collapsing toolbar is not forced onto the phone; the overflow
+        // menu is its equivalent (see Help).
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(ui.card); setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+        }
+        bar.addView(ui.button("‹") { show(Screen.Teams) }, ui.lp(ui.wrap, end = 8))
+        val titles = ui.column()
+        titles.addView(ui.label(group.name.ifEmpty { "Team" }, 17f, ui.text, true))
+        val orchestrator = teamMembers(group)
+            .firstOrNull { it.first == group.orchestratorId }?.second
+        titles.addView(ui.mutedLabel(
+            "Room · ${teamMembers(group).size} " +
+                L("members", "anggota", "位成员") +
+                (orchestrator?.let { " · @$it" } ?: ""), 11f))
+        bar.addView(titles, ui.lp(0, weight = 1f))
+        bar.addView(ui.button(L("Tasks", "Tugas", "任务")) {
+            show(Screen.TaskBoard(groupId))
+        }, ui.lp(ui.wrap, end = 8))
+        bar.addView(ui.button("⋯") { teamOverflowMenu(groupId) }, ui.lp(ui.wrap))
+        col.addView(bar)
+
+        val pinned = ui.column()
+        pinned.setBackgroundColor(ui.card)
+        pinned.setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4))
+        teamPinnedBar = pinned
+        col.addView(pinned)
+
+        val messages = ui.column()
+        messages.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12))
+        teamMessages = messages
+        val scroll = ScrollView(this).apply { addView(messages); isFillViewport = true }
+        teamScroll = scroll
+        col.addView(scroll, LinearLayout.LayoutParams(ui.match, 0, 1f))
+
+        val mentionBar = ui.column()
+        mentionBar.setPadding(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2))
+        teamMentionBar = mentionBar
+        col.addView(mentionBar)
+
+        val replyBar = ui.column()
+        replyBar.setPadding(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2))
+        teamReplyBar = replyBar
+        col.addView(replyBar)
+
+        val pendingBar = ui.column()
+        pendingBar.setPadding(ui.dp(12), ui.dp(2), ui.dp(12), ui.dp(2))
+        teamPendingBar = pendingBar
+        col.addView(pendingBar)
+
+        val composer = ui.input(
+            L("Message the team…  @ to mention",
+                "Pesan ke tim…  @ buat mention", "给团队发消息…  @ 提及成员"),
+            drafts[groupId] ?: "", multiline = true, minLines = 2)
+        teamComposer = composer
+        composer.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                drafts[groupId] = s?.toString() ?: ""
+                drawMentionSuggestions(groupId)
+            }
+        })
+        installPasteImage(composer, groupId)
+        val inputRow = ui.row()
+        inputRow.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(4))
+        inputRow.addView(ui.button("＋") { teamAttachMenu(groupId) },
+            ui.lp(ui.wrap, end = 8))
+        inputRow.addView(ui.button("@") { teamMentionPicker(groupId) },
+            ui.lp(ui.wrap, end = 8))
+        inputRow.addView(composer, ui.lp(0, weight = 1f))
+        col.addView(inputRow)
+
+        val actions = ui.row()
+        actions.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(14))
+        teamActions = actions
+        col.addView(actions)
+
+        updateTeamThread(groupId, scrollToBottom = true)
+        return col
+    }
+
+    private fun teamOverflowMenu(groupId: String) {
+        val group = store.group(groupId) ?: return
+        val options = arrayOf(
+            L("Manage team", "Kelola tim", "管理团队"),
+            L("Task board", "Papan tugas", "任务板"),
+            L("Pinned messages", "Pesan disematkan", "置顶消息"),
+            L("Clear messages", "Bersihkan pesan", "清空消息"),
+            L("Delete team", "Hapus tim", "删除团队")
+        )
+        AlertDialog.Builder(this)
+            .setTitle(group.name.ifEmpty { "Team" })
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> show(Screen.TeamSettings(groupId))
+                    1 -> show(Screen.TaskBoard(groupId))
+                    2 -> pinnedListDialog(groupId)
+                    3 -> confirm(
+                        L("Clear this team's messages?",
+                            "Bersihkan pesan tim ini?", "清空这个团队的消息？"),
+                        L("Messages here are cleared and every member is re-briefed on the next send. Members, profiles and tasks stay. Nothing is deleted inside the accounts' own muse.ai chats.",
+                            "Pesan di sini dibersihkan dan tiap anggota di-brief ulang pas kirim berikutnya. Anggota, profil, dan tugas tetap. Chat di muse.ai tiap akun tidak dihapus.",
+                            "这里的消息会被清空，下次发送时每位成员会重新收到简报。成员、资料和任务保留。各账号 muse.ai 里的聊天不会被删除。"),
+                        L("Clear", "Bersihkan", "清空")) {
+                        group.messages.clear()
+                        store.saveGroups()
+                        engine.invalidateKnowledge(groupId)
+                        updateTeamThread(groupId, scrollToBottom = true)
+                    }
+                    4 -> confirm(
+                        L("Delete “${group.name}”?",
+                            "Hapus “${group.name}”?", "删除“${group.name}”？"),
+                        L("The team, its message history, tasks and attachments are removed from this phone. The accounts themselves are untouched. This cannot be undone.",
+                            "Tim, riwayat pesan, tugas, dan lampirannya dihapus dari HP ini. Akunnya sendiri tidak disentuh. Ini tidak bisa dibatalkan.",
+                            "团队、消息记录、任务和附件会从这台手机删除。账号本身不受影响。此操作无法撤销。"),
+                        L("Delete", "Hapus", "删除")) {
+                        store.groups.remove(group)
+                        store.saveGroups()
+                        try { store.attachmentDir(groupId).deleteRecursively() }
+                        catch (e: Exception) { }
+                        show(Screen.Teams)
+                    }
+                }
+            }.show()
+    }
+
+    private fun pinnedListDialog(groupId: String) {
+        val group = store.group(groupId) ?: return
+        val pinned = group.messages.filter { it.pinned }
+        if (pinned.isEmpty()) {
+            toast(L("No pinned messages yet.",
+                "Belum ada pesan disematkan.", "还没有置顶消息。"))
+            return
+        }
+        val labels = pinned.map { m ->
+            val who = if (m.isUser) L("You", "Kamu", "你") else m.senderName
+            "$who: " + Markdown.plainText(m.content)
+                .replace(Regex("\\s+"), " ").take(80)
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(L("Pinned messages", "Pesan disematkan", "置顶消息"))
+            .setItems(labels) { _, which ->
+                teamMessageMenu(groupId, pinned[which])
+            }.show()
+    }
+
+    private fun updateTeamThread(groupId: String, scrollToBottom: Boolean = false) {
+        val group = store.group(groupId) ?: return
+        val messages = teamMessages ?: return
+        val scroll = teamScroll
+        val nearBottom = scroll == null || run {
+            val child = scroll.getChildAt(0)
+            child == null || scroll.scrollY + scroll.height >= child.height - ui.dp(160)
+        }
+        messages.removeAllViews()
+        if (group.messages.isEmpty()) {
+            val orchestrator = teamMembers(group)
+                .firstOrNull { it.first == group.orchestratorId }?.second
+                ?: L("the orchestrator", "orkestrator", "协调者")
+            messages.addView(ui.mutedLabel(L(
+                "Send a message to start. Without a mention, $orchestrator replies and can brief the team. Type @ to mention someone.",
+                "Kirim pesan buat mulai. Tanpa mention, $orchestrator yang balas dan bisa memberi brief ke tim. Ketik @ buat mention seseorang.",
+                "发一条消息开始。不提及时，$orchestrator 会回复并向团队派活。输入 @ 提及成员。")))
+        }
+        for (m in group.messages) {
+            messages.addView(teamMessageView(group, m))
+            messages.addView(ui.spacer(10))
+        }
+        // Pinned bar: latest pin, tap for the full list.
+        teamPinnedBar?.let { bar ->
+            bar.removeAllViews()
+            val pinned = group.messages.filter { it.pinned }
+            if (pinned.isNotEmpty()) {
+                val latest = pinned.last()
+                val who = if (latest.isUser) L("You", "Kamu", "你")
+                else latest.senderName
+                val row = ui.row()
+                row.addView(ui.label("📌", 13f), ui.lp(ui.wrap, end = 8))
+                row.addView(ui.mutedLabel(
+                    "$who: " + Markdown.plainText(latest.content)
+                        .replace(Regex("\\s+"), " ").take(90) +
+                        if (pinned.size > 1) "  (+${pinned.size - 1})" else "",
+                    13f), ui.lp(0, weight = 1f))
+                row.isClickable = true
+                row.setOnClickListener { pinnedListDialog(groupId) }
+                bar.addView(row)
+            }
+        }
+        drawTeamReplyBar(groupId)
+        drawTeamPendingBar(groupId)
+        teamActions?.let { actions ->
+            actions.removeAllViews()
+            if (engine.isRunning && engine.runningGroupId == groupId) {
+                actions.addView(ui.button(
+                    L("Cancel round", "Batalkan ronde", "取消回合"),
+                    dangerBtn = true) { engine.cancel() },
+                    ui.lp(0, weight = 1f))
+            } else {
+                val send = ui.button(L("Send", "Kirim", "发送"), primary = true) {
+                    val text = teamComposer?.text?.toString() ?: ""
+                    val refusal = engine.sendTeam(
+                        groupId, text, teamReplyToId, teamPendingFiles.toList())
+                    if (refusal != null) {
+                        alert(L("Not sent", "Tidak terkirim", "未发送"), refusal)
+                    } else {
+                        drafts[groupId] = ""
+                        teamComposer?.setText("")
+                        teamReplyToId = null
+                        teamPendingFiles.clear()
+                        updateTeamThread(groupId, scrollToBottom = true)
+                    }
+                }
+                send.contentDescription = L("Send", "Kirim", "发送")
+                actions.addView(send, ui.lp(0, weight = 1f))
+            }
+        }
+        if (scrollToBottom || nearBottom) {
+            scroll?.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        }
+    }
+
+    private fun drawTeamReplyBar(groupId: String) {
+        val bar = teamReplyBar ?: return
+        bar.removeAllViews()
+        val group = store.group(groupId) ?: return
+        val reply = group.messages.firstOrNull { it.id == teamReplyToId } ?: return
+        val row = ui.row()
+        row.background = ui.rounded(ui.card, 12, ui.line)
+        row.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6))
+        val who = if (reply.isUser) L("You", "Kamu", "你") else reply.senderName
+        val texts = ui.column()
+        texts.addView(ui.label(
+            L("Replying to $who", "Membalas $who", "回复 $who"),
+            13f, ui.text, true))
+        texts.addView(ui.mutedLabel(
+            Markdown.plainText(reply.content).replace(Regex("\\s+"), " ")
+                .take(120).ifEmpty {
+                    L("Attachment", "Lampiran", "附件")
+                }, 12f))
+        row.addView(texts, ui.lp(0, weight = 1f))
+        row.addView(ui.button("✕") {
+            teamReplyToId = null
+            drawTeamReplyBar(groupId)
+        }, ui.lp(ui.wrap))
+        bar.addView(row)
+    }
+
+    private fun drawTeamPendingBar(groupId: String) {
+        val bar = teamPendingBar ?: return
+        bar.removeAllViews()
+        for (attachment in teamPendingFiles.toList()) {
+            val row = ui.row()
+            row.background = ui.rounded(ui.card, 12, ui.line)
+            row.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6))
+            row.addView(ui.label(
+                if (attachment.mimeType.startsWith("image/")) "🖼" else "📎",
+                14f), ui.lp(ui.wrap, end = 8))
+            row.addView(ui.label(
+                "${attachment.name} · ${formatSize(attachment.sizeBytes)}",
+                13f), ui.lp(0, weight = 1f))
+            row.addView(ui.button("✕") {
+                teamPendingFiles.remove(attachment)
+                try { store.attachmentFile(groupId, attachment).delete() }
+                catch (e: Exception) { }
+                drawTeamPendingBar(groupId)
+            }, ui.lp(ui.wrap))
+            bar.addView(row)
+            bar.addView(ui.spacer(6))
+        }
+    }
+
+    private fun formatSize(bytes: Long): String = when {
+        bytes < 1024 -> "$bytes B"
+        bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+        else -> String.format(Locale.US, "%.1f MB", bytes / 1048576.0)
+    }
+
+    private fun drawMentionSuggestions(groupId: String) {
+        val bar = teamMentionBar ?: return
+        bar.removeAllViews()
+        val composer = teamComposer ?: return
+        val group = store.group(groupId) ?: return
+        val text = composer.text.toString()
+        val cursor = composer.selectionStart.coerceIn(0, text.length)
+        val before = text.substring(0, cursor)
+        val at = before.lastIndexOf('@')
+        if (at < 0) return
+        if (at > 0 && (before[at - 1].isLetterOrDigit())) return
+        val query = before.substring(at + 1)
+        if (query.contains(' ') || query.contains('\n') || query.length > 40) return
+        val matches = teamMembers(group)
+            .filter { it.second.lowercase().contains(query.lowercase()) }
+            .take(6)
+        val showAll = "all".startsWith(query.lowercase()) && query.isNotEmpty()
+        if (matches.isEmpty() && !showAll) return
+        val card = ui.column()
+        card.background = ui.rounded(ui.card, 14, ui.line)
+        card.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), ui.dp(6))
+        if (showAll) {
+            card.addView(mentionRow(group, null,
+                L("@all — everyone", "@all — semua", "@all — 所有人")) {
+                insertMention(composer, at, cursor, "@all ")
+            })
+        }
+        for ((id, name) in matches) {
+            val role = group.profileFor(id)?.role?.ifEmpty { null }
+                ?: L("Team member", "Anggota tim", "团队成员")
+            card.addView(mentionRow(group, id, "@$name · $role") {
+                insertMention(composer, at, cursor, "@$name ")
+            })
+        }
+        bar.addView(card)
+    }
+
+    private fun mentionRow(
+        group: GroupChatGroup, accountId: String?, label: String,
+        onClick: () -> Unit
+    ): View {
+        val row = ui.row()
+        row.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
+        row.minimumHeight = ui.dp(44)
+        if (accountId != null) {
+            val name = teamMembers(group).firstOrNull { it.first == accountId }
+                ?.second ?: label
+            row.addView(memberAvatar(group, accountId, name, 28),
+                ui.lp(ui.wrap, end = 10))
+            row.addView(ui.label(label, 14f, memberColor(group, accountId), true),
+                ui.lp(0, weight = 1f))
+        } else {
+            row.addView(ui.label(label, 14f, ui.text, true), ui.lp(0, weight = 1f))
+        }
+        row.isClickable = true
+        row.setOnClickListener { onClick() }
+        return row
+    }
+
+    private fun insertMention(
+        composer: EditText, start: Int, end: Int, token: String
+    ) {
+        composer.text.replace(start, end, token)
+        composer.setSelection(start + token.length)
+        composer.requestFocus()
+    }
+
+    private fun teamMentionPicker(groupId: String) {
+        val group = store.group(groupId) ?: return
+        val members = teamMembers(group)
+        val options = mutableListOf(
+            L("@all — everyone", "@all — semua", "@all — 所有人"))
+        val tokens = mutableListOf("@all ")
+        for ((_, name) in members) {
+            options.add("@$name"); tokens.add("@$name ")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(L("Mention", "Mention", "提及"))
+            .setItems(options.toTypedArray()) { _, which ->
+                val composer = teamComposer ?: return@setItems
+                val at = composer.selectionStart.coerceAtLeast(0)
+                composer.text.insert(at, tokens[which])
+                composer.requestFocus()
+            }.show()
+    }
+
+    private fun teamAttachMenu(groupId: String) {
+        val options = arrayOf(
+            L("Attach files", "Lampirkan file", "添加附件"),
+            L("Paste image from clipboard", "Tempel gambar dari clipboard",
+                "从剪贴板粘贴图片")
+        )
+        AlertDialog.Builder(this)
+            .setTitle(L("Attach", "Lampiran", "附件"))
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> pickTeamFiles(groupId)
+                    1 -> pasteClipboardImage(groupId)
+                }
+            }.show()
+    }
+
+    private fun pickTeamFiles(groupId: String) {
+        teamPendingGroupId = groupId
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+        try {
+            startActivityForResult(intent, REQ_TEAM_FILE)
+        } catch (e: Exception) {
+            toast(L("No file picker found on this device.",
+                "Tidak ada pemilih file di perangkat ini.",
+                "此设备上没有文件选择器。"))
+        }
+    }
+
+    /** Desktop limits: 10 files, 20 MB each, 50 MB total. */
+    private fun stageTeamAttachment(groupId: String, uri: Uri): Boolean {
+        if (teamPendingFiles.size >= 10) {
+            toast(L("Attach at most 10 files at once.",
+                "Lampirkan maksimal 10 file sekali kirim.",
+                "一次最多添加 10 个附件。"))
+            return false
+        }
+        val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+        var name = "attachment"
+        try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0 && cursor.moveToFirst()) {
+                    cursor.getString(idx)?.let { name = it }
+                }
+            }
+        } catch (e: Exception) { }
+        val safeName = name.map { c ->
+            if (c in "/\\:*?\"<>|") '_' else c
+        }.joinToString("").take(140).ifEmpty { "attachment" }
+        val id = newId()
+        val fileName = "$id-$safeName"
+        val target = java.io.File(store.attachmentDir(groupId), fileName)
+        val size = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            } ?: return false
+            target.length()
+        } catch (e: Exception) {
+            toast(L("That file could not be read.",
+                "File itu tidak bisa dibaca.", "无法读取该文件。"))
+            return false
+        }
+        if (size > 20 * 1024 * 1024) {
+            target.delete()
+            toast(L("$safeName is larger than 20 MB.",
+                "$safeName lebih besar dari 20 MB.", "$safeName 超过 20 MB。"))
+            return false
+        }
+        val total = teamPendingFiles.sumOf { it.sizeBytes } + size
+        if (total > 50 * 1024 * 1024) {
+            target.delete()
+            toast(L("Attachments are larger than 50 MB in total.",
+                "Total lampiran lebih besar dari 50 MB.",
+                "附件总大小超过 50 MB。"))
+            return false
+        }
+        teamPendingFiles.add(TeamAttachment(
+            id = id, name = safeName, mimeType = mime,
+            sizeBytes = size, fileName = fileName))
+        return true
+    }
+
+    private fun pasteClipboardImage(groupId: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip
+        val uri = if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0).uri
+        } else null
+        if (uri == null) {
+            toast(L("No image in the clipboard. Copy an image first, or attach a file.",
+                "Tidak ada gambar di clipboard. Salin gambar dulu, atau lampirkan file.",
+                "剪贴板里没有图片。请先复制图片，或添加附件。"))
+            return
+        }
+        if (stageTeamAttachment(groupId, uri)) updateTeamThread(groupId)
+    }
+
+    /** Rich-content paste (keyboard image paste) on Android 12+. */
+    private fun installPasteImage(composer: EditText, groupId: String) {
+        if (Build.VERSION.SDK_INT < 31) return
+        composer.setOnReceiveContentListener(arrayOf("image/*")) { _, payload ->
+            val clip = payload.clip
+            var handled = false
+            for (i in 0 until clip.itemCount) {
+                val uri = clip.getItemAt(i).uri ?: continue
+                if (stageTeamAttachment(groupId, uri)) handled = true
+            }
+            if (handled) {
+                updateTeamThread(groupId)
+                null
+            } else payload
+        }
+    }
+
+    private fun saveAvatarPhoto(profile: TeamMemberProfile, uri: Uri) {
+        try {
+            val input = contentResolver.openInputStream(uri) ?: return
+            val bitmap = input.use {
+                android.graphics.BitmapFactory.decodeStream(it)
+            } ?: run {
+                toast(L("That image could not be read.",
+                    "Gambar itu tidak bisa dibaca.", "无法读取该图片。"))
+                return
+            }
+            val maxSide = 512
+            val scale = minOf(1f, maxSide.toFloat() /
+                maxOf(bitmap.width, bitmap.height))
+            val scaled = if (scale < 1f) {
+                android.graphics.Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1), true)
+            } else bitmap
+            val fileName = "${profile.accountId}.jpg"
+            val target = java.io.File(store.avatarDir(), fileName)
+            target.outputStream().use { out ->
+                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)
+            }
+            profile.avatarFile = fileName
+        } catch (e: Exception) {
+            toast(L("That image could not be saved.",
+                "Gambar itu tidak bisa disimpan.", "无法保存该图片。"))
+        }
+    }
+
+    private fun teamMessageView(group: GroupChatGroup, m: GroupChatMessage): View {
+        val isUser = m.isUser
+        val color = if (isUser) ui.accent else memberColor(group, m.accountId)
+        val outer = ui.column()
+        outer.gravity = if (isUser) Gravity.END else Gravity.START
+
+        val row = ui.row()
+        row.gravity = Gravity.TOP
+        if (!isUser) {
+            row.addView(memberAvatar(group, m.accountId, m.senderName, 36),
+                ui.lp(ui.wrap, end = 10))
+        }
+        val bubbleCol = ui.column()
+        // Head: name bold in the member color, role, orchestrator badge.
+        val head = ui.row()
+        val displayName = if (isUser) L("You", "Kamu", "你") else m.senderName
+        head.addView(ui.label(displayName, 14f, color, true))
+        val profile = group.profileFor(m.accountId)
+        if (!isUser && !profile?.role.isNullOrBlank()) {
+            head.addView(ui.badge(profile!!.role, false), ui.lp(ui.wrap, start = 8))
+        }
+        if (!isUser && group.orchestratorId == m.accountId) {
+            head.addView(ui.badge(
+                L("Orchestrator", "Orkestrator", "协调者"), true),
+                ui.lp(ui.wrap, start = 8))
+        }
+        if (m.pinned) {
+            head.addView(ui.label("📌", 12f), ui.lp(ui.wrap, start = 8))
+        }
+        val time = SimpleDateFormat("HH:mm", Locale.getDefault())
+            .format(Date(m.date))
+        head.addView(ui.mutedLabel(
+            "  $time" + if (m.editedAt != null)
+                " · " + L("edited", "diedit", "已编辑") else "", 11f))
+        if (!isUser && m.status != GroupChatStatus.DONE) {
+            val statusColor = when (m.status) {
+                GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN,
+                GroupChatStatus.TIMED_OUT -> ui.danger
+                else -> ui.accent
+            }
+            head.addView(ui.label("  " + statusLabel(m.status), 11f,
+                statusColor, true))
+        }
+        bubbleCol.addView(head)
+        bubbleCol.addView(ui.spacer(4))
+
+        val bubble = ui.column()
+        val tint = Color.argb(if (ui.dark) 46 else 30,
+            Color.red(color), Color.green(color), Color.blue(color))
+        bubble.background = ui.rounded(
+            if (isUser) ui.accent else tint, 16,
+            if (isUser) null else color)
+        bubble.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10))
+
+        // Reply quote.
+        val reply = m.replyToId?.let { id ->
+            group.messages.firstOrNull { it.id == id && it.id != m.id }
+        }
+        if (reply != null) {
+            val quote = ui.column()
+            quote.background = ui.rounded(
+                if (isUser) Color.argb(40, 255, 255, 255) else ui.card, 10)
+            quote.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
+            val who = if (reply.isUser) L("You", "Kamu", "你") else reply.senderName
+            quote.addView(ui.label(who, 12f,
+                if (isUser) Color.WHITE else memberColor(group, reply.accountId),
+                true))
+            quote.addView(ui.label(
+                Markdown.plainText(reply.content)
+                    .replace(Regex("\\s+"), " ").take(180)
+                    .ifEmpty { L("Attachment", "Lampiran", "附件") },
+                12f, if (isUser) Color.WHITE else ui.muted))
+            bubble.addView(quote)
+            bubble.addView(ui.spacer(8))
+        }
+
+        val mentionColors = teamMembers(group).associate { (id, name) ->
+            name to memberColor(group, id)
+        }
+        val progress = engine.progressByMessage[m.id]
+        when {
+            m.content.isNotEmpty() -> bubble.addView(
+                MarkdownView(ui).render(m.content, mentionColors,
+                    if (isUser) Color.WHITE else ui.text,
+                    linkColor = if (isUser) Color.WHITE else ui.accent))
+            !isUser && !m.status.isTerminal -> bubble.addView(ui.label(
+                progress ?: when (m.status) {
+                    GroupChatStatus.QUEUED -> L(
+                        "Queued — starts when a slot frees up.",
+                        "Antre — mulai pas ada slot kosong.",
+                        "排队中 — 有空位时开始。")
+                    else -> L("Working…", "Lagi kerja…", "工作中…")
+                }, 13f, ui.muted))
+        }
+        for (attachment in m.attachments) {
+            bubble.addView(ui.spacer(8))
+            bubble.addView(attachmentView(group, attachment, isUser))
+        }
+        m.error?.let {
+            bubble.addView(ui.spacer(6))
+            bubble.addView(ui.label(it, 13f,
+                if (isUser) Color.WHITE else ui.danger))
+        }
+        bubbleCol.addView(bubble)
+
+        // Reactions row.
+        if (m.reactions.isNotEmpty()) {
+            bubbleCol.addView(ui.spacer(6))
+            val reactionsRow = ui.row()
+            val grouped = m.reactions.groupBy { it.emoji }
+            for ((emoji, list) in grouped) {
+                val mine = list.any { it.actorId == null }
+                val chip = ui.chip(
+                    if (list.size > 1) "$emoji ${list.size}" else emoji, mine) {
+                    if (TeamLogic.toggleUserReaction(
+                            group, m.id, emoji, System.currentTimeMillis())) {
+                        store.saveGroups()
+                        updateTeamThread(group.id)
+                    }
+                }
+                chip.contentDescription = list.joinToString(", ") { it.actorName }
+                reactionsRow.addView(chip, ui.lp(ui.wrap, end = 6))
+            }
+            bubbleCol.addView(reactionsRow)
+        }
+
+        // Actions: agent Reply / React / More-copy; user Reply / Copy /
+        // More-delete (desktop order), all 44dp targets.
+        bubbleCol.addView(ui.spacer(4))
+        val actions = ui.row()
+        actions.addView(ui.button(L("Reply", "Balas", "回复")) {
+            teamReplyToId = m.id
+            teamReplyGroupId = group.id
+            drawTeamReplyBar(group.id)
+            teamComposer?.requestFocus()
+        }, ui.lp(ui.wrap, end = 8))
+        if (isUser) {
+            actions.addView(ui.button(L("Copy", "Salin", "复制")) {
+                copyText(m.content)
+            }, ui.lp(ui.wrap, end = 8))
+        } else {
+            actions.addView(ui.button(L("React", "Reaksi", "回应")) {
+                reactionPicker(group, m)
+            }, ui.lp(ui.wrap, end = 8))
+        }
+        actions.addView(ui.button("⋯") { teamMessageMenu(group.id, m) },
+            ui.lp(ui.wrap))
+        if (!isUser && m.status in listOf(
+                GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN,
+                GroupChatStatus.TIMED_OUT)) {
+            actions.addView(ui.button(L("Retry", "Coba lagi", "重试")) {
+                engine.retry(group.id, m.id)?.let {
+                    alert(L("Not retried", "Tidak dicoba lagi", "未重试"), it)
+                }
+            }, ui.lp(ui.wrap, start = 8))
+        }
+        bubbleCol.addView(actions)
+
+        row.addView(bubbleCol, ui.lp(0, weight = 1f))
+        outer.addView(row)
+        outer.setOnLongClickListener { teamMessageMenu(group.id, m); true }
+        return outer
+    }
+
+    private fun statusLabel(status: GroupChatStatus): String = when (status) {
+        GroupChatStatus.QUEUED -> L("Queued", "Antre", "排队中")
+        GroupChatStatus.PREPARING -> L("Preparing", "Menyiapkan", "准备中")
+        GroupChatStatus.SENDING -> L("Sending", "Mengirim", "发送中")
+        GroupChatStatus.WAITING -> L("Waiting for reply", "Nunggu balasan", "等待回复")
+        GroupChatStatus.DONE -> L("Done", "Selesai", "已完成")
+        GroupChatStatus.FAILED -> L("Failed", "Gagal", "失败")
+        GroupChatStatus.NEEDS_LOGIN -> L("Needs sign-in", "Perlu masuk", "需要登录")
+        GroupChatStatus.TIMED_OUT -> L("Timed out", "Kedaluwarsa", "超时")
+        GroupChatStatus.CANCELLED -> L("Cancelled", "Batal", "已取消")
+    }
+
+    private fun attachmentView(
+        group: GroupChatGroup, attachment: TeamAttachment, isUser: Boolean
+    ): View {
+        val file = store.attachmentFile(group.id, attachment)
+        if (attachment.mimeType.startsWith("image/") && file.exists()) {
+            val bitmap = try {
+                android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+            } catch (e: Exception) { null }
+            if (bitmap != null) {
+                val col = ui.column()
+                val image = android.widget.ImageView(this).apply {
+                    setImageBitmap(bitmap)
+                    adjustViewBounds = true
+                    maxHeight = ui.dp(260)
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                    contentDescription = attachment.name
+                }
+                col.addView(image)
+                col.addView(ui.spacer(4))
+                col.addView(ui.label(attachment.name, 12f,
+                    if (isUser) Color.WHITE else ui.muted))
+                return col
+            }
+        }
+        val row = ui.row()
+        row.addView(ui.label("📎", 14f), ui.lp(ui.wrap, end = 8))
+        val texts = ui.column()
+        texts.addView(ui.label(attachment.name, 13f,
+            if (isUser) Color.WHITE else ui.text, true))
+        texts.addView(ui.label(formatSize(attachment.sizeBytes), 11f,
+            if (isUser) Color.WHITE else ui.muted))
+        row.addView(texts)
+        return row
+    }
+
+    private fun copyText(text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("Muse Switcher", text))
+        toast(L("Copied.", "Tersalin.", "已复制。"))
+    }
+
+    private fun reactionPicker(group: GroupChatGroup, m: GroupChatMessage) {
+        val emojis = arrayOf("👍", "❤️", "😂", "🎉", "👀", "✅", "🙏", "🔥")
+        AlertDialog.Builder(this)
+            .setTitle(L("React", "Reaksi", "回应"))
+            .setItems(emojis) { _, which ->
+                if (TeamLogic.toggleUserReaction(
+                        group, m.id, emojis[which], System.currentTimeMillis())) {
+                    store.saveGroups()
+                    updateTeamThread(group.id)
+                }
+            }.show()
+    }
+
+    private fun teamMessageMenu(groupId: String, m: GroupChatMessage) {
+        val group = store.group(groupId) ?: return
+        val options = mutableListOf<String>()
+        options.add(L("Reply", "Balas", "回复"))
+        if (!m.isUser) options.add(L("React", "Reaksi", "回应"))
+        options.add(L("Copy", "Salin", "复制"))
+        options.add(if (m.pinned)
+            L("Unpin", "Lepas sematan", "取消置顶")
+        else L("Pin", "Sematkan", "置顶"))
+        if (m.isUser) {
+            options.add(L("Edit", "Edit", "编辑"))
+            options.add(L("Delete", "Hapus", "删除"))
+        } else {
+            if (store.account(m.accountId) != null) {
+                options.add(L("Continue in account", "Lanjut di akun", "在账号中继续"))
+            }
+            if (m.status in listOf(GroupChatStatus.FAILED,
+                    GroupChatStatus.NEEDS_LOGIN, GroupChatStatus.TIMED_OUT)) {
+                options.add(L("Retry", "Coba lagi", "重试"))
+            }
+        }
+        val title = if (m.isUser) L("You", "Kamu", "你") else m.senderName
+        AlertDialog.Builder(this).setTitle(title)
+            .setItems(options.toTypedArray()) { _, which ->
+                when (options[which]) {
+                    L("Reply", "Balas", "回复") -> {
+                        teamReplyToId = m.id
+                        teamReplyGroupId = groupId
+                        drawTeamReplyBar(groupId)
+                        teamComposer?.requestFocus()
+                    }
+                    L("React", "Reaksi", "回应") -> reactionPicker(group, m)
+                    L("Copy", "Salin", "复制") -> copyText(m.content)
+                    L("Pin", "Sematkan", "置顶"),
+                    L("Unpin", "Lepas sematan", "取消置顶") -> {
+                        m.pinned = !m.pinned
+                        store.saveGroups()
+                        updateTeamThread(groupId)
+                    }
+                    L("Edit", "Edit", "编辑") -> editTeamMessage(group, m)
+                    L("Delete", "Hapus", "删除") -> confirm(
+                        L("Delete this message?", "Hapus pesan ini?", "删除这条消息？"),
+                        L("Only your own messages can be deleted. Attachments on it are removed too.",
+                            "Hanya pesan kamu sendiri yang bisa dihapus. Lampirannya ikut terhapus.",
+                            "只能删除你自己的消息。附件也会一并删除。"),
+                        L("Delete", "Hapus", "删除")) {
+                        for (attachment in m.attachments) {
+                            try {
+                                store.attachmentFile(groupId, attachment).delete()
+                            } catch (e: Exception) { }
+                        }
+                        group.messages.remove(m)
+                        if (teamReplyToId == m.id) teamReplyToId = null
+                        store.saveGroups()
+                        updateTeamThread(groupId)
+                    }
+                    L("Continue in account", "Lanjut di akun", "在账号中继续") ->
+                        m.accountId?.let { show(Screen.Account(it)) }
+                    L("Retry", "Coba lagi", "重试") ->
+                        engine.retry(groupId, m.id)?.let {
+                            alert(L("Not retried", "Tidak dicoba lagi", "未重试"), it)
+                        }
+                }
+            }.show()
+    }
+
+    private fun editTeamMessage(group: GroupChatGroup, m: GroupChatMessage) {
+        val input = ui.input(
+            L("Message", "Pesan", "消息"), m.content,
+            multiline = true, minLines = 3)
+        val box = ui.column(input)
+        box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
+        AlertDialog.Builder(this)
+            .setTitle(L("Edit message", "Edit pesan", "编辑消息"))
+            .setView(box)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
+            .setPositiveButton(L("Save", "Simpan", "保存")) { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isEmpty() && m.attachments.isEmpty()) {
+                    toast(L("Write a message first.",
+                        "Tulis pesan dulu.", "请先写消息。"))
+                } else {
+                    m.content = text
+                    m.editedAt = System.currentTimeMillis()
+                    store.saveGroups()
+                    updateTeamThread(group.id)
+                }
+            }.show()
+    }
+
+    // ---- Manage team: members, profiles, orchestrator ----
+
+    private fun teamSettingsScreen(groupId: String?): View {
+        val existing = groupId?.let { store.group(it) }
+        val group = existing ?: GroupChatGroup(
+            workflowMode = GroupWorkflowMode.ROOM, maxRelayHops = 8)
+        val col = ui.column()
+        col.addView(header(
+            if (existing == null) L("New team", "Tim baru", "新建团队")
+            else L("Manage team", "Kelola tim", "管理团队")) {
+            if (existing != null) show(Screen.TeamThread(group.id))
+            else show(Screen.Teams)
+        })
+        col.addView(ui.spacer(14))
+        val nameInput = ui.input(
+            L("Team name", "Nama tim", "团队名称"), group.name)
+        col.addView(nameInput)
+        col.addView(ui.spacer(18))
+        col.addView(ui.label(
+            L("Members", "Anggota", "成员"), 16f, ui.text, true))
+        col.addView(ui.mutedLabel(L(
+            "Pick the accounts in this room. Each member gets a display name, role, description and color; the orchestrator coordinates the room.",
+            "Pilih akun di ruang ini. Tiap anggota punya nama tampilan, peran, deskripsi, dan warna; orkestrator mengoordinasikan ruangnya.",
+            "选择这个房间里的账号。每位成员都有显示名、角色、描述和颜色；协调者负责统筹房间。"), 12f))
+        col.addView(ui.spacer(8))
+
+        class MemberForm(
+            val account: MuseAccount,
+            val box: android.widget.CheckBox,
+            val profile: TeamMemberProfile,
+            val nameField: EditText,
+            val roleField: EditText,
+            val descField: EditText,
+            var color: String
+        )
+        val forms = mutableListOf<MemberForm>()
+        var orchestratorId = group.orchestratorId
+        val orchestratorRow = ui.row()
+        fun drawOrchestrator() {
+            orchestratorRow.removeAllViews()
+            for (form in forms.filter { it.box.isChecked }) {
+                val label = form.nameField.text.toString().trim()
+                    .ifEmpty { form.account.name }
+                orchestratorRow.addView(
+                    ui.chip(label, orchestratorId == form.account.id) {
+                        orchestratorId = form.account.id
+                        drawOrchestrator()
+                    }, ui.lp(ui.wrap, end = 6))
+            }
+            if (orchestratorRow.childCount == 0) {
+                orchestratorRow.addView(ui.mutedLabel(L(
+                    "Pick a member first.", "Pilih anggota dulu.", "请先选择成员。")))
+            }
+        }
+
+        store.accounts.forEachIndexed { index, account ->
+            val member = group.members.firstOrNull { it.accountId == account.id }
+            val profile = group.profileFor(account.id)?.copy()
+                ?: TeamMemberProfile(
+                    accountId = account.id,
+                    displayName = account.name,
+                    role = member?.role ?: "",
+                    colorHex = TeamLogic.teamColors[
+                        index % TeamLogic.teamColors.size])
+            val card = ui.column()
+            val box = ui.check(account.name, member != null)
+            card.addView(box)
+            val nameField = ui.input(
+                L("Display name", "Nama tampilan", "显示名"), profile.displayName)
+            val roleField = ui.input(
+                L("Role (e.g. Frontend / UI-UX)", "Peran (mis. Frontend / UI-UX)",
+                    "角色（例如 前端 / UI-UX）"), profile.role)
+            val descField = ui.input(
+                L("Description (what they own)", "Deskripsi (tanggung jawabnya)",
+                    "描述（负责什么）"), profile.description,
+                multiline = true, minLines = 2)
+            card.addView(nameField); card.addView(ui.spacer(8))
+            card.addView(roleField); card.addView(ui.spacer(8))
+            card.addView(descField); card.addView(ui.spacer(10))
+
+            val form = MemberForm(account, box, profile,
+                nameField, roleField, descField, profile.colorHex)
+            forms.add(form)
+
+            val colorRow = ui.row()
+            colorRow.addView(ui.mutedLabel(
+                L("Color", "Warna", "颜色") + "  "), ui.lp(ui.wrap))
+            val swatches = ui.row()
+            fun drawSwatches() {
+                swatches.removeAllViews()
+                for (hex in TeamLogic.teamColors) {
+                    val swatch = TextView(this).apply {
+                        text = if (form.color == hex) "✓" else ""
+                        gravity = Gravity.CENTER
+                        setTextColor(Color.WHITE)
+                        textSize = 14f
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(parseColor(hex))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(ui.dp(44), ui.dp(44))
+                        contentDescription = hex
+                        isClickable = true
+                        setOnClickListener { form.color = hex; drawSwatches() }
+                    }
+                    swatches.addView(swatch, ui.lp(ui.wrap, end = 6))
+                }
+            }
+            drawSwatches()
+            colorRow.addView(HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(swatches)
+            }, ui.lp(0, weight = 1f))
+            card.addView(colorRow)
+            card.addView(ui.spacer(10))
+
+            val photoRow = ui.row()
+            val photoSlot = ui.row()
+            fun drawPhoto() {
+                photoSlot.removeAllViews()
+                photoSlot.addView(ui.avatarPhoto(
+                    nameField.text.toString().ifEmpty { account.name },
+                    form.color, store.avatarFile(profile), 44))
+            }
+            drawPhoto()
+            photoRow.addView(photoSlot, ui.lp(ui.wrap, end = 12))
+            photoRow.addView(ui.button(
+                L("Photo", "Foto", "照片")) {
+                pendingAvatarProfile = profile
+                pendingAvatarGroupId = group.id
+                avatarRefresh = { drawPhoto() }
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                }
+                try {
+                    startActivityForResult(intent, REQ_TEAM_AVATAR)
+                } catch (e: Exception) {
+                    toast(L("No photo picker found on this device.",
+                        "Tidak ada pemilih foto di perangkat ini.",
+                        "此设备上没有照片选择器。"))
+                }
+            }, ui.lp(ui.wrap, end = 8))
+            if (profile.avatarFile != null) {
+                photoRow.addView(ui.button(
+                    L("Remove photo", "Hapus foto", "移除照片"),
+                    dangerBtn = true) {
+                    profile.avatarFile = null
+                    drawPhoto()
+                }, ui.lp(ui.wrap))
+            }
+            card.addView(photoRow)
+
+            box.setOnCheckedChangeListener { _, _ -> drawOrchestrator() }
+            col.addView(ui.cardView(card))
+            col.addView(ui.spacer(12))
+        }
+
+        col.addView(ui.spacer(6))
+        col.addView(ui.label(
+            L("Orchestrator", "Orkestrator", "协调者"), 16f, ui.text, true))
+        col.addView(ui.mutedLabel(L(
+            "Replies when nobody is mentioned, briefs the team, and owns the task board.",
+            "Balas pas tidak ada yang di-mention, memberi brief ke tim, dan memegang papan tugas.",
+            "无人被提及时由协调者回复、向团队派活，并负责任务板。"), 12f))
+        col.addView(ui.spacer(8))
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(orchestratorRow)
+        })
+        drawOrchestrator()
+
+        col.addView(ui.spacer(22))
+        col.addView(ui.button(
+            if (existing == null) L("Create team", "Buat tim", "创建团队")
+            else L("Save", "Simpan", "保存"), primary = true) {
+            val picked = forms.filter { it.box.isChecked }
+            if (picked.isEmpty()) {
+                toast(L("Pick at least one member.",
+                    "Pilih minimal satu anggota.", "请至少选择一位成员。"))
+                return@button
+            }
+            group.name = nameInput.text.toString().trim().ifEmpty { "Team" }
+            group.workflowMode = GroupWorkflowMode.ROOM
+            group.maxRelayHops = 8
+            group.members = picked.map {
+                GroupChatMember(it.account.id,
+                    it.roleField.text.toString().trim().ifEmpty { null })
+            }.toMutableList()
+            group.profiles = picked.map { form ->
+                val profile = form.profile
+                profile.displayName = form.nameField.text.toString()
+                profile.role = form.roleField.text.toString()
+                profile.description = form.descField.text.toString()
+                profile.colorHex = form.color
+                TeamLogic.cleanProfile(profile, form.account.name)
+                profile
+            }.toMutableList()
+            group.orchestratorId = picked
+                .firstOrNull { it.account.id == orchestratorId }?.account?.id
+                ?: picked.first().account.id
+            if (existing == null) store.groups.add(0, group)
+            store.saveGroups()
+            engine.invalidateKnowledge(group.id)
+            show(Screen.TeamThread(group.id))
+        })
+
+        val page = ui.column(col)
+        page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
+        return ui.scroll(page)
+    }
+
+    // ---- Task board ----
+
+    private fun taskStatusLabel(status: String): String = when (status) {
+        "backlog" -> L("Backlog", "Antrean", "待办")
+        "in_progress" -> L("In progress", "Jalan", "进行中")
+        "waiting_user" -> L("Waiting for you", "Nunggu kamu", "等待你")
+        "review" -> L("In review", "Diperiksa", "待检查")
+        "done" -> L("Done", "Selesai", "已完成")
+        "cancelled" -> L("Cancelled", "Batal", "已取消")
+        else -> status
+    }
+
+    private fun taskPriorityLabel(priority: String): String = when (priority) {
+        "high" -> L("High", "Tinggi", "高")
+        "low" -> L("Low", "Rendah", "低")
+        else -> L("Normal", "Normal", "普通")
+    }
+
+    private fun taskBoardScreen(groupId: String): View {
+        val group = store.group(groupId) ?: return teamsScreen()
+        val col = ui.column()
+        val head = ui.row()
+        head.addView(ui.button("‹") { show(Screen.TeamThread(groupId)) },
+            ui.lp(ui.wrap, end = 8))
+        head.addView(ui.title(
+            "${group.name} · " + L("Tasks", "Tugas", "任务"), 20f),
+            ui.lp(0, weight = 1f))
+        head.addView(ui.button(L("+ New task", "+ Tugas baru", "+ 新任务"),
+            primary = true) { taskFormDialog(group, null) }, ui.lp(ui.wrap))
+        col.addView(head)
+        col.addView(ui.spacer(10))
+        val open = group.tasks.count {
+            it.status != "done" && it.status != "cancelled"
+        }
+        col.addView(ui.mutedLabel(
+            "$open " + L("open task(s). The orchestrator keeps this board current; you can also edit it by hand.",
+                "tugas terbuka. Orkestrator menjaga papan ini tetap mutakhir; kamu juga bisa mengeditnya manual.",
+                "个未完成任务。协调者会保持任务板更新；你也可以手动编辑。")))
+        col.addView(ui.spacer(12))
+
+        val filterRow = ui.row()
+        val filters = listOf("all") + TeamLogic.taskStatuses
+        for (filter in filters) {
+            val label = if (filter == "all") L("All", "Semua", "全部")
+            else taskStatusLabel(filter)
+            val count = if (filter == "all") group.tasks.size
+            else group.tasks.count { it.status == filter }
+            filterRow.addView(ui.chip("$label $count", taskFilter == filter) {
+                taskFilter = filter
+                show(Screen.TaskBoard(groupId))
+            }, ui.lp(ui.wrap, end = 6))
+        }
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(filterRow)
+        })
+        col.addView(ui.spacer(14))
+
+        val columns = if (taskFilter == "all") {
+            listOf("backlog", "in_progress", "waiting_user", "review", "done",
+                "cancelled")
+        } else listOf(taskFilter)
+        var shown = 0
+        for (status in columns) {
+            val tasks = group.tasks.filter { it.status == status }
+            if (tasks.isEmpty() && taskFilter == "all") continue
+            col.addView(ui.label(
+                "${taskStatusLabel(status)} · ${tasks.size}",
+                15f, ui.text, true))
+            col.addView(ui.spacer(8))
+            if (tasks.isEmpty()) {
+                col.addView(ui.mutedLabel(
+                    L("No tasks", "Tidak ada tugas", "没有任务")))
+                col.addView(ui.spacer(12))
+            }
+            for (task in tasks) {
+                shown++
+                col.addView(taskCard(group, task))
+                col.addView(ui.spacer(10))
+            }
+            col.addView(ui.spacer(8))
+        }
+        if (shown == 0 && group.tasks.isEmpty()) {
+            col.addView(ui.mutedLabel(L(
+                "No tasks yet. Ask the orchestrator to break work into tasks, or add one by hand.",
+                "Belum ada tugas. Minta orkestrator memecah kerjaan jadi tugas, atau tambah manual.",
+                "还没有任务。让协调者把工作拆成任务，或手动添加。")))
+        }
+        val page = ui.column(col)
+        page.setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(32))
+        return ui.scroll(page)
+    }
+
+    private fun taskCard(group: GroupChatGroup, task: TeamTask): View {
+        val inner = ui.column()
+        val top = ui.row()
+        val priorityColor = when (task.priority) {
+            "high" -> ui.danger
+            "low" -> ui.muted
+            else -> ui.warn
+        }
+        top.addView(ui.label(taskPriorityLabel(task.priority), 12f,
+            priorityColor, true))
+        task.projectTag?.let {
+            top.addView(ui.badge(it, false), ui.lp(ui.wrap, start = 8))
+        }
+        top.addView(ui.spacer(0), ui.lp(0, 0, weight = 1f))
+        top.addView(ui.mutedLabel(ui.relativeTime(task.updatedAt), 11f))
+        inner.addView(top)
+        inner.addView(ui.spacer(6))
+        inner.addView(ui.label(task.title, 16f, ui.text, true))
+        if (task.description.isNotBlank()) {
+            inner.addView(ui.spacer(4))
+            inner.addView(ui.mutedLabel(task.description.take(220), 13f))
+        }
+        inner.addView(ui.spacer(10))
+        val ownerRow = ui.row()
+        val ownerName = task.ownerId?.let { ownerId ->
+            teamMembers(group).firstOrNull { it.first == ownerId }?.second
+        }
+        if (task.ownerId != null && ownerName != null) {
+            ownerRow.addView(memberAvatar(group, task.ownerId, ownerName, 28),
+                ui.lp(ui.wrap, end = 8))
+            ownerRow.addView(ui.label(ownerName, 13f,
+                memberColor(group, task.ownerId), true), ui.lp(0, weight = 1f))
+        } else {
+            ownerRow.addView(ui.mutedLabel(
+                L("Unassigned", "Belum ada pemilik", "未分配"), 13f),
+                ui.lp(0, weight = 1f))
+        }
+        ownerRow.addView(ui.button(L("Details", "Detail", "详情")) {
+            taskDetailDialog(group, task)
+        }, ui.lp(ui.wrap, end = 8))
+        ownerRow.addView(ui.button(L("Edit", "Edit", "编辑")) {
+            taskFormDialog(group, task)
+        }, ui.lp(ui.wrap))
+        inner.addView(ownerRow)
+        return ui.cardView(inner) { taskDetailDialog(group, task) }
+    }
+
+    private fun taskDetailDialog(group: GroupChatGroup, task: TeamTask) {
+        val col = ui.column()
+        col.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(4))
+        col.addView(ui.label(
+            "${taskStatusLabel(task.status)} · ${taskPriorityLabel(task.priority)}" +
+                (task.projectTag?.let { " · $it" } ?: ""),
+            13f, ui.muted, true))
+        col.addView(ui.spacer(8))
+        col.addView(ui.label(task.description.ifBlank {
+            L("No description", "Tanpa deskripsi", "没有描述")
+        }, 14f))
+        col.addView(ui.spacer(12))
+        val ownerName = task.ownerId?.let { ownerId ->
+            teamMembers(group).firstOrNull { it.first == ownerId }?.second
+        } ?: L("Unassigned", "Belum ada pemilik", "未分配")
+        col.addView(ui.mutedLabel(
+            L("Owner", "Pemilik", "负责人") + ": $ownerName · " +
+                L("Created by", "Dibuat oleh", "创建者") +
+                " ${task.createdByName.ifEmpty { "You" }}"))
+        col.addView(ui.spacer(14))
+        col.addView(ui.label(
+            L("Move to", "Pindah ke", "移动到"), 14f, ui.text, true))
+        col.addView(ui.spacer(6))
+        val statusRow = ui.row()
+        for (status in TeamLogic.taskStatuses) {
+            statusRow.addView(ui.chip(taskStatusLabel(status),
+                task.status == status) {
+                TeamLogic.updateTask(group, task.id, task.title,
+                    task.description, task.ownerId, status, task.priority,
+                    task.projectTag, System.currentTimeMillis())
+                store.saveGroups()
+                show(Screen.TaskBoard(group.id))
+            }, ui.lp(ui.wrap, end = 6))
+        }
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(statusRow)
+        })
+        val activity = group.taskActivity
+            .filter { it.taskId == task.id }
+            .sortedByDescending { it.createdAt }.take(20)
+        if (activity.isNotEmpty()) {
+            col.addView(ui.spacer(14))
+            col.addView(ui.label(
+                L("Activity", "Aktivitas", "动态"), 14f, ui.text, true))
+            for (entry in activity) {
+                col.addView(ui.spacer(6))
+                col.addView(ui.mutedLabel(
+                    "${entry.actorName} · ${entry.summary} · " +
+                        ui.relativeTime(entry.createdAt), 12f))
+            }
+        }
+        val scroll = ScrollView(this).apply { addView(col) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(task.title)
+            .setView(scroll)
+            .setNegativeButton(L("Close", "Tutup", "关闭"), null)
+            .setNeutralButton(L("Edit", "Edit", "编辑")) { _, _ ->
+                taskFormDialog(group, task)
+            }
+        if (task.status == "waiting_user") {
+            dialog.setPositiveButton(
+                L("Answer", "Jawab", "回复")) { _, _ ->
+                answerTaskDialog(group, task)
+            }
+        }
+        dialog.show()
+    }
+
+    private fun answerTaskDialog(group: GroupChatGroup, task: TeamTask) {
+        val input = ui.input(
+            L("Your decision…", "Keputusan kamu…", "你的决定…"),
+            multiline = true, minLines = 3)
+        val box = ui.column(input)
+        box.setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(4))
+        AlertDialog.Builder(this)
+            .setTitle(L("Answer task", "Jawab tugas", "回复任务"))
+            .setView(box)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
+            .setPositiveButton(L("Send", "Kirim", "发送")) { _, _ ->
+                val answer = input.text.toString().trim()
+                if (answer.isEmpty()) {
+                    toast(L("Write an answer first.",
+                        "Tulis jawaban dulu.", "请先写回复。"))
+                    return@setPositiveButton
+                }
+                val ownerName = task.ownerId?.let { ownerId ->
+                    teamMembers(group).firstOrNull { it.first == ownerId }?.second
+                } ?: teamMembers(group)
+                    .firstOrNull { it.first == group.orchestratorId }?.second
+                    ?: "team"
+                task.status = "in_progress"
+                task.updatedAt = System.currentTimeMillis()
+                group.taskActivity.add(TeamTaskActivity(
+                    taskId = task.id, type = "answered", actorId = null,
+                    actorName = "You", summary = answer,
+                    createdAt = System.currentTimeMillis()))
+                store.saveGroups()
+                val refusal = engine.sendTeam(group.id,
+                    "@$ownerName Decision for task \"${task.title}\": $answer",
+                    null, emptyList())
+                if (refusal != null) {
+                    alert(L("Not sent", "Tidak terkirim", "未发送"), refusal)
+                    show(Screen.TaskBoard(group.id))
+                } else {
+                    show(Screen.TeamThread(group.id))
+                }
+            }.show()
+    }
+
+    private fun taskFormDialog(group: GroupChatGroup, existing: TeamTask?) {
+        val col = ui.column()
+        col.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(4))
+        val title = ui.input(L("Title", "Judul", "标题"), existing?.title ?: "")
+        val description = ui.input(
+            L("Description — what done looks like",
+                "Deskripsi — seperti apa selesainya", "描述 — 完成的标准"),
+            existing?.description ?: "", multiline = true, minLines = 3)
+        val tag = ui.input(
+            L("Project tag (optional)", "Tag proyek (opsional)", "项目标签（可选）"),
+            existing?.projectTag ?: "")
+        col.addView(title); col.addView(ui.spacer(10))
+        col.addView(description); col.addView(ui.spacer(10))
+        col.addView(tag); col.addView(ui.spacer(14))
+
+        var ownerId = existing?.ownerId
+        col.addView(ui.label(L("Owner", "Pemilik", "负责人"), 14f, ui.text, true))
+        col.addView(ui.spacer(6))
+        val ownerRow = ui.row()
+        fun drawOwners() {
+            ownerRow.removeAllViews()
+            ownerRow.addView(ui.chip(
+                L("Unassigned", "Belum ada", "未分配"), ownerId == null) {
+                ownerId = null; drawOwners()
+            }, ui.lp(ui.wrap, end = 6))
+            for ((id, name) in teamMembers(group)) {
+                ownerRow.addView(ui.chip(name, ownerId == id) {
+                    ownerId = id; drawOwners()
+                }, ui.lp(ui.wrap, end = 6))
+            }
+        }
+        drawOwners()
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(ownerRow)
+        })
+        col.addView(ui.spacer(14))
+
+        var status = existing?.status ?: "backlog"
+        col.addView(ui.label(L("Status", "Status", "状态"), 14f, ui.text, true))
+        col.addView(ui.spacer(6))
+        val statusRow = ui.row()
+        fun drawStatuses() {
+            statusRow.removeAllViews()
+            for (value in TeamLogic.taskStatuses) {
+                statusRow.addView(ui.chip(taskStatusLabel(value),
+                    status == value) {
+                    status = value; drawStatuses()
+                }, ui.lp(ui.wrap, end = 6))
+            }
+        }
+        drawStatuses()
+        col.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(statusRow)
+        })
+        col.addView(ui.spacer(14))
+
+        var priority = existing?.priority ?: "normal"
+        col.addView(ui.label(
+            L("Priority", "Prioritas", "优先级"), 14f, ui.text, true))
+        col.addView(ui.spacer(6))
+        val priorityRow = ui.row()
+        fun drawPriorities() {
+            priorityRow.removeAllViews()
+            for (value in TeamLogic.taskPriorities) {
+                priorityRow.addView(ui.chip(taskPriorityLabel(value),
+                    priority == value) {
+                    priority = value; drawPriorities()
+                }, ui.lp(ui.wrap, end = 6))
+            }
+        }
+        drawPriorities()
+        col.addView(priorityRow)
+
+        val scroll = ScrollView(this).apply { addView(col) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (existing == null)
+                L("New task", "Tugas baru", "新任务")
+            else L("Edit task", "Edit tugas", "编辑任务"))
+            .setView(scroll)
+            .setNegativeButton(L("Cancel", "Batal", "取消"), null)
+            .setPositiveButton(L("Save", "Simpan", "保存")) { _, _ ->
+                val now = System.currentTimeMillis()
+                val ok = if (existing == null) {
+                    TeamLogic.createTask(group, title.text.toString(),
+                        description.text.toString(), ownerId, status, priority,
+                        tag.text.toString(), now) != null
+                } else {
+                    TeamLogic.updateTask(group, existing.id,
+                        title.text.toString(), description.text.toString(),
+                        ownerId, status, priority, tag.text.toString(), now)
+                }
+                if (!ok) {
+                    toast(L("Task title is required.",
+                        "Judul tugas wajib diisi.", "任务标题必填。"))
+                } else {
+                    store.saveGroups()
+                    show(Screen.TaskBoard(group.id))
+                }
+            }
+        if (existing != null) {
+            dialog.setNeutralButton(L("Delete", "Hapus", "删除")) { _, _ ->
+                confirm(
+                    L("Delete this task?", "Hapus tugas ini?", "删除这个任务？"),
+                    existing.title,
+                    L("Delete", "Hapus", "删除")) {
+                    TeamLogic.deleteTask(group, existing.id)
+                    store.saveGroups()
+                    show(Screen.TaskBoard(group.id))
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun editSkill(skill: GroupSharedSkill, done: () -> Unit) {
