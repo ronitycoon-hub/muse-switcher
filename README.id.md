@@ -13,6 +13,10 @@ Dua repo sumber itu tetap dicantumkan apa adanya. Lisensinya MIT, lihat
 
 [English](./README.md) | **Bahasa Indonesia** | [简体中文](./README.zh-CN.md)
 
+<p align="center">
+  <img src="./docs/assets/feature-chat-tim.png" alt="Chat Tim Muse Switcher v2.0.0: mode Room dengan orkestrator, bubble berwarna per anggota, mention, reaksi, dan lampiran file (data demo)" width="100%" />
+</p>
+
 ## Yang bisa dilakukan
 
 - Memakai banyak akun Muse dalam satu aplikasi, masing-masing terpisah.
@@ -38,6 +42,18 @@ Dua repo sumber itu tetap dicantumkan apa adanya. Lisensinya MIT, lihat
 
 Data chat tim dan papan tugas disimpan lokal. Data itu tidak dikirim ke
 Mission Control Web atau Neon.
+
+## Tangkapan layar (v2.0.0)
+
+Tampilan asli v2.0.0 dengan data demo generik.
+
+| Papan tugas lokal | Kantor 3D (desktop) |
+| --- | --- |
+| <img src="./docs/assets/feature-task-board.png" alt="Papan tugas lokal: Antrean, Jalan, Nunggu kamu, Diperiksa, Selesai, dengan badge prioritas, tag proyek, dan pemilik" width="100%" /> | <img src="./docs/assets/feature-kantor-3d.png" alt="Kantor 3D: enam anggota tim berlabel nama dan role di meja masing-masing, ruang server, dan area santai" width="100%" /> |
+
+<p align="center">
+  <img src="./docs/assets/feature-help.png" alt="Halaman Bantuan di dalam aplikasi dengan kartu panduan accordion" width="100%" />
+</p>
 
 ## Unduh
 

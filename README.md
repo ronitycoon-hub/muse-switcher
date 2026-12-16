@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="./docs/assets/showcase-fork.png?v=2" alt="Muse Switcher on four platforms: desktop (macOS & Windows), native iOS app, and native Android app" width="100%" />
+  <img src="./docs/assets/feature-chat-tim.png" alt="Muse Switcher v2.0.0 Team Chat (Room) with a configurable orchestrator, colored member bubbles, mentions, reactions, and file attachments (Indonesian UI, demo data)" width="100%" />
 </p>
 
 **Muse Switcher** (`muse-switcher`) is an ultra-light (**~3.4 MB on macOS / ~4 MB Windows installer**, zero Electron / Chromium bloat) native multi-platform client for **Meta Muse ([muse.ai](https://muse.ai))** built around these workflows:
@@ -16,6 +16,19 @@
 2. **Native iOS & Android Apps**: The real desktop `muse.ai` UI in a native shell on iPhone and Android, one isolated login per account, quota dashboard, and group chats — see [iOS App](#ios-app-ios) and [Android App](#android-app-android) below.
 3. **Mobile Companion (`Muse Relay`)**: Pair your iPhone or Android in 3 seconds via offline QR code to carry every desktop Muse account in your pocket — sync real `muse.ai` chat history, switch accounts one-handed via an iOS-style bottom sheet, connect directly over LAN/Tailscale or remotely over 4G/5G using your own free **AES-256-GCM end-to-end encrypted** Cloudflare Worker relay, complete with a built-in 3-step self-check and deployment troubleshooter.
 
+
+## Screenshots (v2.0.0)
+
+Real v2.0.0 interface with generic demo data, shown in Bahasa Indonesia
+(the app also ships in English and Simplified Chinese).
+
+| Local task board | Kantor 3D office (desktop) |
+| --- | --- |
+| <img src="./docs/assets/feature-task-board.png" alt="Local task board with Backlog, In progress, Waiting for you, In review, and Done columns, priority badges, project tags, and owners" width="100%" /> | <img src="./docs/assets/feature-kantor-3d.png" alt="Kantor 3D low-poly office with six labeled team members at their desks, a server room, and a lounge" width="100%" /> |
+
+<p align="center">
+  <img src="./docs/assets/feature-help.png" alt="In-app Help page with accordion guide cards" width="100%" />
+</p>
 
 ## iOS App (`ios/`)
 
