@@ -1,20 +1,18 @@
 name: Build Windows Client
 
+# CI for main, plus reusable build for release.yml (workflow_call).
+# Artifact only: release.yml creates the GitHub Release once, with every
+# platform attached, so this workflow never uploads (or silently skips
+# uploading) on its own.
 on:
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Optional existing GitHub Release tag (e.g. v1.5.0) to attach the Windows installer to"
-        required: false
-        default: ""
+  workflow_call:
   push:
     branches:
       - main
-    tags:
-      - "v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -74,27 +72,3 @@ jobs:
           name: muse-switcher-windows-x64
           path: dist-windows/*
           if-no-files-found: error
-
-      - name: Upload to GitHub Release (if release exists)
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $tag = ""
-          if ("${{ github.ref_type }}" -eq "tag") {
-            $tag = "${{ github.ref_name }}"
-          } elseif ("${{ inputs.release_tag }}" -ne "") {
-            $tag = "${{ inputs.release_tag }}"
-          }
-          if ($tag -eq "") {
-            Write-Host "No release tag specified; skipping release upload."
-            exit 0
-          }
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host "Release $tag does not exist yet; skipping release upload (download from workflow artifacts instead)."
-            exit 0
-          }
-          $exe = Get-ChildItem -Path "dist-windows" -Filter "*.exe" | Select-Object -First 1
-          gh release upload $tag $exe.FullName --clobber
-          Write-Host "Uploaded $($exe.Name) to GitHub Release $tag"
