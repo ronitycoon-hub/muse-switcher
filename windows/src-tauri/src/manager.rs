@@ -1,8 +1,9 @@
 use crate::crypto_backup::{
   decrypt_backup_envelope, encrypt_backup_payload, extract_email_hint_from_cookies,
-  format_cookies_export, is_muse_allowed_cookie_domain, normalize_account_proxy,
-  parse_cookie_input, parse_legacy_chrome_export, pull_encrypted_webdav, push_encrypted_webdav,
-  summarize_cookie_expiry, test_proxy_connection, test_webdav_connection,
+  format_cookies_export, is_muse_allowed_cookie_domain, iso8601_utc, normalize_account_proxy,
+  parse_cookie_input, parse_legacy_chrome_export, parse_plain_cookie_backup,
+  pull_encrypted_webdav, push_encrypted_webdav, summarize_cookie_expiry, test_proxy_connection,
+  test_webdav_connection, utc_date_stamp, PLAIN_BACKUP_MAX_BYTES,
 };
 use crate::group_engine::{
   build_group_member_prompt, build_review_stage_instruction, evaluate_account_quota,
@@ -16,6 +17,7 @@ use crate::models::{
   merge_site_adapters, now_ms, resolve_adapter_for_host, save_store_atomic, AccountBotState,
   AccountPageError, AutoApproveLogEntry, BackupPayload, CookieSpec, DownloadItemRecord, ExternalAgentRecord,
   GroupChatMessage, GroupChatRecord, GroupMemberRole, GroupSharedSkill, ManagerSnapshot, MemberKey,
+  PlainCookieBackup, PlainCookieBackupAccount,
   MuseAccountRecord, MuseStoreFile, PluginSlashCommand, QuickPromptRecord, QuotaDetail, RelayState,
   SiteAdapterConfig, SiteAdaptersSnapshot, SkillRecord, SyncImportSummary, TeamAttachment,
   TeamMemberProfile, TeamReaction, TeamTask, TeamTaskActivity, UpdateState, WebDavConfig,
@@ -3381,6 +3383,178 @@ impl AppManager {
         Ok(json!({ "snapshot": snap, "summary": Value::Null }))
       }
 
+      "exportAllCookies" => {
+        let accounts: Vec<(String, String, Option<String>)> = {
+          let st = self.inner.lock().await;
+          st.store
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), a.alias.clone(), a.email.clone()))
+            .collect()
+        };
+        let mut entries: Vec<PlainCookieBackupAccount> = Vec::new();
+        let mut total_cookies = 0usize;
+        for (id, alias, email) in &accounts {
+          // Native cookie store, httpOnly included, like macOS. A
+          // failure aborts the export instead of writing a file that
+          // silently misses an account's cookies.
+          let cookies = self.read_account_cookies(app, id).await.map_err(|_| {
+            format!("Could not read cookies for account \"{alias}\"; export cancelled")
+          })?;
+          total_cookies += cookies.len();
+          entries.push(PlainCookieBackupAccount {
+            name: alias.clone(),
+            email: email.clone(),
+            cookies,
+          });
+        }
+        let now = now_ms();
+        let backup = PlainCookieBackup {
+          app: "Muse Switcher".into(),
+          version: 1,
+          exported_at: iso8601_utc(now),
+          accounts: entries,
+        };
+        let file_name = format!("muse-switcher-cookies-{}.json", utc_date_stamp(now));
+        if let Some(path) = rfd::FileDialog::new()
+          .set_file_name(&file_name)
+          .add_filter("JSON", &["json"])
+          .save_file()
+        {
+          let body = serde_json::to_string_pretty(&backup)
+            .map_err(|_| "Could not build the cookies backup".to_string())?;
+          write_private_file(&path, body.as_bytes())
+            .map_err(|e| format!("Could not save the cookies backup: {e}"))?;
+          {
+            let mut st = self.inner.lock().await;
+            st.notice = Some(format!(
+              "Exported {total_cookies} cookies from {} accounts",
+              backup.accounts.len()
+            ));
+          }
+          self.emit_snapshot(app).await;
+          return Ok(json!({
+            "savedPath": path.to_string_lossy(),
+            "accountCount": backup.accounts.len(),
+            "cookieCount": total_cookies
+          }));
+        }
+        Ok(json!({
+          "savedPath": Value::Null,
+          "accountCount": backup.accounts.len(),
+          "cookieCount": total_cookies
+        }))
+      }
+
+      "importPlainBackup" => {
+        if let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
+          let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
+          if meta.len() > PLAIN_BACKUP_MAX_BYTES as u64 {
+            return Err("Backup file is too large".into());
+          }
+          let raw = fs::read(&path).map_err(|e| e.to_string())?;
+          let backup = parse_plain_cookie_backup(&raw)?;
+          let mut added: Vec<(String, Vec<CookieSpec>)> = Vec::new();
+          let mut skipped = 0usize;
+          {
+            let mut st = self.inner.lock().await;
+            let mut known_aliases: HashSet<String> = st
+              .store
+              .accounts
+              .iter()
+              .map(|a| a.alias.trim().to_lowercase())
+              .collect();
+            let mut known_emails: HashSet<String> = st
+              .store
+              .accounts
+              .iter()
+              .filter_map(|a| a.email.as_ref().map(|e| e.trim().to_lowercase()))
+              .collect();
+            for item in backup.accounts {
+              let alias_key = item.name.trim().to_lowercase();
+              let email = item
+                .email
+                .clone()
+                .or_else(|| extract_email_hint_from_cookies(&item.cookies));
+              let email_key = email.as_ref().map(|e| e.trim().to_lowercase());
+              let duplicate = known_aliases.contains(&alias_key)
+                || email_key.as_ref().is_some_and(|e| known_emails.contains(e));
+              if duplicate {
+                skipped += 1;
+                continue;
+              }
+              known_aliases.insert(alias_key);
+              if let Some(e) = &email_key {
+                known_emails.insert(e.clone());
+              }
+              let (exp, sess) = summarize_cookie_expiry(&item.cookies);
+              let id = uuid::Uuid::new_v4().to_string();
+              st.store.accounts.push(MuseAccountRecord {
+                id: id.clone(),
+                alias: item.name,
+                email,
+                display_name: None,
+                note: String::new(),
+                created_at_ms: now_ms(),
+                auto_alias: false,
+                proxy_url: None,
+                timezone: None,
+                avatar_url: None,
+                quota_text: None,
+                quota_percent: None,
+                quota_detail: None,
+                auth_state: if item.cookies.is_empty() {
+                  "unknown".into()
+                } else {
+                  "authenticated".into()
+                },
+                cookie_expires_at_ms: exp,
+                cookie_session_only: sess,
+                last_synced_at_ms: None,
+                pinned: false,
+                tags: vec![],
+                email_locked: false,
+                auto_approve: false,
+                auto_approve_mode: "off".into(),
+              });
+              added.push((id, item.cookies));
+            }
+            if st.active_account_id.is_none() {
+              st.active_account_id = st.store.accounts.first().map(|a| a.id.clone());
+              st.store.last_active_account_id = st.active_account_id.clone();
+            }
+          }
+          let added_count = added.len();
+          let mut cookie_count = 0usize;
+          for (id, cookies) in &added {
+            if !cookies.is_empty() {
+              cookie_count += self.write_account_cookies(app, id, cookies).await;
+            }
+          }
+          {
+            let mut st = self.inner.lock().await;
+            st.notice = Some(if skipped > 0 {
+              format!(
+                "Imported {added_count} account(s) with {cookie_count} cookies, skipped {skipped} duplicate(s)"
+              )
+            } else {
+              format!("Imported {added_count} account(s) with {cookie_count} cookies")
+            });
+          }
+          let snap = self.persist_and_emit(app).await;
+          return Ok(json!({
+            "snapshot": snap,
+            "summary": {
+              "addedAccounts": added_count,
+              "cookieCount": cookie_count,
+              "skippedDuplicates": skipped
+            }
+          }));
+        }
+        let snap = self.emit_snapshot(app).await;
+        Ok(json!({ "snapshot": snap, "summary": Value::Null }))
+      }
+
       "importLegacyChromeExport" => {
         if let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
           let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
@@ -3480,6 +3654,67 @@ impl AppManager {
       st.warm_pool.get(id)?.webview_label.clone()
     };
     app.get_webview(&label)
+  }
+
+  async fn read_account_cookies(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    account_id: &str,
+  ) -> Result<Vec<CookieSpec>, String> {
+    let label = self.ensure_account_view(app, account_id, false).await?;
+    let wv = app
+      .get_webview(&label)
+      .ok_or_else(|| "account view is not available".to_string())?;
+    let native = wv
+      .cookies()
+      .map_err(|_| "cookie store is not available".to_string())?;
+    Ok(
+      native
+        .iter()
+        .filter(|c| is_muse_allowed_cookie_domain(c.domain().unwrap_or("")))
+        .map(cookie_spec_from_native)
+        .collect(),
+    )
+  }
+
+  async fn write_account_cookies(
+    self: &Arc<Self>,
+    app: &AppHandle,
+    account_id: &str,
+    cookies: &[CookieSpec],
+  ) -> usize {
+    let Ok(label) = self.ensure_account_view(app, account_id, false).await else {
+      return 0;
+    };
+    let Some(wv) = app.get_webview(&label) else {
+      return 0;
+    };
+    let mut queued = 0usize;
+    for spec in cookies {
+      if wv.set_cookie(native_cookie_from_spec(spec)).is_ok() {
+        queued += 1;
+      }
+    }
+    // set_cookie is fire-and-forget on the main thread; read the store
+    // back (queued after the writes) so the count is what landed.
+    let written = match wv.cookies() {
+      Ok(stored) => cookies
+        .iter()
+        .filter(|spec| {
+          stored.iter().any(|c| {
+            c.name() == spec.name
+              && c.domain().unwrap_or("").trim_start_matches('.')
+                == spec.domain.trim_start_matches('.')
+          })
+        })
+        .count(),
+      Err(_) => queued,
+    };
+    if written > 0 {
+      // The view started loading before the cookies landed.
+      let _ = wv.eval("location.reload();");
+    }
+    written
   }
 
   async fn inject_cookies_via_js(&self, app: &AppHandle, account_id: &str, cookies: &[CookieSpec]) {
@@ -5604,4 +5839,76 @@ impl AppManager {
       _ => Err(format!("未知 Relay 指令：{method}")),
     }
   }
+}
+
+fn cookie_spec_from_native(cookie: &tauri::webview::Cookie<'_>) -> CookieSpec {
+  use tauri::webview::cookie::{Expiration, SameSite};
+  let domain = cookie.domain().unwrap_or("").to_string();
+  let (expiration_date, session) = match cookie.expires() {
+    Some(Expiration::DateTime(dt)) => (Some(dt.unix_timestamp() as f64), false),
+    _ => (None, true),
+  };
+  CookieSpec {
+    name: cookie.name().to_string(),
+    value: cookie.value().to_string(),
+    host_only: Some(!domain.starts_with('.')),
+    domain,
+    path: cookie.path().unwrap_or("/").to_string(),
+    secure: cookie.secure().unwrap_or(false),
+    http_only: cookie.http_only().unwrap_or(false),
+    same_site: Some(
+      match cookie.same_site() {
+        Some(SameSite::Strict) => "strict",
+        Some(SameSite::None) => "none",
+        _ => "lax",
+      }
+      .into(),
+    ),
+    expiration_date,
+    session: Some(session),
+  }
+}
+
+fn native_cookie_from_spec(spec: &CookieSpec) -> tauri::webview::Cookie<'static> {
+  use tauri::webview::cookie::{Cookie, SameSite};
+  let mut builder = Cookie::build((spec.name.clone(), spec.value.clone()))
+    .domain(spec.domain.clone())
+    .path(if spec.path.is_empty() { "/".into() } else { spec.path.clone() })
+    .secure(spec.secure)
+    .http_only(spec.http_only);
+  builder = match spec.same_site.as_deref() {
+    Some("strict") => builder.same_site(SameSite::Strict),
+    Some("none") => builder.same_site(SameSite::None),
+    Some("lax") => builder.same_site(SameSite::Lax),
+    _ => builder,
+  };
+  if spec.session != Some(true) {
+    if let Some(exp) = spec.expiration_date {
+      if let Ok(dt) =
+        tauri::webview::cookie::time::OffsetDateTime::from_unix_timestamp(exp as i64)
+      {
+        builder = builder.expires(dt);
+      }
+    }
+  }
+  builder.build()
+}
+
+fn write_private_file(path: &std::path::Path, body: &[u8]) -> std::io::Result<()> {
+  use std::io::Write;
+  let mut options = fs::OpenOptions::new();
+  options.write(true).create(true).truncate(true);
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::OpenOptionsExt;
+    options.mode(0o600);
+  }
+  let mut file = options.open(path)?;
+  #[cfg(unix)]
+  {
+    // An existing file keeps its old permissions; tighten them too.
+    use std::os::unix::fs::PermissionsExt;
+    let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+  }
+  file.write_all(body)
 }
