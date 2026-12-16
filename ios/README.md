@@ -32,11 +32,23 @@ never logs you out of the others.
 - **Plain cookies backup (JSON)** — export all accounts, import a backup.
   The format is identical to the Mac app's, so backups move between the Mac
   and iPhone apps.
+- **Team chat (Room) and task board** — local teams with a configurable
+  orchestrator, mentions, replies, reactions, attachments, and Markdown,
+  plus the local task board (manual editing as a fallback). Team data
+  stays on the device.
+- **Three languages and Help** — English, Bahasa Indonesia (finished tasks
+  are **Selesai**), and Simplified Chinese, following the system language
+  by default, with an in-app Help page and a responsive layout. Kantor 3D
+  is desktop-only for now (Linux, Windows, macOS); iOS comes later.
 
 ## Install without a Mac (Windows + iPhone)
 
 No Mac? Every release also ships an **unsigned `.ipa`**, built by GitHub
-Actions. Download it from
+Actions. Honest status for v2.0.0: iOS (like macOS) has only had shadow
+QA so far — CI builds and code-level checks, no real-device QA yet — so
+expect rough edges and please report them. The macOS build is likewise
+not notarized yet. Downloads and updates come from this repository,
+[wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher). Download it from
 [Releases](https://github.com/wisnurafi/muse-switcher/releases),
 sign and install it from a Windows PC with Sideloadly or AltStore using your
 own free Apple ID, and refresh it once a week (Apple's 7-day rule for free
@@ -71,7 +83,8 @@ GitHub Actions (`.github/workflows/build-ios.yml` at the repo root, unsigned).
 Green CI means the project compiles.
 
 Releases are shared with the desktop app: one version, one GitHub Release,
-macOS + Windows + iOS assets together (shared version numbers from v1.7.4 on;
+Linux + macOS + Windows + Android + iOS assets together (shared version
+numbers from v1.7.4 on;
 this app was v1.3.0 in its old repo). A version tag also runs
 `.github/workflows/release-ios.yml`: a Release build for real iPhones with
 signing off, packaged as `MuseSwitcher-<version>-unsigned.ipa` and attached

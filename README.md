@@ -75,7 +75,8 @@ to its authors.
   lounge with ping pong and foosball. Agents work, meet, wander, and play
   based on real team activity; click an agent to focus and message them.
   Visual reference: [Claw3D](https://github.com/iamlukethedev/Claw3D)
-  (MIT) by LukeTheDev.
+  (MIT) by LukeTheDev. Desktop only for now: Linux, Windows, and macOS;
+  Android and iOS do not have Kantor 3D yet.
 - **Dashboard home (desktop)** — an account overview as the default view,
   with quota at a glance.
 - **Plain cookie backup** — export all accounts' cookies to one readable
@@ -120,12 +121,24 @@ to its authors.
 
 ### New in v2.0.0
 
-- **First release of this fork** — Linux finalized end to end, then every
-  feature and fix brought to Windows, Android, macOS, and iOS: team chat
-  with an orchestrator, task board, Kantor 3D office (Linux, Windows,
-  macOS), three interface languages, complete Help, responsive layout,
+- **First release of this fork** — Linux finalized end to end (Linux is
+  FINAL), then every feature and fix brought to Windows, Android, macOS,
+  and iOS: team chat (Room mode) with a configurable orchestrator, task
+  board, Kantor 3D office (Linux, Windows, and macOS only; Android and
+  iOS come later), three interface languages (English, Bahasa Indonesia
+  — where the finished status is **Selesai** — and Simplified Chinese),
+  a collapsible toolbar, complete in-app Help, responsive layout,
   smaller Linux packages, and one centralized release workflow that
   verifies the complete package set before publishing.
+- **Updates and downloads come from this repository** —
+  [wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher)
+  Releases. Android release builds are signed with a permanent key, so
+  updates install in place over the previous version.
+- **Honest platform status** — Linux, Windows, and Android were QA'd on
+  real devices. macOS and iOS have only had shadow QA so far (CI builds
+  and code-level checks, no real-device QA yet): the macOS build is not
+  notarized, and the iOS `.ipa` is unsigned and must be signed with your
+  own Apple ID. Expect rough edges there and please report them.
 
 ### New in v1.8.1
 
@@ -237,7 +250,7 @@ Download the latest installers from **[GitHub Releases](https://github.com/wisnu
 - **Linux (AppImage)**: `Muse-Switcher-*-Linux-x64.AppImage`
 - **Linux (Debian / Ubuntu)**: `Muse-Switcher-*-Linux-x64.deb`
 - **Linux (Fedora)**: `Muse-Switcher-*-Linux-x64.rpm`
-- **macOS (Apple Silicon)**: `Muse-Switcher-*-macOS-arm64.dmg`
+- **macOS (universal, Apple Silicon + Intel)**: `Muse-Switcher-*-macOS-universal.zip` (a `.dmg` is attached when the build produces one; not notarized yet)
 - **Windows (x64)**: `Muse-Switcher-*-Windows-x64-setup.exe` (uses built-in Edge WebView2)
 - **iOS (unsigned .ipa)**: `MuseSwitcher-*-unsigned.ipa` — sign it with your own free Apple ID, no Mac needed; see [ios/docs/INSTALL-WITHOUT-MAC.md](ios/docs/INSTALL-WITHOUT-MAC.md)
 - **Android (8.0+, universal)**: `MuseSwitcher-*.apk` — see [android/docs/INSTALL-ANDROID.md](android/docs/INSTALL-ANDROID.md)

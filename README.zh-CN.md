@@ -1,9 +1,9 @@
-# Muse Switcher（Meta Muse 原生 macOS & Windows 多账号桌面客户端）
+# Muse Switcher（Meta Muse 原生 Linux、macOS、Windows、iOS & Android 多账号客户端）
 
 <p align="left">
-  <a href="./README.md">English</a> | <strong>简体中文</strong> ·
+  <a href="./README.md">English</a> | <a href="./README.id.md">Bahasa Indonesia</a> | <strong>简体中文</strong> ·
   <a href="https://wisnurafi.github.io/muse-switcher/zh.html">项目主页</a> ·
-  <a href="https://github.com/wisnurafi/muse-switcher/releases/latest">下载安装包 (macOS .dmg / Windows .exe)</a> ·
+  <a href="https://github.com/wisnurafi/muse-switcher/releases/latest">下载安装包 (Linux / macOS / Windows / iOS / Android)</a> ·
   <a href="https://wisnurafi.github.io/muse-switcher/llms.txt">llms.txt</a>
 </p>
 
@@ -15,7 +15,9 @@
   </picture>
 </p>
 
-**Muse Switcher**（`muse-switcher`）是专注 **Meta Muse（[muse.ai](https://muse.ai)）** 的超轻量原生桌面客户端（**macOS 仅 ~3.4 MB / Windows 安装包仅 ~4 MB，无 Electron / Chromium 冗余**），核心涵盖两大高频场景：
+> **Fork 说明：** 本仓库 fork 自 [fallahibagaskara/muse-switcher](https://github.com/fallahibagaskara/muse-switcher)，后者又 fork 自 [lucaisgrowing/muse-switcher](https://github.com/lucaisgrowing/muse-switcher)。MIT 许可，两个上游仓库及其作者均完整署名，见 [`LICENSE`](./LICENSE)。上游做了桌面端（macOS + Windows）、额度追踪、桌面群聊、手机互联 / Muse Relay、`SKILL.md`、插件、WebDAV/加密同步、单号代理与自动更新；中间 fork 增加了仪表盘主页、明文 Cookie 备份与原生 iOS/Android 应用；本 fork 增加 Linux、本地团队聊天（Room 模式 + 协调者）、本地任务看板、Kantor 3D 办公室、印度尼西亚语与帮助页。
+
+**Muse Switcher**（`muse-switcher`）是专注 **Meta Muse（[muse.ai](https://muse.ai)）** 的超轻量原生多平台客户端（**macOS 仅 ~3.4 MB / Windows 安装包仅 ~4 MB，无 Electron / Chromium 冗余**），核心涵盖两大高频场景：
 1. **桌面端多账号专业工作台**：macOS 14+（原生 **Swift 6 + AppKit + WebKit**）与 Windows 10/11（原生 **Tauri v2 + Edge WebView2**）双端提供系统级多账号容器隔离、独立代理、实时额度追踪、一键跨号续聊、多号群聊与 `SKILL.md` 插件生态。
 2. **手机互联（Muse Relay）随身遥控终端**：扫码 3 秒将电脑上的全部 Muse 账号同步到手机，像原生 App 一样全屏查看真实对话记录、单手切号、跨号续聊、参与群聊与远程批准工具授权；支持在家局域网零配置直连，也支持出门 4G/5G 免费自建 **AES-256-GCM 端到端加密** 中继，并自带一键体检与报错排障助手。
 
@@ -66,11 +68,23 @@
 
 ---
 
-## 下载与构建（macOS 14+ / Windows 10 & 11）
+## v2.0.0 新增
+
+- **本 fork 首个正式版** —— Linux 已端到端 FINAL，随后把功能与修复带到 Windows、Android、macOS 与 iOS：团队聊天（Room 模式，协调者可配置）、任务看板、Kantor 3D 办公室（仅 Linux / Windows / macOS，Android 与 iOS 稍后）、三种界面语言（English、Bahasa Indonesia——完成状态写作 **Selesai**——与简体中文）、可折叠工具栏、完整的应用内帮助、响应式布局、更小的 Linux 安装包，以及发布前校验整套安装包的集中式发布流程。
+- **下载与更新都来自本仓库** [wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher) 的 Releases。Android 正式版使用永久密钥签名，更新可直接覆盖安装。
+- **如实说明平台状态** —— Linux、Windows、Android 已在真机上 QA。macOS 与 iOS 目前只有 shadow QA（CI 构建与代码级检查，尚未真机 QA）：macOS 构建尚未 notarized，iOS `.ipa` 未签名，需用自己的 Apple ID 签名。那两个平台可能还有毛边，欢迎反馈。
+
+## 下载与构建（Linux / macOS 14+ / Windows 10 & 11 / iOS / Android）
 
 可直接从 **[GitHub Releases](https://github.com/wisnurafi/muse-switcher/releases/latest)** 下载对应平台安装包：
-- **macOS (Apple Silicon)**：`Muse-Switcher-*-macOS-arm64.dmg`
+- **Linux (Arch / Omarchy)**：`Muse-Switcher-*-Linux-x64.pkg.tar.zst`
+- **Linux (AppImage)**：`Muse-Switcher-*-Linux-x64.AppImage`
+- **Linux (Debian / Ubuntu)**：`Muse-Switcher-*-Linux-x64.deb`
+- **Linux (Fedora)**：`Muse-Switcher-*-Linux-x64.rpm`
+- **macOS (通用版，Apple Silicon + Intel)**：`Muse-Switcher-*-macOS-universal.zip`（构建产出时附带 `.dmg`；尚未 notarized）
 - **Windows (x64)**：`Muse-Switcher-*-Windows-x64-setup.exe`（基于系统内置 Edge WebView2，开箱即用）
+- **iOS（未签名 .ipa）**：`MuseSwitcher-*-unsigned.ipa` —— 用自己的免费 Apple ID 签名，无需 Mac；见 [ios/docs/INSTALL-WITHOUT-MAC.md](ios/docs/INSTALL-WITHOUT-MAC.md)
+- **Android (8.0+，通用版)**：`MuseSwitcher-*.apk` —— 见 [android/docs/INSTALL-ANDROID.md](android/docs/INSTALL-ANDROID.md)
 
 > **Windows 首次安装提示**：开源项目暂未购买商业 EV 代码签名证书，首次双击 `.exe` 安装程序时若弹出 Windows SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可正常安装。
 

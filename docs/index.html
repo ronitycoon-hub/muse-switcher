@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="google-site-verification" content="a18g4CIbBMvACPnMSNbiMg5_VfHyQmsDq9dES4-oIf8" />
-  <title>Muse Switcher — Native macOS &amp; Windows Multi-Account Client for Meta Muse (muse.ai)</title>
-  <meta name="description" content="Muse Switcher is an ultra-light native macOS 14+ (~3.4 MB) &amp; Windows 10/11 (~4 MB) client for Meta Muse (muse.ai) featuring OS-level multi-account isolation, instant switching, per-account proxy, quota handoff, and built-in Muse Relay mobile companion with real chat history sync, AES-256-GCM E2EE 4G/5G relay &amp; 1-click self-check diagnostics." />
+  <title>Muse Switcher v2.0.0 — Native Linux, macOS, Windows, iOS &amp; Android Multi-Account Client for Meta Muse (muse.ai)</title>
+  <meta name="description" content="Muse Switcher v2.0.0 is an ultra-light native Linux, macOS, Windows, iOS &amp; Android client for Meta Muse (muse.ai): OS-level multi-account isolation, quota handoff, local team chat (Room) with an orchestrator, task board, Kantor 3D office, three languages, and Muse Relay mobile companion with AES-256-GCM E2EE." />
   <meta name="keywords" content="Muse Switcher, muse-switcher, Meta Muse, muse.ai, Muse Relay, mobile companion, macOS multi-account client, Windows Muse client, Muse proxy, Muse quota tracker, Muse group chat, SKILL.md, E2EE Cloudflare Worker relay" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
   <link rel="canonical" href="https://wisnurafi.github.io/muse-switcher/" />
@@ -17,15 +17,15 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Muse Switcher — Native macOS &amp; Windows Multi-Account Client for Meta Muse" />
-  <meta property="og:description" content="Ultra-light (~3 MB) native macOS &amp; Windows client for Meta Muse (muse.ai): isolated multi-account containers, per-account proxies, quota handoff, group chats, SKILL.md &amp; encrypted WebDAV sync." />
+  <meta property="og:title" content="Muse Switcher v2.0.0 — Native Linux, macOS, Windows, iOS &amp; Android Client for Meta Muse" />
+  <meta property="og:description" content="Ultra-light native client for Meta Muse (muse.ai) on Linux, macOS, Windows, iOS &amp; Android: isolated accounts, team chat with an orchestrator, task board, Kantor 3D, three languages." />
   <meta property="og:url" content="https://wisnurafi.github.io/muse-switcher/" />
   <meta property="og:image" content="https://wisnurafi.github.io/muse-switcher/assets/showcase-en.png" />
   <meta property="og:site_name" content="Muse Switcher" />
 
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Muse Switcher — Native macOS &amp; Windows Multi-Account Client for Meta Muse" />
-  <meta name="twitter:description" content="Ultra-light native macOS &amp; Windows client for Meta Muse (muse.ai) with OS-level container isolation, instant switching, quota handoff &amp; group chats." />
+  <meta name="twitter:title" content="Muse Switcher v2.0.0 — Native Linux, macOS, Windows, iOS &amp; Android Client for Meta Muse" />
+  <meta name="twitter:description" content="Ultra-light native client for Meta Muse (muse.ai): isolated accounts, team chat with an orchestrator, task board, Kantor 3D, quota handoff." />
   <meta name="twitter:image" content="https://wisnurafi.github.io/muse-switcher/assets/showcase-en.png" />
 
   <script type="application/ld+json">
@@ -36,16 +36,16 @@
         "@type": "SoftwareApplication",
         "name": "Muse Switcher",
         "alternateName": ["muse-switcher", "Muse Switcher for macOS"],
-        "description": "Ultra-light native macOS 14+ (~3 MB) and Windows 10/11 (~3.8 MB) desktop client for Meta Muse (muse.ai) featuring OS-level multi-account isolation, per-account HTTP/SOCKS5 proxies, live quota sync, cross-account conversation handoff, multi-account group chat orchestration, SKILL.md & plugins, and AES-256-GCM encrypted WebDAV sync.",
+        "description": "Ultra-light native Linux, macOS 14+, Windows 10/11, iOS and Android client for Meta Muse (muse.ai) featuring OS-level multi-account isolation, per-account proxies, live quota sync, local team chat (Room) with an orchestrator, a local task board, Kantor 3D office (desktop), three interface languages, SKILL.md & plugins, and AES-256-GCM encrypted WebDAV sync.",
         "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "macOS 14.0+ (Apple Silicon), Windows 10/11 (x64)",
-        "softwareVersion": "1.7.9",
+        "operatingSystem": "Linux (x64), macOS 14.0+ (universal), Windows 10/11 (x64), iOS 17+, Android 8.0+",
+        "softwareVersion": "2.0.0",
         "fileSize": "3.4MB",
         "url": "https://wisnurafi.github.io/muse-switcher/",
         "downloadUrl": "https://github.com/wisnurafi/muse-switcher/releases/latest",
         "codeRepository": "https://github.com/wisnurafi/muse-switcher",
         "license": "https://opensource.org/licenses/MIT",
-        "inLanguage": ["en", "zh-Hans"],
+        "inLanguage": ["en", "id", "zh-Hans"],
         "author": { "@type": "Person", "name": "lucaisgrowing", "url": "https://github.com/lucaisgrowing" },
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       },
@@ -102,6 +102,7 @@
       <nav class="nav-links" aria-label="Primary">
         <a href="#relay">Mobile Relay</a>
         <a href="#features">Features</a>
+        <a href="#v2">v2.0.0</a>
         <a href="#compare">Compare</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/wisnurafi/muse-switcher" target="_blank" rel="noopener">GitHub</a>
@@ -114,7 +115,7 @@
     <section class="hero">
       <div class="hero-badge">
         <span class="dot-live"></span>
-        <span><strong>v1.7.9</strong> · macOS (~3.4 MB) &amp; Windows (~4 MB) · Desktop Multi-Account + E2EE Mobile Relay</span>
+        <span><strong>v2.0.0</strong> · Linux · macOS · Windows · iOS · Android · Team Chat + Task Board + Kantor 3D</span>
       </div>
       <h1>Run Multiple <span class="grad-text">Meta Muse</span> on Desktop<br/>Control Every Account from Your Phone.</h1>
       <p class="lead">
@@ -123,11 +124,11 @@
       <div class="cta-row">
         <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Download for macOS (.dmg)
+          Download for Linux
         </a>
         <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          Download for Windows (.exe)
+          Download for Windows / macOS / Android / iOS
         </a>
         <a class="btn" href="#relay">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
@@ -135,11 +136,11 @@
         </a>
       </div>
       <p class="install-note">
-        Windows first-launch tip: Open-source builds are currently unsigned. If Windows SmartScreen appears, click <strong>"More info" → "Run anyway"</strong> to install.
+        One release for every platform from <strong>wisnurafi/muse-switcher</strong>. Windows tip: if SmartScreen appears, click <strong>"More info" → "Run anyway"</strong>. macOS is not notarized yet and the iOS .ipa is unsigned (shadow QA so far — see v2.0.0 notes below).
       </p>
       <div class="stat-strip">
         <span><strong>~3.4 MB</strong> Zero Electron</span>
-        <span><strong>macOS &amp; Windows</strong> Native</span>
+        <span><strong>Linux · macOS · Windows · iOS · Android</strong> Native</span>
         <span><strong>Muse Relay</strong> Mobile History &amp; Chat</span>
         <span><strong>AES-256-GCM</strong> End-to-End Encrypted</span>
         <span><strong>MIT</strong> Open Source</span>
@@ -331,7 +332,7 @@
       <div class="sec-head">
         <div class="sec-kicker">Features</div>
         <h2>Crafted for Meta Muse Power Users</h2>
-        <p class="sec-sub">Every detail engineered for multi-account isolation, quota continuity, and fast native macOS workflows.</p>
+        <p class="sec-sub">Every detail engineered for multi-account isolation, quota continuity, and fast native workflows on every platform.</p>
       </div>
       <div class="bento">
         <article class="bento-card wide">
@@ -388,6 +389,53 @@
       </div>
     </section>
 
+    <section id="v2">
+      <div class="sec-head">
+        <div class="sec-kicker">New in v2.0.0</div>
+        <h2>Linux, team chat, task board &amp; Kantor 3D</h2>
+        <p class="sec-sub">v2.0.0 is the first release of this fork. Linux was finalized end to end first (Linux FINAL), then every feature and fix was brought to Windows, Android, macOS, and iOS. Downloads and updates come from <a href="https://github.com/wisnurafi/muse-switcher" target="_blank" rel="noopener">wisnurafi/muse-switcher</a>.</p>
+      </div>
+      <div class="bento">
+        <article class="bento-card wide">
+          <div class="bento-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+          <h3>Team Chat (Room) with an Orchestrator</h3>
+          <p>Several local teams, each with its own members, a configurable orchestrator, room history, mentions, replies, reactions, attachments, and Markdown. A message without a mention goes to the orchestrator; mentioned teammates continue the coordination in the same room. Team data stays local on your device.</p>
+          <div class="bento-chips">
+            <span class="bento-chip">Room mode</span>
+            <span class="bento-chip">Orchestrator</span>
+            <span class="bento-chip">Local data</span>
+          </div>
+        </article>
+        <article class="bento-card wide">
+          <div class="bento-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></div>
+          <h3>Local Task Board</h3>
+          <p>Backlog, In progress, Waiting for you, In review, Done, and Cancelled — with owner, priority, project tag, full details, and history. The orchestrator normally keeps the board updated through structured actions; manual editing stays available as a fallback.</p>
+          <div class="bento-chips">
+            <span class="bento-chip">Owner &amp; priority</span>
+            <span class="bento-chip">Answers post back to chat</span>
+          </div>
+        </article>
+        <article class="bento-card">
+          <div class="bento-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg></div>
+          <h3>Kantor 3D Office</h3>
+          <p>A procedural low-poly 3D office for the active team — meeting room, server room, desks, and a lounge. Agents work, meet, and wander based on real team activity. Desktop only for now: Linux, Windows, and macOS. Android and iOS come later.</p>
+        </article>
+        <article class="bento-card">
+          <div class="bento-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>
+          <h3>Three Languages, Help &amp; Responsive Layout</h3>
+          <p>The full interface in English, Bahasa Indonesia (finished tasks are <strong>Selesai</strong>), or Simplified Chinese, following your system language by default — plus a complete in-app Help page, a collapsible toolbar, and a layout that adapts from narrow windows to wide screens.</p>
+        </article>
+        <article class="bento-card">
+          <div class="bento-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
+          <h3>Five Platforms, One Release</h3>
+          <p>Linux (Arch/Omarchy, AppImage, .deb, .rpm), Windows, macOS (universal), Android (.apk, permanent signing key so updates install in place), and iOS (unsigned .ipa) ship together from one verified release workflow.</p>
+        </article>
+      </div>
+      <p class="install-note" style="text-align:left">
+        Honest platform status: Linux, Windows, and Android were QA'd on real devices. macOS and iOS have only had shadow QA so far (CI builds and code-level checks, no real-device QA yet) — the macOS build is not notarized, and the iOS .ipa is unsigned and must be signed with your own Apple ID. This project is a fork of <a href="https://github.com/fallahibagaskara/muse-switcher" target="_blank" rel="noopener">fallahibagaskara/muse-switcher</a>, itself a fork of <a href="https://github.com/lucaisgrowing/muse-switcher" target="_blank" rel="noopener">lucaisgrowing/muse-switcher</a> (MIT; both credited in full).
+      </p>
+    </section>
+
     <section id="compare">
       <div class="sec-head">
         <div class="sec-kicker">Comparison</div>
@@ -398,7 +446,7 @@
           <thead>
             <tr>
               <th>Capability</th>
-              <th>Muse Switcher (v1.7.9)</th>
+              <th>Muse Switcher (v2.0.0)</th>
               <th>Browser Profiles</th>
               <th>Electron Wrappers</th>
             </tr>
@@ -410,6 +458,8 @@
             <tr><td>Mobile Companion (Muse Relay)</td><td class="yes">Synced History + Sheet Switcher + E2EE Diagnostics</td><td>Not supported</td><td>Not supported</td></tr>
             <tr><td>Multi-Account Group Chat &amp; SKILL.md</td><td class="yes">Native orchestration</td><td>Not supported</td><td>Not supported</td></tr>
             <tr><td>Encrypted WebDAV Cloud Sync</td><td class="yes">AES-256-GCM cross-platform</td><td>Vendor cloud lock-in</td><td>Rarely supported</td></tr>
+            <tr><td>Team Chat (Room) + Task Board + Kantor 3D</td><td class="yes">Local, orchestrator-led (Kantor 3D on desktop)</td><td>Not supported</td><td>Not supported</td></tr>
+            <tr><td>Platforms &amp; Languages</td><td class="yes">Linux, macOS, Windows, iOS, Android · EN / ID / 简体中文</td><td>Varies</td><td>Usually desktop only</td></tr>
           </tbody>
         </table>
       </div>
@@ -450,14 +500,14 @@
 
     <section>
       <div class="bottom-cta">
-        <h2>Ready for a faster Meta Muse workflow on macOS &amp; Windows?</h2>
-        <p>Free, open-source native installers with built-in one-click auto-updates.</p>
+        <h2>Ready for a faster Meta Muse workflow on every platform?</h2>
+        <p>Free, open-source native installers for Linux, macOS, Windows, iOS, and Android, with updates from wisnurafi/muse-switcher.</p>
         <div class="cta-row" style="margin-bottom:0">
-          <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">Download macOS v2.0.0 (.dmg)</a>
-          <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">Download Windows v2.0.0 (.exe)</a>
+          <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">Download Linux v2.0.0</a>
+          <a class="btn primary" href="https://github.com/wisnurafi/muse-switcher/releases/latest" target="_blank" rel="noopener">Download Windows / macOS / Android / iOS v2.0.0</a>
           <a class="btn" href="https://github.com/wisnurafi/muse-switcher" target="_blank" rel="noopener">Star on GitHub</a>
         </div>
-        <p class="install-note">Windows tip: If SmartScreen appears on first launch, click "More info" → "Run anyway".</p>
+        <p class="install-note">Windows tip: if SmartScreen appears, click "More info" → "Run anyway". macOS not notarized yet; iOS .ipa unsigned.</p>
       </div>
     </section>
   </main>
