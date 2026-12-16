@@ -1,5 +1,12 @@
 import qrcode from "qrcode-generator";
+import { HELP_SECTIONS, helpList, helpText } from "../shared/help-content";
 import { renderMarkdown } from "../shared/markdown";
+import {
+  TOOLBAR_COLLAPSED_KEY,
+  parseToolbarCollapsed,
+  serializeToolbarCollapsed,
+  toggleOpenSection,
+} from "../shared/ui-state";
 import { evaluateAccountQuota, formatRemainingExpiry } from "../shared/quota";
 import { BUILTIN_SKILL_PRESETS, SAMPLE_CUSTOM_PLUGIN_MANIFEST } from "../shared/skills-plugins";
 import type {
@@ -43,6 +50,10 @@ let lastSnapshotJson = "";
 
 // Local UI state
 let sidebarCollapsed = false;
+let toolbarCollapsed = (() => {
+  try { return parseToolbarCollapsed(localStorage.getItem(TOOLBAR_COLLAPSED_KEY)); } catch { return false; }
+})();
+let openHelpSections = new Set<string>(["getting-started"]);
 let accountSearch = "";
 let selectedAccountTag = "";
 let skillsTab: "skills" | "plugins" | "sync_hub" = "skills";
@@ -805,13 +816,13 @@ function renderTopBar(): string {
     updateBtnHtml = `<button class="update-pill pulse" id="btn-open-update-modal" data-no-drag="1" title="${bi("发现新版本，点击查看并自动更新", "New version available")}">${ICO.sparkles} ${t("updatePrefix", languagePref)} v${esc(upd.latestVersion)}</button>`;
   }
 
-  let primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("addAccount", languagePref)}</button>`;
+  let primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1" title="${t("addAccount", languagePref)}" aria-label="${t("addAccount", languagePref)}">${ICO.plus} ${t("addAccount", languagePref)}</button>`;
   if (sec === "groups") {
-    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("newGroup", languagePref)}</button>`;
+    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1" title="${t("newGroup", languagePref)}" aria-label="${t("newGroup", languagePref)}">${ICO.plus} ${t("newGroup", languagePref)}</button>`;
   } else if (sec === "team") {
-    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} New team</button>`;
+    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1" title="New team" aria-label="New team">${ICO.plus} New team</button>`;
   } else if (sec === "tasks") {
-    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} New task</button>`;
+    primaryCta = `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1" title="New task" aria-label="New task">${ICO.plus} New task</button>`;
   } else if (sec === "skills_plugins") {
     primaryCta =
       skillsTab === "skills"
@@ -820,7 +831,7 @@ function renderTopBar(): string {
           ? `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.plus} ${t("installPlugin", languagePref)}</button>`
           : `<button class="btn sm primary" id="btn-top-primary-cta" data-no-drag="1">${ICO.refresh} ${bi("盘点当前账号", "Audit Active Account")}</button>`;
   } else if (sec === "sync" || sec === "settings" || sec === "help" || sec === "office") {
-    primaryCta = `<button class="btn sm" id="btn-back-workspace" data-no-drag="1">${t("backWorkspace", languagePref)}</button>`;
+    primaryCta = `<button class="btn sm" id="btn-back-workspace" data-no-drag="1" title="${t("backWorkspace", languagePref)}" aria-label="${t("backWorkspace", languagePref)}">${t("backWorkspace", languagePref)}</button>`;
   }
 
   const pendingAuthIds = new Set(
@@ -843,11 +854,11 @@ function renderTopBar(): string {
       </div>
 
       <nav class="topbar-nav" data-no-drag="1">
-        <button class="nav-pill ${sec === "dashboard" ? "active" : ""}" data-nav="dashboard">
+        <button class="nav-pill ${sec === "dashboard" ? "active" : ""}" data-nav="dashboard" title="Dashboard" aria-label="Dashboard">
           ${ICO.home}
           <span>Dashboard</span>
         </button>
-        <button class="nav-pill ${sec === "accounts" ? "active" : ""}" data-nav="accounts">
+        <button class="nav-pill ${sec === "accounts" ? "active" : ""}" data-nav="accounts" title="${t("navAccounts", languagePref)}" aria-label="${t("navAccounts", languagePref)}">
           ${ICO.layers}
           <span>${t("navAccounts", languagePref)}</span>
           ${
@@ -858,25 +869,25 @@ function renderTopBar(): string {
                 : ""
           }
         </button>
-        <button class="nav-pill ${sec === "team" ? "active" : ""}" data-nav="team">
+        <button class="nav-pill ${sec === "team" ? "active" : ""}" data-nav="team" title="${tri("Team chat", "Chat tim", "团队聊天")}" aria-label="${tri("Team chat", "Chat tim", "团队聊天")}">
           ${ICO.users}
           <span>${tri("Team chat", "Chat tim", "团队聊天")}</span>
           ${teams().length > 0 ? `<span class="nav-count">${teams().length}</span>` : ""}
         </button>
-        <button class="nav-pill ${sec === "tasks" ? "active" : ""}" data-nav="tasks">
+        <button class="nav-pill ${sec === "tasks" ? "active" : ""}" data-nav="tasks" title="${tri("Tasks", "Tugas", "任务")}" aria-label="${tri("Tasks", "Tugas", "任务")}">
           ${ICO.kanban}
           <span>${tri("Tasks", "Tugas", "任务")}</span>
         </button>
-        <button class="nav-pill ${sec === "office" ? "active" : ""}" data-nav="office">
+        <button class="nav-pill ${sec === "office" ? "active" : ""}" data-nav="office" title="${tri("3D Office", "Kantor 3D", "3D 办公室")}" aria-label="${tri("3D Office", "Kantor 3D", "3D 办公室")}">
           ${ICO.building}
           <span>${tri("3D Office", "Kantor 3D", "3D 办公室")}</span>
         </button>
-        <button class="nav-pill ${sec === "groups" ? "active" : ""}" data-nav="groups">
+        <button class="nav-pill ${sec === "groups" ? "active" : ""}" data-nav="groups" title="${t("navGroups", languagePref)}" aria-label="${t("navGroups", languagePref)}">
           ${ICO.groups}
           <span>${t("navGroups", languagePref)}</span>
           ${groupChatsOnly().length > 0 ? `<span class="nav-count">${groupChatsOnly().length}</span>` : ""}
         </button>
-        <button class="nav-pill ${sec === "skills_plugins" ? "active" : ""}" data-nav="skills_plugins">
+        <button class="nav-pill ${sec === "skills_plugins" ? "active" : ""}" data-nav="skills_plugins" title="${t("navSkills", languagePref)}" aria-label="${t("navSkills", languagePref)}">
           ${ICO.puzzle}
           <span>${t("navSkills", languagePref)}</span>
         </button>
@@ -884,6 +895,8 @@ function renderTopBar(): string {
 
       <div class="topbar-right">
         ${updateBtnHtml}
+        <button class="top-icon-btn toolbar-toggle ${toolbarCollapsed && (sec === "help" || sec === "sync" || sec === "settings" || snapshot.relayState?.running) ? "has-toolbar-dot" : ""}" id="btn-toggle-toolbar" data-no-drag="1" aria-expanded="${toolbarCollapsed ? "false" : "true"}" aria-controls="toolbar-tools" aria-label="${toolbarCollapsed ? tri("Show toolbar icons", "Tampilkan ikon toolbar", "显示工具栏图标") : tri("Hide toolbar icons", "Sembunyikan ikon toolbar", "隐藏工具栏图标")}" title="${toolbarCollapsed ? tri("Show toolbar icons", "Tampilkan ikon toolbar", "显示工具栏图标") : tri("Hide toolbar icons", "Sembunyikan ikon toolbar", "隐藏工具栏图标")}"><span class="toolbar-toggle-chev">${ICO.chevronRight}</span></button>
+        <div class="toolbar-tools ${toolbarCollapsed ? "collapsed" : ""}" id="toolbar-tools" ${toolbarCollapsed ? 'inert aria-hidden="true"' : ""}>
         ${snapshot.accounts.length > 1 ? `<button class="top-icon-btn ${isSplitViewActive() ? "active" : ""}" id="btn-toggle-split-view" data-no-drag="1" title="${bi(`双号分屏对照 (${modKeyLabel()}⇧\\)`, `Split View (${modKeyLabel()}Shift+\\)`)}">${ICO.columns}</button>` : ""}
         <button class="top-icon-btn" id="btn-open-tasks-modal" data-no-drag="1" title="${t("tasksTitle", languagePref)}">${ICO.calendar}</button>
         <button class="top-icon-btn" id="btn-toggle-mini-mode" data-no-drag="1" title="${t("miniModeTitle", languagePref)}">${ICO.miniWin}</button>
@@ -893,6 +906,7 @@ function renderTopBar(): string {
         <button class="top-icon-btn ${sec === "sync" ? "active" : ""}" data-nav="sync" data-no-drag="1" title="${bi("加密备份与 WebDAV 同步", "Encrypted backup & WebDAV sync")}">${ICO.sync}</button>
         <button class="top-icon-btn ${sec === "settings" ? "active" : ""}" data-nav="settings" data-no-drag="1" title="${bi("偏好设置与检查更新", "Preferences & check for updates")}">${ICO.settings}</button>
         <button class="top-icon-btn" id="btn-toggle-theme" data-no-drag="1" title="${bi("切换深浅色主题", "Switch light/dark theme")}">${isDark ? ICO.sun : ICO.moon}</button>
+        </div>
         <div class="top-divider"></div>
         ${primaryCta}
       </div>
@@ -2209,84 +2223,45 @@ async function syncOffice(): Promise<void> {
 }
 
 function renderHelpStage(): string {
-  const cards: Array<[string, string]> = [
-    [
-      tri("Team chat", "Chat tim", "团队聊天"),
-      tri(
-        "Create a team from Team chat, add Muse accounts or external agents, and choose one Muse account as orchestrator. A message without a mention goes to the orchestrator. Type @ to mention a specific member.",
-        "Buat tim dari Chat tim, tambahkan akun Muse atau agent eksternal, lalu pilih satu akun Muse sebagai orkestrator. Pesan tanpa mention masuk ke orkestrator. Ketik @ buat menyebut anggota tertentu.",
-        "在团队聊天中创建团队，加入 Muse 账号或外部 Agent，并选择一个 Muse 账号作为协调者。没有提及任何人的消息会交给协调者。输入 @ 可以提及指定成员。"
-      ),
-    ],
-    [
-      tri("Orchestrator", "Orkestrator", "协调者"),
-      tri(
-        "The orchestrator reads the room, replies to you, briefs teammates by mentioning them, and keeps the task board up to date. You can change the orchestrator in Manage team.",
-        "Orkestrator membaca ruang chat, membalas kamu, memberi brief ke anggota lain dengan menyebut mereka, dan menjaga papan tugas tetap rapi. Orkestrator bisa diganti di Kelola tim.",
-        "协调者会阅读房间内容、回复你、通过提及队友来分派工作，并更新任务板。你可以在管理团队中更换协调者。"
-      ),
-    ],
-    [
-      tri("Attachments", "Lampiran", "附件"),
-      tri(
-        "Use the paperclip, drag files into the composer, or paste them. Attachments are stored locally with the team history and sent to the member who gets the turn.",
-        "Pakai tombol klip, seret file ke kotak pesan, atau paste langsung. Lampiran disimpan lokal bersama riwayat tim dan dikirim ke anggota yang mendapat giliran.",
-        "可以使用回形针按钮、把文件拖进输入框，或直接粘贴。附件会和团队记录一起保存在本地，并发送给获得发言机会的成员。"
-      ),
-    ],
-    [
-      tri("Tasks", "Tugas", "任务"),
-      tri(
-        "The orchestrator normally creates and moves tasks. Manual editing is there as a fallback. Open Details to see history, change status, or answer a task that is waiting for you.",
-        "Biasanya orkestrator yang membuat dan memindahkan tugas. Ubah manual tetap ada buat cadangan. Buka Detail buat melihat riwayat, mengganti status, atau menjawab tugas yang lagi nunggu kamu.",
-        "通常由协调者创建和移动任务，手动编辑只是备用。打开详情可以查看历史、更改状态，或回复正在等待你的任务。"
-      ),
-    ],
-    [
-      tri("Accounts", "Akun", "账号"),
-      tri(
-        "Each Muse account keeps its own isolated session. Add accounts from Accounts, then include them in a team or group chat.",
-        "Setiap akun Muse punya sesi sendiri. Tambahkan akun dari menu Akun, lalu masukkan ke tim atau chat grup.",
-        "每个 Muse 账号都有独立会话。先在账号页面添加账号，再把它们加入团队或群聊。"
-      ),
-    ],
-    [
-      tri("Group chats", "Chat grup", "群聊"),
-      tri(
-        "The original group chats are still here for parallel answers, review flow, and A2A handoff. Team chat is the room for ongoing coordination.",
-        "Chat grup lama tetap ada buat jawaban paralel, alur review, dan serah terima A2A. Chat tim adalah ruang buat koordinasi yang berjalan terus.",
-        "原来的群聊仍然保留，可用于并行回答、评审流程和 A2A 交接。团队聊天是持续协调的房间。"
-      ),
-    ],
-    [
-      tri("Backup and sync", "Cadangan dan sinkronisasi", "备份与同步"),
-      tri(
-        "Use Sync for encrypted backup and WebDAV. Team chat and tasks are local data and travel with the app backup where the backup format supports them.",
-        "Pakai menu Sinkronisasi buat cadangan terenkripsi dan WebDAV. Chat tim dan tugas adalah data lokal dan ikut cadangan aplikasi selama format cadangannya mendukung.",
-        "使用同步页面进行加密备份和 WebDAV 同步。团队聊天和任务是本地数据，在备份格式支持时会随应用备份一起迁移。"
-      ),
-    ],
-    [
-      tri("Linux", "Linux", "Linux"),
-      tri(
-        "Arch and Omarchy users can install the native package. Other distributions can use AppImage, deb, or rpm. If the window stays blank, check that WebKitGTK is installed and up to date.",
-        "Pengguna Arch dan Omarchy bisa pasang paket native. Distro lain bisa pakai AppImage, deb, atau rpm. Kalau jendela tetap kosong, cek WebKitGTK sudah terpasang dan mutakhir.",
-        "Arch 和 Omarchy 用户可以安装原生包，其他发行版可以使用 AppImage、deb 或 rpm。如果窗口一直空白，请检查 WebKitGTK 是否已安装并更新。"
-      ),
-    ],
-  ];
+  const lang = resolveLang(languagePref);
+  const sections = HELP_SECTIONS.map((section) => {
+    const open = openHelpSections.has(section.id);
+    const panelId = `help-panel-${section.id}`;
+    const bullets = section.bullets
+      ? `<ul class="help-bullets">${helpList(section.bullets, lang)
+          .map((item) => `<li>${esc(item)}</li>`)
+          .join("")}</ul>`
+      : "";
+    return `
+      <section class="help-card ${open ? "open" : ""}" data-help-card="${esc(section.id)}">
+        <h3 class="help-card-head">
+          <button class="help-card-toggle" type="button" data-help-toggle="${esc(section.id)}"
+            aria-expanded="${open ? "true" : "false"}" aria-controls="${panelId}">
+            <span class="help-card-text">
+              <span class="help-card-title">${esc(helpText(section.title, lang))}</span>
+              <span class="help-card-summary">${esc(helpText(section.summary, lang))}</span>
+            </span>
+            <span class="help-card-chev" aria-hidden="true">${ICO.chevronDown}</span>
+          </button>
+        </h3>
+        <div class="help-panel" id="${panelId}" ${open ? "" : 'inert aria-hidden="true"'}>
+          <div class="help-panel-inner">
+            ${helpList(section.body, lang).map((para) => `<p>${esc(para)}</p>`).join("")}
+            ${bullets}
+          </div>
+        </div>
+      </section>`;
+  }).join("");
   return `
     <main class="stage">
       <div class="stage-body help-page">
         <h2>${tri("Help", "Bantuan", "帮助")}</h2>
         <p class="help-lead">${tri(
-          "Short answers for the things people usually get stuck on.",
-          "Jawaban singkat buat hal yang paling sering bikin bingung.",
-          "这里是大家最常遇到的问题的简短答案。"
+          "Everything in the app, page by page. Open a card to read more.",
+          "Semua isi aplikasi, halaman per halaman. Buka card-nya buat membaca lebih lanjut.",
+          "应用里的全部功能，按页面逐一说明。打开卡片查看详情。"
         )}</p>
-        <div class="help-grid">
-          ${cards.map(([title, body]) => `<section><h3>${esc(title)}</h3><p>${esc(body)}</p></section>`).join("")}
-        </div>
+        <div class="help-list">${sections}</div>
       </div>
     </main>`;
 }
@@ -4283,6 +4258,51 @@ function syncTeamEditorInputs(): void {
 }
 
 function bindEvents(): void {
+  // Toolbar collapse and Help accordion mutate the DOM in place instead of
+  // re-rendering, so their CSS transitions stay interruptible mid-flight.
+  document.getElementById("btn-toggle-toolbar")?.addEventListener("click", (event) => {
+    toolbarCollapsed = !toolbarCollapsed;
+    try { localStorage.setItem(TOOLBAR_COLLAPSED_KEY, serializeToolbarCollapsed(toolbarCollapsed)); } catch { /* ignore */ }
+    const btn = event.currentTarget as HTMLButtonElement;
+    const tools = document.getElementById("toolbar-tools");
+    btn.setAttribute("aria-expanded", toolbarCollapsed ? "false" : "true");
+    const label = toolbarCollapsed
+      ? tri("Show toolbar icons", "Tampilkan ikon toolbar", "显示工具栏图标")
+      : tri("Hide toolbar icons", "Sembunyikan ikon toolbar", "隐藏工具栏图标");
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    if (tools) {
+      tools.classList.toggle("collapsed", toolbarCollapsed);
+      if (toolbarCollapsed) {
+        tools.setAttribute("inert", "");
+        tools.setAttribute("aria-hidden", "true");
+      } else {
+        tools.removeAttribute("inert");
+        tools.removeAttribute("aria-hidden");
+      }
+    }
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-help-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const sectionId = btn.dataset.helpToggle!;
+      openHelpSections = toggleOpenSection(openHelpSections, sectionId);
+      const open = openHelpSections.has(sectionId);
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.closest("[data-help-card]")?.classList.toggle("open", open);
+      const panel = document.getElementById(`help-panel-${sectionId}`);
+      if (panel) {
+        if (open) {
+          panel.removeAttribute("inert");
+          panel.removeAttribute("aria-hidden");
+        } else {
+          panel.setAttribute("inert", "");
+          panel.setAttribute("aria-hidden", "true");
+        }
+      }
+    });
+  });
+
   document.querySelectorAll<HTMLElement>("[data-nav]").forEach((el) => {
     el.onclick = () => {
       const sec = el.dataset.nav as AppSection;
