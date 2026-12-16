@@ -61,6 +61,14 @@ jobs:
       - name: Build macOS app
         run: npm run build:app
 
+      - name: Verify universal binary
+        run: |
+          BIN="dist/Muse Switcher.app/Contents/MacOS/MuseSwitcher"
+          lipo -archs "$BIN"
+          lipo -archs "$BIN" | grep -q arm64
+          lipo -archs "$BIN" | grep -q x86_64
+          ls -lh "$BIN"
+
       - name: Build branded DMG
         # hdiutil + Finder styling run headless on the macOS runner; the
         # script already tolerates a missing Finder session (osascript || true).
@@ -72,7 +80,7 @@ jobs:
       - name: Package .app zip and checksums
         run: |
           VER=$(node -p "require('./package.json').version")
-          ARCH=$(uname -m)
+          ARCH=universal
           mkdir -p dist-release
           ditto -c -k --keepParent "dist/Muse Switcher.app" "dist-release/Muse-Switcher-${VER}-macOS-${ARCH}.zip"
           if [ -f "dist/release-${VER}/Muse-Switcher-${VER}-macOS-${ARCH}.dmg" ]; then

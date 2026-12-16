@@ -17,30 +17,56 @@ echo "[2/4] Rendering AppIcon.icns..."
 swift "$ROOT_DIR/tools/render_icon.swift"
 iconutil -c icns "$ROOT_DIR/icons/AppIcon.iconset" -o "$ROOT_DIR/icons/AppIcon.icns"
 
-echo "[3/4] Compiling native macOS Swift binary..."
+echo "[3/4] Compiling native macOS Swift binary (universal)..."
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RES_DIR/ui" "$RES_DIR/mobile"
 
-swiftc -O \
-  -target arm64-apple-macosx14.0 \
-  -framework AppKit \
-  -framework WebKit \
-  -framework Network \
-  -framework CryptoKit \
-  -framework UniformTypeIdentifiers \
-  -framework UserNotifications \
-  "$ROOT_DIR/macos/Sources/Models.swift" \
-  "$ROOT_DIR/macos/Sources/CookieAndCrypto.swift" \
-  "$ROOT_DIR/macos/Sources/MuseScripts.swift" \
-  "$ROOT_DIR/macos/Sources/ExternalTransport.swift" \
-  "$ROOT_DIR/macos/Sources/GroupEngine.swift" \
-  "$ROOT_DIR/macos/Sources/TeamEngine.swift" \
-  "$ROOT_DIR/macos/Sources/Updater.swift" \
-  "$ROOT_DIR/macos/Sources/NativeHudToast.swift" \
-  "$ROOT_DIR/macos/Sources/RelayService.swift" \
-  "$ROOT_DIR/macos/Sources/AppController.swift" \
-  "$ROOT_DIR/macos/Sources/main.swift" \
-  -o "$MACOS_DIR/MuseSwitcher"
+SOURCES=(
+  "$ROOT_DIR/macos/Sources/Models.swift"
+  "$ROOT_DIR/macos/Sources/CookieAndCrypto.swift"
+  "$ROOT_DIR/macos/Sources/MuseScripts.swift"
+  "$ROOT_DIR/macos/Sources/ExternalTransport.swift"
+  "$ROOT_DIR/macos/Sources/GroupEngine.swift"
+  "$ROOT_DIR/macos/Sources/TeamEngine.swift"
+  "$ROOT_DIR/macos/Sources/Updater.swift"
+  "$ROOT_DIR/macos/Sources/NativeHudToast.swift"
+  "$ROOT_DIR/macos/Sources/RelayService.swift"
+  "$ROOT_DIR/macos/Sources/AppController.swift"
+  "$ROOT_DIR/macos/Sources/main.swift"
+)
+FRAMEWORKS=(
+  -framework AppKit
+  -framework WebKit
+  -framework Network
+  -framework CryptoKit
+  -framework UniformTypeIdentifiers
+  -framework UserNotifications
+)
+
+# One download for Apple Silicon and Intel Macs. The Intel CI runner
+# already cross-compiled the arm64 slice, so both targets are proven;
+# lipo joins them and the arch check fails the build if one is missing.
+BUILD_TMP="$(mktemp -d)"
+trap 'rm -rf "$BUILD_TMP"' EXIT
+for ARCH in arm64 x86_64; do
+  swiftc -O \
+    -target "${ARCH}-apple-macosx14.0" \
+    "${FRAMEWORKS[@]}" \
+    "${SOURCES[@]}" \
+    -o "$BUILD_TMP/MuseSwitcher-$ARCH"
+done
+lipo -create \
+  "$BUILD_TMP/MuseSwitcher-arm64" \
+  "$BUILD_TMP/MuseSwitcher-x86_64" \
+  -output "$MACOS_DIR/MuseSwitcher"
+ARCHS="$(lipo -archs "$MACOS_DIR/MuseSwitcher")"
+echo "Binary architectures: $ARCHS"
+for ARCH in arm64 x86_64; do
+  case " $ARCHS " in
+    *" $ARCH "*) ;;
+    *) echo "Universal binary is missing the $ARCH slice: $ARCHS" >&2; exit 1 ;;
+  esac
+done
 
 echo "[4/4] Assembling ${APP_NAME}.app bundle..."
 cp "$ROOT_DIR/macos/Info.plist" "$CONTENTS/Info.plist"
