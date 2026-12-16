@@ -138,7 +138,7 @@ class Ui(val activity: Activity) {
                 else -> { background = rounded(card, 12, line); setTextColor(this@Ui.text) }
             }
             setPadding(dp(14), dp(8), dp(14), dp(8))
-            minHeight = dp(42); minimumHeight = dp(42)
+            minHeight = dp(44); minimumHeight = dp(44)
             setOnClickListener { onClick() }
         }
 
@@ -147,7 +147,7 @@ class Ui(val activity: Activity) {
         background = if (selected) rounded(accent, 20) else rounded(card, 20, line)
         setTextColor(if (selected) Color.WHITE else this@Ui.text)
         setPadding(dp(12), dp(4), dp(12), dp(4))
-        minHeight = dp(36); minimumHeight = dp(36)
+        minHeight = dp(44); minimumHeight = dp(44)
         setOnClickListener { onClick() }
     }
 
@@ -186,6 +186,7 @@ class Ui(val activity: Activity) {
 
     fun check(s: String, checked: Boolean): CheckBox = CheckBox(activity).apply {
         text = s; isChecked = checked; textSize = 15f; setTextColor(this@Ui.text)
+        minHeight = dp(44)
     }
 
     fun avatar(name: String, colorHex: String, sizeDp: Int = 44): TextView = TextView(activity).apply {
@@ -199,6 +200,29 @@ class Ui(val activity: Activity) {
             setColor(try { Color.parseColor(colorHex) } catch (e: Exception) { accent })
         }
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+
+    /** Member photo avatar (oval-cropped), or the initial fallback. */
+    fun avatarPhoto(
+        name: String, colorHex: String, photo: java.io.File?, sizeDp: Int = 44
+    ): View {
+        if (photo == null || !photo.exists()) return avatar(name, colorHex, sizeDp)
+        val bitmap = try {
+            android.graphics.BitmapFactory.decodeFile(photo.absolutePath)
+        } catch (e: Exception) { null }
+        if (bitmap == null) return avatar(name, colorHex, sizeDp)
+        return android.widget.ImageView(activity).apply {
+            setImageBitmap(bitmap)
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            contentDescription = name
+        }
     }
 
     fun spacer(h: Int): View = View(activity).apply {
@@ -359,7 +383,8 @@ class Ui(val activity: Activity) {
         text = s; textSize = 15f
         setTextColor(accent)
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        setPadding(dp(8), dp(10), dp(8), dp(10))
+        minHeight = dp(44); gravity = Gravity.CENTER_VERTICAL
         isClickable = true; setOnClickListener { onClick() }
     }
 
