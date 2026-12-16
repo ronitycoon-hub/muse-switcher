@@ -20,8 +20,9 @@ final class AccountStore: ObservableObject {
         self.fileURL = support.appendingPathComponent("accounts.json")
         self.autoApproveLogURL = support.appendingPathComponent("auto-approve-log.json")
         load()
-        if let data = try? Data(contentsOf: autoApproveLogURL),
-           let decoded = try? JSONDecoder().decode([AutoApproveLogEntry].self, from: data) {
+        if let data = StoreFiles.read(autoApproveLogURL, validate: { candidate in
+            (try? JSONDecoder().decode([AutoApproveLogEntry].self, from: candidate)) != nil
+        }), let decoded = try? JSONDecoder().decode([AutoApproveLogEntry].self, from: data) {
             autoApproveLog = decoded
         }
         if let raw = UserDefaults.standard.string(forKey: selectionKey),
@@ -37,14 +38,20 @@ final class AccountStore: ObservableObject {
     // MARK: - Persistence
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
+        // Unreadable accounts.json is quarantined and the .bak
+        // restored (StoreFiles), never silently started over.
+        guard let data = StoreFiles.read(fileURL, validate: { candidate in
+            (try? JSONDecoder().decode([MuseAccount].self, from: candidate)) != nil
+        }) else { return }
         guard let decoded = try? JSONDecoder().decode([MuseAccount].self, from: data) else { return }
         accounts = decoded
     }
 
     private func save() {
         guard let data = try? JSONEncoder().encode(accounts) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        StoreFiles.write(data, to: fileURL) { candidate in
+            (try? JSONDecoder().decode([MuseAccount].self, from: candidate)) != nil
+        }
     }
 
     // MARK: - CRUD
@@ -183,7 +190,9 @@ final class AccountStore: ObservableObject {
             autoApproveLog.removeFirst(autoApproveLog.count - 100)
         }
         if let data = try? JSONEncoder().encode(autoApproveLog) {
-            try? data.write(to: autoApproveLogURL, options: .atomic)
+            StoreFiles.write(data, to: autoApproveLogURL) { candidate in
+                (try? JSONDecoder().decode([AutoApproveLogEntry].self, from: candidate)) != nil
+            }
         }
     }
 

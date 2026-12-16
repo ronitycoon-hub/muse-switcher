@@ -26,6 +26,15 @@ jobs:
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer || sudo xcode-select -p
 
+      - name: Pure-logic unit tests (team, markdown, store files)
+        run: |
+          swiftc ios/MuseSwitcher/GroupChatModels.swift \
+            ios/MuseSwitcher/TeamLogic.swift \
+            ios/MuseSwitcher/Markdown.swift \
+            ios/MuseSwitcher/StoreFiles.swift \
+            ios/Tests/main.swift -o /tmp/ios-tests
+          /tmp/ios-tests
+
       - name: Build for iOS Simulator
         run: |
           xcodebuild -project ios/MuseSwitcher.xcodeproj \

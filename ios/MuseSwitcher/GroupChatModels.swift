@@ -58,12 +58,18 @@ enum GroupWorkflowMode: String, Codable, CaseIterable {
     case parallel
     case review
     case a2aRelay = "a2a_relay"
+    /// Team chat room (desktop workflowMode "room"): one shared room,
+    /// an orchestrator, mention routing, and a task board. A room is a
+    /// GroupChatGroup with this mode, exactly like the desktop store.
+    /// Room is fixed for teams; it is not a group workflow choice.
+    case room
 
     var label: String {
         switch self {
         case .parallel: return "Parallel"
         case .review: return "Review"
         case .a2aRelay: return "A2A relay"
+        case .room: return "Room"
         }
     }
 }
@@ -118,7 +124,7 @@ struct GroupSharedSkill: Codable, Equatable, Identifiable {
 /// desktop snapshots `senderName`), so the transcript still reads
 /// sensibly after an account is renamed or deleted. Prompt and reply
 /// text only — never cookies or tokens.
-struct GroupChatMessage: Codable, Equatable, Identifiable {
+struct GroupChatMessage: Equatable, Identifiable {
     var id: UUID
     var isUser: Bool
     /// The replying account; nil for the user, and nil for a migrated
@@ -141,6 +147,14 @@ struct GroupChatMessage: Codable, Equatable, Identifiable {
     var hopDepth: Int?
     /// True when nobody was @mentioned and the router picked the account.
     var autoRouted: Bool
+    // Team room fields (desktop GroupChatMessage). Absent in group
+    // chats written before rooms existed; defaults keep them readable.
+    var replyToID: UUID?
+    var mentions: [UUID]
+    var reactions: [TeamReaction]
+    var attachments: [TeamAttachment]
+    var pinned: Bool
+    var editedAt: Date?
 
     init(
         id: UUID = UUID(),
@@ -155,7 +169,13 @@ struct GroupChatMessage: Codable, Equatable, Identifiable {
         error: String? = nil,
         stageLabel: String? = nil,
         hopDepth: Int? = nil,
-        autoRouted: Bool = false
+        autoRouted: Bool = false,
+        replyToID: UUID? = nil,
+        mentions: [UUID] = [],
+        reactions: [TeamReaction] = [],
+        attachments: [TeamAttachment] = [],
+        pinned: Bool = false,
+        editedAt: Date? = nil
     ) {
         self.id = id
         self.isUser = isUser
@@ -170,6 +190,207 @@ struct GroupChatMessage: Codable, Equatable, Identifiable {
         self.stageLabel = stageLabel
         self.hopDepth = hopDepth
         self.autoRouted = autoRouted
+        self.replyToID = replyToID
+        self.mentions = mentions
+        self.reactions = reactions
+        self.attachments = attachments
+        self.pinned = pinned
+        self.editedAt = editedAt
+    }
+}
+
+extension GroupChatMessage: Codable {
+    enum CodingKeys: String, CodingKey {
+        case id, isUser, accountID, senderName, colorHex, content, date
+        case status, targets, error, stageLabel, hopDepth, autoRouted
+        case replyToID, mentions, reactions, attachments, pinned, editedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        isUser = try c.decodeIfPresent(Bool.self, forKey: .isUser) ?? false
+        accountID = try c.decodeIfPresent(UUID.self, forKey: .accountID)
+        senderName = try c.decodeIfPresent(String.self, forKey: .senderName) ?? ""
+        colorHex = try c.decodeIfPresent(String.self, forKey: .colorHex)
+        content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+        date = try c.decodeIfPresent(Date.self, forKey: .date) ?? Date()
+        let rawStatus = try c.decodeIfPresent(String.self, forKey: .status) ?? "done"
+        status = GroupChatStatus(rawValue: rawStatus) ?? .done
+        targets = try c.decodeIfPresent([UUID].self, forKey: .targets) ?? []
+        error = try c.decodeIfPresent(String.self, forKey: .error)
+        stageLabel = try c.decodeIfPresent(String.self, forKey: .stageLabel)
+        hopDepth = try c.decodeIfPresent(Int.self, forKey: .hopDepth)
+        autoRouted = try c.decodeIfPresent(Bool.self, forKey: .autoRouted) ?? false
+        replyToID = try c.decodeIfPresent(UUID.self, forKey: .replyToID)
+        mentions = try c.decodeIfPresent([UUID].self, forKey: .mentions) ?? []
+        reactions = try c.decodeIfPresent([TeamReaction].self, forKey: .reactions) ?? []
+        attachments = try c.decodeIfPresent([TeamAttachment].self, forKey: .attachments) ?? []
+        pinned = try c.decodeIfPresent(Bool.self, forKey: .pinned) ?? false
+        editedAt = try c.decodeIfPresent(Date.self, forKey: .editedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(isUser, forKey: .isUser)
+        try c.encodeIfPresent(accountID, forKey: .accountID)
+        try c.encode(senderName, forKey: .senderName)
+        try c.encodeIfPresent(colorHex, forKey: .colorHex)
+        try c.encode(content, forKey: .content)
+        try c.encode(date, forKey: .date)
+        try c.encode(status, forKey: .status)
+        try c.encode(targets, forKey: .targets)
+        try c.encodeIfPresent(error, forKey: .error)
+        try c.encodeIfPresent(stageLabel, forKey: .stageLabel)
+        try c.encodeIfPresent(hopDepth, forKey: .hopDepth)
+        try c.encode(autoRouted, forKey: .autoRouted)
+        try c.encodeIfPresent(replyToID, forKey: .replyToID)
+        try c.encode(mentions, forKey: .mentions)
+        try c.encode(reactions, forKey: .reactions)
+        try c.encode(attachments, forKey: .attachments)
+        try c.encode(pinned, forKey: .pinned)
+        try c.encodeIfPresent(editedAt, forKey: .editedAt)
+    }
+}
+
+/// One team member's room identity: display name, role, color, photo.
+struct TeamMemberProfile: Codable, Equatable, Identifiable {
+    var accountID: UUID
+    var displayName: String
+    var role: String
+    var description: String
+    var colorHex: String
+    /// Local photo file name under Application Support/team-avatars,
+    /// if the user picked one. Falls back to a colored initial.
+    var avatarFile: String?
+
+    var id: UUID { accountID }
+
+    init(
+        accountID: UUID,
+        displayName: String = "",
+        role: String = "",
+        description: String = "",
+        colorHex: String = "#2563eb",
+        avatarFile: String? = nil
+    ) {
+        self.accountID = accountID
+        self.displayName = displayName
+        self.role = role
+        self.description = description
+        self.colorHex = colorHex
+        self.avatarFile = avatarFile
+    }
+}
+
+/// actorID nil = the user (desktop TeamReaction actor None = "You").
+struct TeamReaction: Codable, Equatable {
+    var emoji: String
+    var actorID: UUID?
+    var actorName: String
+    var createdAt: Date
+
+    init(emoji: String, actorID: UUID? = nil, actorName: String = "", createdAt: Date = Date()) {
+        self.emoji = emoji
+        self.actorID = actorID
+        self.actorName = actorName
+        self.createdAt = createdAt
+    }
+}
+
+/// A file attached to a team message; bytes live on disk, not in JSON.
+struct TeamAttachment: Codable, Equatable, Identifiable {
+    var id: UUID
+    var name: String
+    var mimeType: String
+    var sizeBytes: Int64
+    /// File name under Application Support/team-attachments/<group>/.
+    var fileName: String
+
+    init(
+        id: UUID = UUID(),
+        name: String = "attachment",
+        mimeType: String = "application/octet-stream",
+        sizeBytes: Int64 = 0,
+        fileName: String = ""
+    ) {
+        self.id = id
+        self.name = name
+        self.mimeType = mimeType
+        self.sizeBytes = sizeBytes
+        self.fileName = fileName
+    }
+}
+
+struct TeamTask: Codable, Equatable, Identifiable {
+    var id: UUID
+    var title: String
+    var description: String
+    var status: String
+    var ownerID: UUID?
+    var createdByID: UUID?
+    var createdByName: String
+    var priority: String
+    var projectTag: String?
+    var createdAt: Date
+    var updatedAt: Date
+    var completedAt: Date?
+
+    init(
+        id: UUID = UUID(),
+        title: String = "",
+        description: String = "",
+        status: String = "backlog",
+        ownerID: UUID? = nil,
+        createdByID: UUID? = nil,
+        createdByName: String = "",
+        priority: String = "normal",
+        projectTag: String? = nil,
+        createdAt: Date = Date(),
+        updatedAt: Date = Date(),
+        completedAt: Date? = nil
+    ) {
+        self.id = id
+        self.title = title
+        self.description = description
+        self.status = status
+        self.ownerID = ownerID
+        self.createdByID = createdByID
+        self.createdByName = createdByName
+        self.priority = priority
+        self.projectTag = projectTag
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.completedAt = completedAt
+    }
+}
+
+struct TeamTaskActivity: Codable, Equatable, Identifiable {
+    var id: UUID
+    var taskID: UUID
+    var type: String
+    var actorID: UUID?
+    var actorName: String
+    var summary: String
+    var createdAt: Date
+
+    init(
+        id: UUID = UUID(),
+        taskID: UUID = UUID(),
+        type: String = "",
+        actorID: UUID? = nil,
+        actorName: String = "",
+        summary: String = "",
+        createdAt: Date = Date()
+    ) {
+        self.id = id
+        self.taskID = taskID
+        self.type = type
+        self.actorID = actorID
+        self.actorName = actorName
+        self.summary = summary
+        self.createdAt = createdAt
     }
 }
 
@@ -177,7 +398,7 @@ struct GroupChatMessage: Codable, Equatable, Identifiable {
 /// and the whole transcript. Desktop's `GroupChatRecord` minus
 /// `threadBindings` (iOS sends into whatever chat is already open, it
 /// does not bind a group to a thread URL).
-struct GroupChatGroup: Codable, Equatable, Identifiable {
+struct GroupChatGroup: Equatable, Identifiable {
     var id: UUID
     var name: String
     var members: [GroupChatMember]
@@ -194,6 +415,18 @@ struct GroupChatGroup: Codable, Equatable, Identifiable {
     /// The one read-only group migrated from the first build's flat
     /// session history. False for every group the user creates.
     var isArchive: Bool
+    // Team room only (workflowMode == .room).
+    var orchestratorID: UUID?
+    var profiles: [TeamMemberProfile]
+    var tasks: [TeamTask]
+    var taskActivity: [TeamTaskActivity]
+
+    var isTeam: Bool { workflowMode == .room }
+
+    func profile(for accountID: UUID?) -> TeamMemberProfile? {
+        guard let accountID else { return nil }
+        return profiles.first { $0.accountID == accountID }
+    }
 
     init(
         id: UUID = UUID(),
@@ -205,7 +438,11 @@ struct GroupChatGroup: Codable, Equatable, Identifiable {
         maxRelayHops: Int = 2,
         messages: [GroupChatMessage] = [],
         createdAt: Date = Date(),
-        isArchive: Bool = false
+        isArchive: Bool = false,
+        orchestratorID: UUID? = nil,
+        profiles: [TeamMemberProfile] = [],
+        tasks: [TeamTask] = [],
+        taskActivity: [TeamTaskActivity] = []
     ) {
         self.id = id
         self.name = name
@@ -217,6 +454,55 @@ struct GroupChatGroup: Codable, Equatable, Identifiable {
         self.messages = messages
         self.createdAt = createdAt
         self.isArchive = isArchive
+        self.orchestratorID = orchestratorID
+        self.profiles = profiles
+        self.tasks = tasks
+        self.taskActivity = taskActivity
+    }
+}
+
+extension GroupChatGroup: Codable {
+    enum CodingKeys: String, CodingKey {
+        case id, name, members, sharedContext, skills, workflowMode
+        case maxRelayHops, messages, createdAt, isArchive
+        case orchestratorID, profiles, tasks, taskActivity
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        members = try c.decodeIfPresent([GroupChatMember].self, forKey: .members) ?? []
+        sharedContext = try c.decodeIfPresent(String.self, forKey: .sharedContext) ?? ""
+        skills = try c.decodeIfPresent([GroupSharedSkill].self, forKey: .skills) ?? []
+        let rawMode = try c.decodeIfPresent(String.self, forKey: .workflowMode) ?? "parallel"
+        workflowMode = GroupWorkflowMode(rawValue: rawMode) ?? .parallel
+        maxRelayHops = try c.decodeIfPresent(Int.self, forKey: .maxRelayHops) ?? 2
+        messages = try c.decodeIfPresent([GroupChatMessage].self, forKey: .messages) ?? []
+        createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        isArchive = try c.decodeIfPresent(Bool.self, forKey: .isArchive) ?? false
+        orchestratorID = try c.decodeIfPresent(UUID.self, forKey: .orchestratorID)
+        profiles = try c.decodeIfPresent([TeamMemberProfile].self, forKey: .profiles) ?? []
+        tasks = try c.decodeIfPresent([TeamTask].self, forKey: .tasks) ?? []
+        taskActivity = try c.decodeIfPresent([TeamTaskActivity].self, forKey: .taskActivity) ?? []
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(members, forKey: .members)
+        try c.encode(sharedContext, forKey: .sharedContext)
+        try c.encode(skills, forKey: .skills)
+        try c.encode(workflowMode, forKey: .workflowMode)
+        try c.encode(maxRelayHops, forKey: .maxRelayHops)
+        try c.encode(messages, forKey: .messages)
+        try c.encode(createdAt, forKey: .createdAt)
+        try c.encode(isArchive, forKey: .isArchive)
+        try c.encodeIfPresent(orchestratorID, forKey: .orchestratorID)
+        try c.encode(profiles, forKey: .profiles)
+        try c.encode(tasks, forKey: .tasks)
+        try c.encode(taskActivity, forKey: .taskActivity)
     }
 }
 

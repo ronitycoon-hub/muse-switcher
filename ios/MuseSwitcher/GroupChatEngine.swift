@@ -200,6 +200,7 @@ final class GroupChatEngine: ObservableObject {
     private struct EligibleMember {
         let account: MuseAccount
         let role: String?
+        var displayName: String = ""
     }
 
     private struct Job {
@@ -242,6 +243,9 @@ final class GroupChatEngine: ObservableObject {
         }
         guard !group.isArchive else {
             return "This archive is read-only."
+        }
+        guard !group.isTeam else {
+            return "This is a team room. Send from the team chat instead."
         }
         let eligible = eligibleMembers(of: group, accounts: accounts)
         guard !eligible.isEmpty else {
@@ -357,8 +361,13 @@ final class GroupChatEngine: ObservableObject {
         guard !isRunning, activeBatch == nil else {
             return "Another group chat round is still running. Wait for it to finish, or cancel it first."
         }
-        guard let group = groups.group(id: groupID),
-              let index = group.messages.firstIndex(where: { $0.id == messageID }) else {
+        guard let group = groups.group(id: groupID) else {
+            return "That message no longer exists."
+        }
+        if group.isTeam {
+            return retryTeam(groupID: groupID, messageID: messageID, accounts: accounts, groups: groups)
+        }
+        guard let index = group.messages.firstIndex(where: { $0.id == messageID }) else {
             return "That message no longer exists."
         }
         let message = group.messages[index]
@@ -392,6 +401,216 @@ final class GroupChatEngine: ObservableObject {
             _ = await self.runJob(context: context, job: job, rawText: question, stageInstruction: nil, a2aHop: nil)
         }
         return nil
+    }
+
+    // MARK: - Team room (desktop send_team_message / run_team_queue)
+
+    /// One room message: @all wakes everyone, @mentions wake those
+    /// members, otherwise the orchestrator replies and can delegate by
+    /// mentioning teammates (queue, max 8 turns, 3 per member).
+    @discardableResult
+    func sendTeam(
+        groupID: UUID, text: String, replyToID: UUID?,
+        attachments: [TeamAttachment],
+        accounts: AccountStore, groups: GroupChatStore
+    ) -> String? {
+        guard !isRunning, activeBatch == nil else {
+            return "Another round is still running. Wait for it to finish, or cancel it first."
+        }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !attachments.isEmpty else {
+            return "Write a message or attach a file first."
+        }
+        guard let group = groups.group(id: groupID), group.isTeam else {
+            return "This team no longer exists."
+        }
+        let eligible = eligibleMembers(of: group, accounts: accounts)
+        guard !eligible.isEmpty else {
+            return "No team member is available right now."
+        }
+        let members = eligible.map { (id: $0.account.id, name: $0.displayName) }
+        let targetIDs = TeamLogic.routeTargets(
+            text: text, members: members, orchestratorID: group.orchestratorID)
+        let now = Date()
+        let trigger = GroupChatMessage(
+            isUser: true,
+            senderName: "You",
+            content: text.trimmingCharacters(in: .whitespacesAndNewlines),
+            date: now,
+            status: .done,
+            targets: targetIDs,
+            replyToID: replyToID,
+            mentions: targetIDs,
+            attachments: attachments
+        )
+        var newMessages: [GroupChatMessage] = [trigger]
+        var jobs: [Job] = []
+        for (index, id) in targetIDs.enumerated() {
+            guard let member = eligible.first(where: { $0.account.id == id }) else { continue }
+            let message = GroupChatMessage(
+                accountID: id,
+                senderName: member.displayName,
+                colorHex: group.profile(for: id)?.colorHex ?? member.account.colorHex,
+                date: now.addingTimeInterval(Double(index + 1) / 1000),
+                status: .queued,
+                hopDepth: 0,
+                replyToID: trigger.id
+            )
+            newMessages.append(message)
+            jobs.append(Job(accountID: id, messageID: message.id, autoRouted: false))
+        }
+        groups.mutateGroup(id: groupID, persist: true) { $0.messages.append(contentsOf: newMessages) }
+        let context = BatchContext(id: UUID(), groupID: groupID, accounts: accounts, groups: groups)
+        launch(context: context, messageIDs: Set(jobs.map { $0.messageID })) { [weak self] in
+            guard let self else { return }
+            await self.runTeamQueue(
+                context: context, triggerID: trigger.id,
+                initialJobs: jobs, attachments: attachments)
+        }
+        return nil
+    }
+
+    @discardableResult
+    func retryTeam(
+        groupID: UUID, messageID: UUID,
+        accounts: AccountStore, groups: GroupChatStore
+    ) -> String? {
+        guard !isRunning, activeBatch == nil else {
+            return "Another round is still running. Wait for it to finish, or cancel it first."
+        }
+        guard let group = groups.group(id: groupID),
+              let message = group.messages.first(where: { $0.id == messageID }) else {
+            return "That message no longer exists."
+        }
+        guard !message.isUser,
+              message.status == .failed || message.status == .needsLogin
+                || message.status == .timedOut else {
+            return "Only a failed reply can be retried."
+        }
+        guard let accountID = message.accountID else {
+            return "That reply has no sender."
+        }
+        guard accounts.account(id: accountID) != nil else {
+            return "That team member is not available."
+        }
+        guard let trigger = group.messages.first(where: { $0.id == message.replyToID })
+            ?? group.messages.last(where: { $0.isUser }) else {
+            return "Original message not found."
+        }
+        groups.mutateGroup(id: groupID, persist: true) { group in
+            guard let i = group.messages.firstIndex(where: { $0.id == messageID }) else { return }
+            group.messages[i].status = .queued
+            group.messages[i].content = ""
+            group.messages[i].error = nil
+        }
+        let context = BatchContext(id: UUID(), groupID: groupID, accounts: accounts, groups: groups)
+        let job = Job(accountID: accountID, messageID: messageID, autoRouted: false)
+        let attachments = trigger.attachments
+        let triggerID = trigger.id
+        launch(context: context, messageIDs: [messageID]) { [weak self] in
+            guard let self else { return }
+            await self.runTeamQueue(
+                context: context, triggerID: triggerID,
+                initialJobs: [job], attachments: attachments)
+        }
+        return nil
+    }
+
+    private func runTeamQueue(
+        context: BatchContext, triggerID: UUID,
+        initialJobs: [Job], attachments: [TeamAttachment]
+    ) async {
+        var queue: [(job: Job, hopDepth: Int)] = initialJobs.map { ($0, 0) }
+        var turns = 0
+        var turnsByMember: [UUID: Int] = [:]
+        while !queue.isEmpty {
+            guard isCurrent(context) else { return }
+            let (job, hopDepth) = queue.removeFirst()
+            if turns >= 8 {
+                updateMessage(job.messageID, context: context, persist: true) {
+                    $0.status = .failed
+                    $0.error = "Team turn limit reached for this message"
+                }
+                continue
+            }
+            let memberTurns = (turnsByMember[job.accountID] ?? 0) + 1
+            if memberTurns > 3 {
+                updateMessage(job.messageID, context: context, persist: true) {
+                    $0.status = .failed
+                    $0.error = "This teammate already took three turns for this message"
+                }
+                continue
+            }
+            turnsByMember[job.accountID] = memberTurns
+            turns += 1
+
+            guard let group = context.groups.group(id: context.groupID) else { return }
+            let eligible = eligibleMembers(of: group, accounts: context.accounts)
+            guard let member = eligible.first(where: { $0.account.id == job.accountID }) else {
+                updateMessage(job.messageID, context: context, persist: true) {
+                    $0.status = .failed
+                    $0.error = "That team member is not available."
+                }
+                continue
+            }
+            let members = eligible.map { (id: $0.account.id, name: $0.displayName) }
+            let prompt = TeamLogic.buildTeamPrompt(
+                team: group, memberID: job.accountID,
+                members: members, triggerMessageID: triggerID)
+                + "\n[turn:\(String(UUID().uuidString.prefix(8)).lowercased())]"
+            let outcome = await runSingleTurn(
+                context: context, accountID: job.accountID, messageID: job.messageID,
+                rawText: prompt, stageInstruction: nil, a2aHop: hopDepth,
+                promptOverride: prompt,
+                attachments: hopDepth == 0 ? attachments : []
+            )
+            guard case .success(let success) = outcome, isCurrent(context) else { continue }
+
+            let parsed = TeamLogic.parseTeamReply(success.reply)
+            let visible = parsed.visible.isEmpty ? "Done." : parsed.visible
+            var mentionedIDs: [UUID] = []
+            context.groups.mutateGroup(id: context.groupID, persist: true) { team in
+                if let i = team.messages.firstIndex(where: { $0.id == job.messageID }) {
+                    team.messages[i].content = visible
+                    team.messages[i].status = .done
+                    team.messages[i].error = nil
+                }
+                TeamLogic.applyTeamActions(
+                    team: &team, members: members, actorID: job.accountID,
+                    actorName: member.displayName, actions: parsed.actions, now: Date())
+                TeamLogic.applyTeamReactions(
+                    team: &team, actorID: job.accountID,
+                    actorName: member.displayName, reactions: parsed.reactions, now: Date())
+                let mentions = TeamLogic.parseTeamMentions(text: visible, members: members)
+                let next = mentions.mentionAll
+                    ? members.map { $0.id }.filter { $0 != job.accountID }
+                    : mentions.memberIDs.filter { $0 != job.accountID }
+                mentionedIDs = next
+                if let i = team.messages.firstIndex(where: { $0.id == job.messageID }) {
+                    team.messages[i].mentions = next
+                }
+            }
+            if hopDepth >= 8 { continue }
+            for nextID in mentionedIDs {
+                guard isCurrent(context),
+                      let nextMember = eligible.first(where: { $0.account.id == nextID })
+                else { continue }
+                let message = GroupChatMessage(
+                    accountID: nextID,
+                    senderName: nextMember.displayName,
+                    colorHex: context.groups.group(id: context.groupID)?
+                        .profile(for: nextID)?.colorHex ?? nextMember.account.colorHex,
+                    status: .queued,
+                    hopDepth: hopDepth + 1,
+                    replyToID: job.messageID
+                )
+                batchMessageIDs.insert(message.id)
+                context.groups.mutateGroup(id: context.groupID, persist: true) {
+                    $0.messages.append(message)
+                }
+                queue.append((Job(accountID: nextID, messageID: message.id, autoRouted: false), hopDepth + 1))
+            }
+        }
     }
 
     /// Stops the batch. Prompts already delivered stay delivered — Muse
@@ -864,7 +1083,11 @@ final class GroupChatEngine: ObservableObject {
     /// Permit, turn, cleanup, release — in that order, so the next wave
     /// mounts its pages only after this one has unmounted (and, when a
     /// queue is waiting, discarded) its own.
-    private func runSingleTurn(context: BatchContext, accountID: UUID, messageID: UUID, rawText: String, stageInstruction: String?, a2aHop: Int?) async -> TurnOutcome {
+    private func runSingleTurn(
+        context: BatchContext, accountID: UUID, messageID: UUID, rawText: String,
+        stageInstruction: String?, a2aHop: Int?,
+        promptOverride: String? = nil, attachments: [TeamAttachment] = []
+    ) async -> TurnOutcome {
         guard await acquirePermit(accountID: accountID, context: context) else { return .cancelled }
         updateMessage(messageID, context: context, persist: true) {
             $0.status = .preparing
@@ -872,7 +1095,8 @@ final class GroupChatEngine: ObservableObject {
         }
         let execution = await performTurn(
             context: context, accountID: accountID, messageID: messageID,
-            rawText: rawText, stageInstruction: stageInstruction, a2aHop: a2aHop
+            rawText: rawText, stageInstruction: stageInstruction, a2aHop: a2aHop,
+            promptOverride: promptOverride, attachments: attachments
         )
         if activeBatch?.id == context.id {
             progressByMessage.removeValue(forKey: messageID)
@@ -914,7 +1138,11 @@ final class GroupChatEngine: ObservableObject {
     /// near-verbatim, with the prompt now built from the group's
     /// knowledge / stage / relay rules and every write aimed at one
     /// transcript message instead of a session card.
-    private func performTurn(context: BatchContext, accountID: UUID, messageID: UUID, rawText: String, stageInstruction: String?, a2aHop: Int?) async -> TurnExecution {
+    private func performTurn(
+        context: BatchContext, accountID: UUID, messageID: UUID, rawText: String,
+        stageInstruction: String?, a2aHop: Int?,
+        promptOverride: String? = nil, attachments: [TeamAttachment] = []
+    ) async -> TurnExecution {
         var webView: WKWebView? = nil
         var wasCold = false
         func done(_ outcome: TurnOutcome) -> TurnExecution {
@@ -955,7 +1183,7 @@ final class GroupChatEngine: ObservableObject {
                 )
             }
         }
-        let prompt = GroupChatLogic.buildPrompt(
+        let prompt = promptOverride ?? GroupChatLogic.buildPrompt(
             question: GroupChatLogic.stripRoutingMentions(rawText, memberNames: eligible.map { $0.account.name }),
             role: role,
             sharedContext: group.sharedContext,
@@ -990,6 +1218,14 @@ final class GroupChatEngine: ObservableObject {
         }
         guard isCurrent(context) else { return done(.cancelled) }
 
+        if !attachments.isEmpty {
+            if let attachError = await attachFiles(
+                context: context, webView: view, attachments: attachments) {
+                return fail(.failed, attachError)
+            }
+            guard await sleep(milliseconds: 900), isCurrent(context) else { return done(.cancelled) }
+        }
+
         updateMessage(messageID, context: context, persist: true) { $0.status = .sending }
         let jobID = "job_" + String(UUID().uuidString.prefix(8))
         pageJobs[jobID] = PageJob(webView: view, jobID: jobID)
@@ -1015,6 +1251,13 @@ final class GroupChatEngine: ObservableObject {
                     return fail(.failed, "This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again.")
                 }
                 progressByMessage.removeValue(forKey: messageID)
+                if !attachments.isEmpty {
+                    if let attachError = await attachFiles(
+                        context: context, webView: view, attachments: attachments) {
+                        return fail(.failed, attachError)
+                    }
+                    guard await sleep(milliseconds: 900), isCurrent(context) else { return done(.cancelled) }
+                }
                 updateMessage(messageID, context: context, persist: true) { $0.status = .sending }
             }
             outcome = await attemptSend(view, sendJs: sendJs, jobID: jobID, attempts: 24, context: context)
@@ -1054,6 +1297,37 @@ final class GroupChatEngine: ObservableObject {
             context: context, accountID: accountID, accountName: account.name,
             messageID: messageID, webView: view, jobID: jobID
         ))
+    }
+
+    /// Desktop build_attach_files_js via GroupChatScripts: file
+    /// input, else paste, else drop. Bytes are read from the store's
+    /// attachment files and inlined as base64 for the page script.
+    private func attachFiles(
+        context: BatchContext, webView: WKWebView, attachments: [TeamAttachment]
+    ) async -> String? {
+        var payload: [[String: String]] = []
+        for attachment in attachments {
+            let url = context.groups.attachmentFile(
+                groupID: context.groupID, attachment: attachment)
+            guard let data = try? Data(contentsOf: url) else {
+                return "Attachment could not be read: \(attachment.name)"
+            }
+            payload.append([
+                "name": attachment.name,
+                "mimeType": attachment.mimeType,
+                "dataBase64": data.base64EncodedString()
+            ])
+        }
+        guard let jsonData = try? JSONSerialization.data(withJSONObject: payload),
+              let filesJson = String(data: jsonData, encoding: .utf8) else {
+            return "The Muse composer did not accept the attachments"
+        }
+        let result = await evaluateJSON(
+            webView, GroupChatScripts.buildAttachFilesJs(filesJson: filesJson),
+            as: SendResult.self)
+        if result?.ok == true { return nil }
+        return Self.nonEmpty(result?.error)
+            ?? "The Muse composer did not accept the attachments"
     }
 
     private enum SendOutcome {
@@ -1129,7 +1403,9 @@ final class GroupChatEngine: ObservableObject {
             // progress dictionary is not.
             guard isCurrent(context) else { return .cancelled }
             consecutiveSilentPolls = 0
-            let text = (result.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let markdown = (result.markdown ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let plain = (result.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = markdown.isEmpty ? plain : markdown
 
             switch result.state ?? "streaming" {
             case "streaming":
@@ -1299,7 +1575,14 @@ final class GroupChatEngine: ObservableObject {
         for member in group.members {
             guard seen.insert(member.accountID).inserted,
                   let account = accounts.account(id: member.accountID) else { continue }
-            out.append(EligibleMember(account: account, role: member.role))
+            let profile = group.isTeam ? group.profile(for: member.accountID) : nil
+            let display = profile?.displayName
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            out.append(EligibleMember(
+                account: account,
+                role: (profile?.role.isEmpty == false ? profile?.role : nil) ?? member.role,
+                displayName: display.isEmpty ? account.name : display
+            ))
         }
         return out
     }
@@ -1341,6 +1624,7 @@ private struct SendResult: Decodable {
 private struct PollResult: Decodable {
     var state: String?
     var text: String?
+    var markdown: String?
     var transient: Bool?
     var error: String?
 }

@@ -760,7 +760,7 @@ private struct GroupEditorView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Collaboration mode").font(.headline)
             VStack(spacing: 0) {
-                ForEach(Array(GroupWorkflowMode.allCases.enumerated()), id: \.element) { index, candidate in
+                ForEach(Array(GroupWorkflowMode.allCases.filter { $0 != .room }.enumerated()), id: \.element) { index, candidate in
                     Button {
                         mode = candidate
                     } label: {
@@ -790,7 +790,7 @@ private struct GroupEditorView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(candidate.label). \(modeExplanation(candidate))")
                     .accessibilityAddTraits(mode == candidate ? [.isSelected] : [])
-                    if index < GroupWorkflowMode.allCases.count - 1 {
+                    if index < GroupWorkflowMode.allCases.count - 2 {
                         Divider().padding(.leading, 50)
                     }
                 }
@@ -835,6 +835,7 @@ private struct GroupEditorView: View {
         case .parallel: return "rectangle.split.3x1"
         case .review: return "checklist"
         case .a2aRelay: return "arrow.triangle.branch"
+        case .room: return "person.3"
         }
     }
 
@@ -846,6 +847,8 @@ private struct GroupEditorView: View {
             return "First member drafts → middle members cross-review → last member finalises."
         case .a2aRelay:
             return "Members can @mention another member in a reply to hand off automatically."
+        case .room:
+            return "Team room with an orchestrator. Create it from Team chat."
         }
     }
 
