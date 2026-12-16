@@ -3,6 +3,7 @@
 > Ultra-light native Linux, macOS 14+, Windows 10/11, iOS 17+ and Android 8.0+ client for Meta Muse (muse.ai) with OS-level multi-account container isolation, instant switching, quota tracking & cross-account handoff, local team chat (Room mode) with a configurable orchestrator, a local task board, Kantor 3D office (desktop), group chat orchestration, SKILL.md & plugins, and encrypted WebDAV sync. Zero Electron, open-source (MIT). Current version: v2.0.0, the first release of this fork; Linux was finalized end to end first (Linux FINAL), then brought to parity on Windows, Android, macOS, and iOS. Downloads and updates come from wisnurafi/muse-switcher. Honest status: Linux, Windows, and Android were QA'd on real devices; macOS and iOS have only had shadow QA so far (CI builds and code-level checks, no real-device QA yet), the macOS build is not notarized, and the iOS .ipa is unsigned. This repository is a fork of fallahibagaskara/muse-switcher, itself a fork of lucaisgrowing/muse-switcher (MIT; both credited in full).
 
 - Homepage (English): https://wisnurafi.github.io/muse-switcher/
+- Homepage (Bahasa Indonesia): https://wisnurafi.github.io/muse-switcher/id.html
 - Homepage (中文): https://wisnurafi.github.io/muse-switcher/zh.html
 - GitHub Repository: https://github.com/wisnurafi/muse-switcher
 - Latest Release: https://github.com/wisnurafi/muse-switcher/releases/latest
