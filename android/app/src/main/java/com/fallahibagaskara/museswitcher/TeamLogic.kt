@@ -10,6 +10,16 @@ import org.json.JSONObject
  * ownership guard. No Android types, so JVM unit tests cover it.
  */
 object TeamLogic {
+    /** Task board status wording, shared by the board and activity. */
+    fun statusLabel(status: String): String = when (status) {
+        "backlog" -> L("Backlog", "Antrean", "待办")
+        "in_progress" -> L("In progress", "Jalan", "进行中")
+        "waiting_user" -> L("Waiting for you", "Nunggu kamu", "等待你")
+        "review" -> L("In review", "Diperiksa", "待检查")
+        "done" -> L("Done", "Selesai", "已完成")
+        "cancelled" -> L("Cancelled", "Batal", "已取消")
+        else -> status
+    }
 
     val teamColors = listOf(
         "#2563eb", "#db2777", "#059669", "#d97706",
@@ -325,7 +335,7 @@ When a short reaction fits a recent message, you may append one block at the ver
                 team.tasks.add(task)
                 team.taskActivity.add(activity(
                     task.id, actorId, actorName, "created",
-                    "Created task \"$title\"", now))
+                    L("Created task \"$title\"", "Membuat tugas \"$title\"", "创建了任务 \"$title\""), now))
                 applied++
                 continue
             }
@@ -355,13 +365,13 @@ When a short reaction fits a recent message, you may append one block at the ver
                         task.projectTag = action.optString("projectTag").trim()
                             .ifEmpty { null }?.take(80)
                     }
-                    summary = "Updated task \"${task.title}\""
+                    summary = L("Updated task \"${task.title}\"", "Memperbarui tugas \"${task.title}\"", "更新了任务 \"${task.title}\"")
                 }
                 "assign_task" -> {
                     val owner = findMember(members, action.optString("owner"))
                     if (!isOrchestrator && owner != actorId) continue
                     task.ownerId = owner
-                    summary = "Changed owner of \"${task.title}\""
+                    summary = L("Changed owner of \"${task.title}\"", "Mengganti pemilik \"${task.title}\"", "更改了 \"${task.title}\" 的负责人")
                 }
                 "set_status" -> {
                     val status = cleanStatus(action.optString("status")) ?: continue
@@ -370,7 +380,7 @@ When a short reaction fits a recent message, you may append one block at the ver
                     }
                     task.completedAt = if (status == "done") now else null
                     task.status = status
-                    summary = "Moved \"${task.title}\" to $status"
+                    summary = L("Moved \"${task.title}\" to ${statusLabel(status)}", "Memindahkan \"${task.title}\" ke ${statusLabel(status)}", "将 \"${task.title}\" 移到 ${statusLabel(status)}")
                 }
                 "add_note" -> {
                     val note = action.optString("note")
@@ -457,7 +467,7 @@ When a short reaction fits a recent message, you may append one block at the ver
         )
         team.tasks.add(task)
         team.taskActivity.add(activity(
-            task.id, null, "You", "created", "Created task \"$cleanTitle\"", now))
+            task.id, null, "You", "created", L("Created task \"$cleanTitle\"", "Membuat tugas \"$cleanTitle\"", "创建了任务 \"$cleanTitle\""), now))
         return task
     }
 
@@ -483,7 +493,7 @@ When a short reaction fits a recent message, you may append one block at the ver
         task.projectTag = projectTag?.trim()?.ifEmpty { null }?.take(80)
         task.updatedAt = now
         team.taskActivity.add(activity(
-            task.id, null, "You", "updated", "Updated task \"$cleanTitle\"", now))
+            task.id, null, "You", "updated", L("Updated task \"$cleanTitle\"", "Memperbarui tugas \"$cleanTitle\"", "更新了任务 \"$cleanTitle\""), now))
         return true
     }
 

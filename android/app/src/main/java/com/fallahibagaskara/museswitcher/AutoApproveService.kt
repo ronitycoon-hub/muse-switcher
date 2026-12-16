@@ -99,12 +99,13 @@ class AutoApproveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Lang.init(this)
         store = AppStore(this)
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(NotificationChannel(
-                CHANNEL_ID, "Auto-approve", NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Keeps auto-approve running in the background" })
+                CHANNEL_ID, L("Auto-approve", "Auto-approve", "自动批准"), NotificationManager.IMPORTANCE_LOW
+            ).apply { description = L("Keeps auto-approve running in the background", "Menjaga auto-approve tetap jalan di latar", "保持自动批准在后台运行") })
         }
     }
 
@@ -301,21 +302,21 @@ class AutoApproveService : Service() {
             Intent(this, AutoApproveService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val text = if (names.isEmpty()) "Watching for approvals"
-            else "Watching: " + names.joinToString(", ")
+        val text = if (names.isEmpty()) L("Watching for approvals", "Memantau persetujuan", "正在监控批准")
+            else L("Watching: ", "Memantau: ", "正在监控：") + names.joinToString(", ")
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             Notification.Builder(this, CHANNEL_ID)
         } else {
             @Suppress("DEPRECATION") Notification.Builder(this)
         }
         return builder
-            .setContentTitle("Muse Switcher — auto-approve active")
+            .setContentTitle(L("Muse Switcher — auto-approve active", "Muse Switcher — auto-approve aktif", "Muse Switcher — 自动批准已开启"))
             .setContentText(text)
             .setSmallIcon(applicationInfo.icon)
             .setContentIntent(openIntent)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(
-                null, "Stop", stopIntent).build())
+                null, L("Stop", "Stop", "停止"), stopIntent).build())
             .build()
     }
 
