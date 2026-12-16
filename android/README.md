@@ -53,7 +53,7 @@ what you are agreeing to.
 ## Install (ready-made .apk)
 
 Download `MuseSwitcher-<version>.apk` from
-[Releases](https://github.com/fallahibagaskara/muse-switcher/releases) and
+[Releases](https://github.com/wisnurafi/muse-switcher/releases) and
 open it on the phone. Full beginner guide, English and Bahasa Indonesia —
 including the WebView update, the Play Protect warning, and how updates
 work: **[docs/INSTALL-ANDROID.md](docs/INSTALL-ANDROID.md)**.
@@ -79,7 +79,7 @@ APK(s)**.
 **Command line:**
 
 ```bash
-git clone https://github.com/fallahibagaskara/muse-switcher.git
+git clone https://github.com/wisnurafi/muse-switcher.git
 cd muse-switcher/android
 
 # If the Gradle wrapper is in this folder:

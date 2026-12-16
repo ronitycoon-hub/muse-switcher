@@ -13,7 +13,7 @@ to pick.
 **You need:** an Android phone with **Android 8.0 or later** and an
 **up-to-date Android System WebView** (see below).
 
-1. **Download.** Open <https://github.com/fallahibagaskara/muse-switcher/releases>,
+1. **Download.** Open <https://github.com/wisnurafi/muse-switcher/releases>,
    open the newest release, and download **`MuseSwitcher-<version>.apk`**
    (for example `MuseSwitcher-1.7.5.apk`). Only ever download it from that
    page. The matching `.apk.sha256` file lets you check the download was not
@@ -143,7 +143,7 @@ salah pilih.
 ### Langkah 1 — Unduh file aplikasinya (.apk)
 
 1. Buka halaman **Releases** proyek ini:
-   <https://github.com/fallahibagaskara/muse-switcher/releases>
+   <https://github.com/wisnurafi/muse-switcher/releases>
 2. Buka rilis paling baru, lalu unduh file **`MuseSwitcher-<versi>.apk`**,
    contohnya `MuseSwitcher-1.7.5.apk`.
 3. **Hanya unduh dari halaman itu.** Jangan ambil `.apk` Muse Switcher dari
@@ -350,6 +350,6 @@ terutama sebelum rilis dinyatakan beres.
   desktop. Kalau di desktop juga keluar, itu sesinya yang memang habis, bukan
   aplikasinya.
 - Masih buntu? Buka issue di
-  <https://github.com/fallahibagaskara/muse-switcher/issues> dengan merek/tipe
+  <https://github.com/wisnurafi/muse-switcher/issues> dengan merek/tipe
   HP, versi Android, versi WebView, dan versi Muse Switcher-nya — **tanpa**
   melampirkan backup cookies atau screenshot yang memuat cookies.

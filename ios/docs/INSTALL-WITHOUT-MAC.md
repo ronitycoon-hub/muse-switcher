@@ -28,7 +28,7 @@ own free Apple ID** and puts it on your iPhone.
 ## Step 1 — Download the app file (.ipa)
 
 1. Open this project's **Releases** page on GitHub:
-   <https://github.com/fallahibagaskara/muse-switcher/releases>
+   <https://github.com/wisnurafi/muse-switcher/releases>
 2. Open the newest release and download the file that ends in
    **`-unsigned.ipa`**, for example `MuseSwitcher-1.7.4-unsigned.ipa`.
 3. Keep the file somewhere you can find it again, like your Desktop. You
@@ -221,7 +221,7 @@ pakai **Apple ID gratis kamu sendiri** dan memasangnya ke iPhone.
 ## Langkah 1 — Download file app-nya (.ipa)
 
 1. Buka halaman **Releases** proyek ini di GitHub:
-   <https://github.com/fallahibagaskara/muse-switcher/releases>
+   <https://github.com/wisnurafi/muse-switcher/releases>
 2. Buka rilis terbaru dan download file yang berakhiran
    **`-unsigned.ipa`**, contohnya `MuseSwitcher-1.7.4-unsigned.ipa`.
 3. Simpan file-nya di tempat yang gampang ditemukan lagi, misalnya Desktop.

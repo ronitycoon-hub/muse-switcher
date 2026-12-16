@@ -37,7 +37,7 @@ never logs you out of the others.
 
 No Mac? Every release also ships an **unsigned `.ipa`**, built by GitHub
 Actions. Download it from
-[Releases](https://github.com/fallahibagaskara/muse-switcher/releases),
+[Releases](https://github.com/wisnurafi/muse-switcher/releases),
 sign and install it from a Windows PC with Sideloadly or AltStore using your
 own free Apple ID, and refresh it once a week (Apple's 7-day rule for free
 signing — your accounts stay). Full beginner guide, English and Bahasa
