@@ -459,6 +459,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
   private var uiWebView: ShellWebView!
   private var hudToast = NativeHudToastView(frame: .zero)
   private var statusItem: NSStatusItem?
+  private var trayToggleItem: NSMenuItem?
+  private var trayUpdateItem: NSMenuItem?
+  private var trayQuitItem: NSMenuItem?
+  private var menuAboutItem: NSMenuItem?
+  private var menuCheckUpdatesItem: NSMenuItem?
+  private var menuHideItem: NSMenuItem?
+  private var menuQuitItem: NSMenuItem?
+  private var editMenuRef: NSMenu?
+  private var editMenuItems: [NSMenuItem] = []
+  private var accountMenuRef: NSMenu?
+  private var accountSwitchItems: [NSMenuItem] = []
+  private var menuPrevAccountItem: NSMenuItem?
+  private var menuNextAccountItem: NSMenuItem?
 
   private let userDataDir: URL
   private let storeUrl: URL
@@ -537,6 +550,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
   func applicationDidFinishLaunching(_ notification: Notification) {
     setupMainMenu()
     setupTray()
+    applyUiLanguage(store.settings.uiLanguage)
     setupNotifications()
     setupMainWindow()
     startTimers()
@@ -658,11 +672,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     completionHandler: @escaping @MainActor (Bool) -> Void
   ) {
     let alert = NSAlert()
-    alert.messageText = "Please confirm"
+    alert.messageText = uiText(en: "Please confirm", id: "Konfirmasi", zh: "请确认")
     alert.informativeText = message
     alert.alertStyle = .warning
     alert.addButton(withTitle: "OK")
-    alert.addButton(withTitle: "Cancel")
+    alert.addButton(withTitle: uiText(en: "Cancel", id: "Batal", zh: "取消"))
     if let win = window {
       alert.beginSheetModal(for: win) { resp in
         completionHandler(resp == .alertFirstButtonReturn)
@@ -692,46 +706,57 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
 
     let appMenuItem = NSMenuItem()
     let appMenu = NSMenu(title: "Muse Switcher")
-    appMenu.addItem(withTitle: "About Muse Switcher", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+    menuAboutItem = appMenu.addItem(withTitle: "About Muse Switcher", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
     let checkUpdItem = NSMenuItem(title: "Check for Updates…", action: #selector(handleMenuCheckUpdates), keyEquivalent: "")
     checkUpdItem.target = self
     appMenu.addItem(checkUpdItem)
+    menuCheckUpdatesItem = checkUpdItem
     appMenu.addItem(.separator())
-    appMenu.addItem(withTitle: "Hide Muse Switcher", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+    menuHideItem = appMenu.addItem(withTitle: "Hide Muse Switcher", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
     appMenu.addItem(.separator())
     let quitItem = NSMenuItem(title: "Quit Muse Switcher", action: #selector(quitApp), keyEquivalent: "q")
     quitItem.target = self
     appMenu.addItem(quitItem)
+    menuQuitItem = quitItem
     appMenuItem.submenu = appMenu
     mainMenu.addItem(appMenuItem)
 
     let editMenuItem = NSMenuItem()
     let editMenu = NSMenu(title: "Edit")
-    editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-    editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+    editMenuRef = editMenu
+    editMenuItems = [
+      editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z"),
+      editMenu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
+    ]
     editMenu.addItem(.separator())
-    editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-    editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-    editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-    editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    editMenuItems += [
+      editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"),
+      editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
+      editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"),
+      editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"),
+    ]
     editMenuItem.submenu = editMenu
     mainMenu.addItem(editMenuItem)
 
     let switchMenuItem = NSMenuItem()
     let switchMenu = NSMenu(title: "Account")
+    accountMenuRef = switchMenu
     for idx in 1...9 {
       let item = NSMenuItem(title: "Switch to Account \(idx)", action: #selector(handleShortcutSwitch(_:)), keyEquivalent: "\(idx)")
       item.tag = idx
       item.target = self
       switchMenu.addItem(item)
+      accountSwitchItems.append(item)
     }
     switchMenu.addItem(.separator())
     let prevItem = NSMenuItem(title: "Previous Account", action: #selector(handleShortcutPrev), keyEquivalent: "[")
     prevItem.target = self
     switchMenu.addItem(prevItem)
+    menuPrevAccountItem = prevItem
     let nextItem = NSMenuItem(title: "Next Account", action: #selector(handleShortcutNext), keyEquivalent: "]")
     nextItem.target = self
     switchMenu.addItem(nextItem)
+    menuNextAccountItem = nextItem
     switchMenuItem.submenu = switchMenu
     mainMenu.addItem(switchMenuItem)
 
@@ -920,15 +945,67 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     let toggleItem = NSMenuItem(title: "Show / Hide Muse Switcher", action: #selector(toggleWindow), keyEquivalent: "")
     toggleItem.target = self
     menu.addItem(toggleItem)
+    trayToggleItem = toggleItem
     let updateItem = NSMenuItem(title: "Check for Updates…", action: #selector(handleMenuCheckUpdates), keyEquivalent: "")
     updateItem.target = self
     menu.addItem(updateItem)
+    trayUpdateItem = updateItem
     menu.addItem(.separator())
     let quitItem = NSMenuItem(title: "Quit Muse Switcher", action: #selector(quitApp), keyEquivalent: "q")
     quitItem.target = self
     menu.addItem(quitItem)
+    trayQuitItem = quitItem
     item.menu = menu
     self.statusItem = item
+  }
+
+  private func uiText(en: String, id: String, zh: String) -> String {
+    switch store.settings.uiLanguage {
+    case "id-ID": return id
+    case "zh-CN": return zh
+    default: return en
+    }
+  }
+
+  // Tray and main menu follow the renderer's language, same labels as
+  // the Tauri tray on Linux/Windows.
+  private func applyUiLanguage(_ lang: String) {
+    let show = lang == "zh-CN" ? "显示 / 隐藏 Muse Switcher"
+      : lang == "id-ID" ? "Tampilkan / sembunyikan Muse Switcher"
+      : "Show / Hide Muse Switcher"
+    let check = lang == "zh-CN" ? "检查更新…"
+      : lang == "id-ID" ? "Cek pembaruan…"
+      : "Check for Updates…"
+    let quit = lang == "zh-CN" ? "退出 Muse Switcher"
+      : lang == "id-ID" ? "Keluar dari Muse Switcher"
+      : "Quit Muse Switcher"
+    trayToggleItem?.title = show
+    trayUpdateItem?.title = check
+    trayQuitItem?.title = quit
+    menuCheckUpdatesItem?.title = check
+    menuQuitItem?.title = quit
+    menuAboutItem?.title = lang == "zh-CN" ? "关于 Muse Switcher"
+      : lang == "id-ID" ? "Tentang Muse Switcher" : "About Muse Switcher"
+    menuHideItem?.title = lang == "zh-CN" ? "隐藏 Muse Switcher"
+      : lang == "id-ID" ? "Sembunyikan Muse Switcher" : "Hide Muse Switcher"
+    editMenuRef?.title = lang == "zh-CN" ? "编辑" : "Edit"
+    let editTitles = lang == "zh-CN"
+      ? ["撤销", "重做", "剪切", "复制", "粘贴", "全选"]
+      : lang == "id-ID"
+        ? ["Urungkan", "Ulangi", "Potong", "Salin", "Tempel", "Pilih Semua"]
+        : ["Undo", "Redo", "Cut", "Copy", "Paste", "Select All"]
+    for (item, title) in zip(editMenuItems, editTitles) { item.title = title }
+    accountMenuRef?.title = lang == "zh-CN" ? "账号" : lang == "id-ID" ? "Akun" : "Account"
+    for item in accountSwitchItems {
+      item.title = lang == "zh-CN" ? "切换到账号 \(item.tag)"
+        : lang == "id-ID" ? "Pindah ke Akun \(item.tag)"
+        : "Switch to Account \(item.tag)"
+    }
+    menuPrevAccountItem?.title = lang == "zh-CN" ? "上一个账号"
+      : lang == "id-ID" ? "Akun Sebelumnya" : "Previous Account"
+    menuNextAccountItem?.title = lang == "zh-CN" ? "下一个账号"
+      : lang == "id-ID" ? "Akun Berikutnya" : "Next Account"
+    updateTrayTooltip()
   }
 
   private func setupNotifications() {
@@ -2059,7 +2136,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
 
   private func updateTrayTooltip() {
     let pendingCount = accountBotStates.values.filter { $0 == "needs_auth" }.count
-    statusItem?.button?.toolTip = pendingCount > 0 ? "Muse Switcher · \(pendingCount) account(s) awaiting confirmation" : "Muse Switcher"
+    if pendingCount > 0 {
+      let suffix = uiText(
+        en: "account(s) awaiting confirmation",
+        id: "akun menunggu konfirmasi",
+        zh: "个账号等待确认"
+      )
+      statusItem?.button?.toolTip = "Muse Switcher · \(pendingCount) \(suffix)"
+    } else {
+      statusItem?.button?.toolTip = "Muse Switcher"
+    }
   }
 
   /// Drains the page-side auto-approve click queue into the audit log.
@@ -2287,6 +2373,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
       modalOpen = (args.first as? Bool) ?? false
       layoutWebViews()
       return true
+
+    case "setUiLanguage":
+      let raw = (args.first as? String) ?? "en-US"
+      let lang = ["zh-CN", "en-US", "id-ID"].contains(raw) ? raw : "en-US"
+      store.settings.uiLanguage = lang
+      applyUiLanguage(lang)
+      return try toJsonObj(persistAndEmit())
 
     case "setSidebarCollapsed":
       sidebarCollapsed = (args.first as? Bool) ?? false
@@ -2530,6 +2623,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
         store.groupChats[i].members.removeAll { $0 == key }
         store.groupChats[i].memberRoles.removeAll { $0.member == key }
         store.groupChats[i].threadBindings.removeAll { $0.member == key }
+        store.groupChats[i].memberProfiles.removeAll { $0.member == key }
+        if store.groupChats[i].orchestrator == key {
+          store.groupChats[i].orchestrator =
+            store.groupChats[i].members.first(where: { $0.kind == "muse" })
+        }
       }
       if splitSecondaryAccountId == id {
         splitSecondaryAccountId = nil
@@ -2857,6 +2955,26 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
       let text = ((latest?["content"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       return ["ok": !text.isEmpty, "text": text, "accountId": id]
 
+    case "readAccountLatestReply":
+      let accountId = ((args.first as? String) ?? "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !accountId.isEmpty else {
+        return ["ok": false, "text": "", "error": "Missing account ID"]
+      }
+      guard store.accounts.contains(where: { $0.id == accountId }) else {
+        return ["ok": false, "text": "", "error": "Account container not ready"]
+      }
+      let entry = try await ensureAccountView(
+        accountId, foreground: accountId == activeAccountId
+      )
+      let raw = (try? await entry.webView.evaluateJavaScript(MuseScripts.relayReadChatJs)) as? String ?? "{}"
+      let obj = (try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any]) ?? [:]
+      let msgs = (obj["messages"] as? [[String: Any]]) ?? []
+      let latest = msgs.last(where: { ($0["role"] as? String) == "assistant" })
+      let text = ((latest?["content"] as? String) ?? "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      return ["ok": !text.isEmpty, "text": text, "accountId": accountId]
+
     case "exportActiveConversation":
       if let expPl = store.plugins.first(where: { $0.id == "builtin-conversation-exporter" }), !expPl.enabled {
         throw AppError("Enable the \"Export Muse Chat to Markdown\" plugin under Skills & Plugins first")
@@ -2980,6 +3098,246 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
       guard let gid = args.first as? String, let mid = args[1] as? String else { throw AppError("Missing parameter") }
       return try toJsonObj(try await retryGroupMessage(groupId: gid, messageId: mid))
 
+    // MARK: Team Room
+    case "selectTeam":
+      activeSection = "team"
+      activeGroupId = args.first as? String
+      layoutWebViews()
+      let snap = makeSnapshot()
+      emitSnapshot(snap)
+      return try toJsonObj(snap)
+
+    case "createTeam":
+      let p = (args.first as? [String: Any]) ?? [:]
+      let name = ((p["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let members = (try? decodeArg(p["members"], as: [MemberKey].self)) ?? []
+      guard !name.isEmpty, !members.isEmpty else {
+        throw AppError("Team name and members are required")
+      }
+      let requested = try? decodeArg(p["orchestrator"], as: MemberKey.self)
+      guard let orchestrator = pickOrchestrator(requested, members: members) else {
+        throw AppError("Choose a Muse account as orchestrator")
+      }
+      try validateTeamMembers(members)
+      let teamId = UUID().uuidString.lowercased()
+      store.groupChats.insert(GroupChatRecord(
+        id: teamId, name: name, members: members, createdAtMs: nowMs(),
+        messages: [], sharedContext: "", sharedSkills: [], memberRoles: [],
+        workflowMode: "room", maxRelayHops: 8, threadBindings: [],
+        orchestrator: orchestrator,
+        memberProfiles: defaultTeamProfiles(members: members) { memberBaseName($0) }
+      ), at: 0)
+      activeGroupId = teamId
+      activeSection = "team"
+      layoutWebViews()
+      return try toJsonObj(persistAndEmit())
+
+    case "updateTeam":
+      let p = (args.first as? [String: Any]) ?? [:]
+      guard let teamId = p["teamId"] as? String else { throw AppError("Missing teamId") }
+      let name = ((p["name"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      let members = (try? decodeArg(p["members"], as: [MemberKey].self)) ?? []
+      guard !members.isEmpty else { throw AppError("A team needs at least one member") }
+      let requested = try? decodeArg(p["orchestrator"], as: MemberKey.self)
+      guard let orchestrator = pickOrchestrator(requested, members: members) else {
+        throw AppError("Choose a Muse account as orchestrator")
+      }
+      try validateTeamMembers(members)
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      let rawProfiles = (try? decodeArg(p["memberProfiles"], as: [TeamMemberProfile].self)) ?? []
+      var baseNames: [String: String] = [:]
+      for member in members { baseNames[member.keyId] = memberBaseName(member) }
+      let profiles = cleanTeamProfiles(rawProfiles, members: members, baseNames: baseNames)
+      if !name.isEmpty { store.groupChats[idx].name = name }
+      store.groupChats[idx].members = members
+      store.groupChats[idx].orchestrator = orchestrator
+      store.groupChats[idx].memberProfiles = profiles
+      store.groupChats[idx].memberRoles = profiles.map {
+        GroupMemberRole(member: $0.member, role: $0.role)
+      }
+      return try toJsonObj(persistAndEmit())
+
+    case "deleteTeam":
+      guard let teamId = args.first as? String else { throw AppError("Missing team id") }
+      let paths = store.groupChats
+        .first(where: { $0.id == teamId && $0.workflowMode == "room" })?
+        .messages.flatMap { $0.attachments.map(\.path) } ?? []
+      store.groupChats.removeAll { $0.id == teamId && $0.workflowMode == "room" }
+      if activeGroupId == teamId {
+        activeGroupId = store.groupChats.first(where: { $0.workflowMode == "room" })?.id
+      }
+      for path in paths { try? FileManager.default.removeItem(atPath: path) }
+      return try toJsonObj(persistAndEmit())
+
+    case "sendTeamMessage":
+      let p = (args.first as? [String: Any]) ?? [:]
+      return try toJsonObj(try sendTeamMessage(payload: p))
+
+    case "deleteTeamMessage":
+      guard let teamId = args.first as? String, args.count > 1,
+            let messageId = args[1] as? String else { throw AppError("Missing team id") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      guard let mIdx = store.groupChats[idx].messages.firstIndex(where: {
+        $0.id == messageId && $0.role == "user"
+      }) else { throw AppError("Only your own messages can be deleted") }
+      let removed = store.groupChats[idx].messages.remove(at: mIdx)
+      for att in removed.attachments {
+        try? FileManager.default.removeItem(atPath: att.path)
+      }
+      return try toJsonObj(persistAndEmit())
+
+    case "toggleTeamReaction":
+      guard let teamId = args.first as? String, args.count > 2,
+            let messageId = args[1] as? String else { throw AppError("Missing team id") }
+      let emoji = ((args[2] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !emoji.isEmpty, emoji.count <= 8 else { throw AppError("Choose a reaction") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      guard let mIdx = store.groupChats[idx].messages.firstIndex(where: { $0.id == messageId })
+      else { throw AppError("Message not found") }
+      if let rIdx = store.groupChats[idx].messages[mIdx].reactions
+        .firstIndex(where: { $0.actor == nil && $0.emoji == emoji }) {
+        store.groupChats[idx].messages[mIdx].reactions.remove(at: rIdx)
+      } else {
+        store.groupChats[idx].messages[mIdx].reactions.append(TeamReaction(
+          emoji: emoji, actor: nil, actorName: "You", createdAtMs: nowMs()
+        ))
+      }
+      return try toJsonObj(persistAndEmit())
+
+    case "retryTeamMessage":
+      guard let teamId = args.first as? String, args.count > 1,
+            let messageId = args[1] as? String else { throw AppError("Missing team id") }
+      return try toJsonObj(try retryTeamMessage(teamId: teamId, messageId: messageId))
+
+    case "createTeamTask":
+      let p = (args.first as? [String: Any]) ?? [:]
+      guard let teamId = p["teamId"] as? String else { throw AppError("Missing teamId") }
+      let title = ((p["title"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !title.isEmpty else { throw AppError("Task title is required") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      let owner = try? decodeArg(p["owner"], as: MemberKey.self)
+      if let owner, !store.groupChats[idx].members.contains(owner) {
+        throw AppError("Task owner is not in this team")
+      }
+      let now = nowMs()
+      let status = cleanTaskStatus(p["status"] as? String) ?? "backlog"
+      let task = TeamTask(
+        id: UUID().uuidString.lowercased(), title: title,
+        description: ((p["description"] as? String) ?? "")
+          .trimmingCharacters(in: .whitespacesAndNewlines),
+        status: status, owner: owner, createdBy: nil, createdByName: "You",
+        priority: cleanTaskPriority(p["priority"] as? String) ?? "normal",
+        projectTag: (p["projectTag"] as? String)
+          .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+          .flatMap { $0.isEmpty ? nil : $0 },
+        createdAtMs: now, updatedAtMs: now,
+        completedAtMs: status == "done" ? now : nil
+      )
+      store.groupChats[idx].tasks.append(task)
+      store.groupChats[idx].taskActivity.append(TeamTaskActivity(
+        id: UUID().uuidString.lowercased(), taskId: task.id, type: "created",
+        actor: nil, actorName: "You",
+        summary: "Created task \"\(title)\"", createdAtMs: now
+      ))
+      return try toJsonObj(persistAndEmit())
+
+    case "updateTeamTask":
+      let p = (args.first as? [String: Any]) ?? [:]
+      guard let teamId = p["teamId"] as? String else { throw AppError("Missing teamId") }
+      guard let taskId = p["taskId"] as? String else { throw AppError("Missing taskId") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      guard let tIdx = store.groupChats[idx].tasks.firstIndex(where: { $0.id == taskId })
+      else { throw AppError("Task not found") }
+      let now = nowMs()
+      if let rawTitle = p["title"] as? String {
+        let title = rawTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw AppError("Task title is required") }
+        store.groupChats[idx].tasks[tIdx].title = title
+      }
+      if let description = p["description"] as? String {
+        store.groupChats[idx].tasks[tIdx].description =
+          description.trimmingCharacters(in: .whitespacesAndNewlines)
+      }
+      if p.keys.contains("owner") {
+        let owner = try? decodeArg(p["owner"], as: MemberKey.self)
+        if let owner, !store.groupChats[idx].members.contains(owner) {
+          throw AppError("Task owner is not in this team")
+        }
+        store.groupChats[idx].tasks[tIdx].owner = owner
+      }
+      if let status = cleanTaskStatus(p["status"] as? String) {
+        store.groupChats[idx].tasks[tIdx].completedAtMs = status == "done" ? now : nil
+        store.groupChats[idx].tasks[tIdx].status = status
+      }
+      if let priority = cleanTaskPriority(p["priority"] as? String) {
+        store.groupChats[idx].tasks[tIdx].priority = priority
+      }
+      if p.keys.contains("projectTag") {
+        store.groupChats[idx].tasks[tIdx].projectTag = (p["projectTag"] as? String)
+          .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+          .flatMap { $0.isEmpty ? nil : $0 }
+      }
+      store.groupChats[idx].tasks[tIdx].updatedAtMs = now
+      let title = store.groupChats[idx].tasks[tIdx].title
+      store.groupChats[idx].taskActivity.append(TeamTaskActivity(
+        id: UUID().uuidString.lowercased(), taskId: taskId, type: "updated",
+        actor: nil, actorName: "You",
+        summary: "Updated task \"\(title)\"", createdAtMs: now
+      ))
+      return try toJsonObj(persistAndEmit())
+
+    case "deleteTeamTask":
+      guard let teamId = args.first as? String, args.count > 1,
+            let taskId = args[1] as? String else { throw AppError("Missing team id") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      store.groupChats[idx].tasks.removeAll { $0.id == taskId }
+      store.groupChats[idx].taskActivity.removeAll { $0.taskId == taskId }
+      return try toJsonObj(persistAndEmit())
+
+    case "answerTeamTask":
+      let p = (args.first as? [String: Any]) ?? [:]
+      guard let teamId = p["teamId"] as? String else { throw AppError("Missing teamId") }
+      guard let taskId = p["taskId"] as? String else { throw AppError("Missing taskId") }
+      let answer = ((p["answer"] as? String) ?? "")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !answer.isEmpty else { throw AppError("Write an answer first") }
+      guard let idx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { throw AppError("Team not found") }
+      guard let tIdx = store.groupChats[idx].tasks.firstIndex(where: { $0.id == taskId })
+      else { throw AppError("Task not found") }
+      let teamClone = store.groupChats[idx]
+      let eligible = teamEligibleMembers(teamClone, eligibleMembers(for: teamClone))
+      store.groupChats[idx].tasks[tIdx].status = "in_progress"
+      store.groupChats[idx].tasks[tIdx].updatedAtMs = nowMs()
+      let title = store.groupChats[idx].tasks[tIdx].title
+      let owner = store.groupChats[idx].tasks[tIdx].owner ?? teamClone.orchestrator
+      let ownerName = owner
+        .flatMap { key in eligible.first(where: { $0.key == key }) }
+        .map { memberDisplayName(teamClone, $0) } ?? "team"
+      store.groupChats[idx].taskActivity.append(TeamTaskActivity(
+        id: UUID().uuidString.lowercased(), taskId: taskId, type: "answered",
+        actor: nil, actorName: "You", summary: answer, createdAtMs: nowMs()
+      ))
+      return try toJsonObj(try sendTeamMessage(payload: [
+        "teamId": teamId,
+        "content": "@\(ownerName) Decision for task \"\(title)\": \(answer)",
+        "mentions": [Any](),
+        "attachments": [Any](),
+      ]))
+
     // MARK: External Agents
     case "upsertExternalAgent":
       let p = (args.first as? [String: Any]) ?? [:]
@@ -3005,7 +3363,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     case "deleteExternalAgent":
       guard let id = args.first as? String, let idx = store.externalAgents.firstIndex(where: { $0.id == id }) else { throw AppError("External member not found") }
       let key = store.externalAgents.remove(at: idx).memberKey
-      for i in store.groupChats.indices { store.groupChats[i].members.removeAll { $0 == key } }
+      for i in store.groupChats.indices {
+        store.groupChats[i].members.removeAll { $0 == key }
+        store.groupChats[i].memberProfiles.removeAll { $0.member == key }
+        store.groupChats[i].memberRoles.removeAll { $0.member == key }
+      }
       return try toJsonObj(persistAndEmit())
 
     // MARK: Skills & Plugins
@@ -3617,6 +3979,272 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     return snap
   }
 
+  // MARK: - Team Room Execution
+
+  private func memberBaseName(_ key: MemberKey) -> String {
+    if key.kind == "muse" {
+      return store.accounts.first(where: { $0.id == key.id })?.alias ?? "Muse"
+    }
+    return store.externalAgents.first(where: { $0.id == key.id })?.name ?? "Agent"
+  }
+
+  private func validateTeamMembers(_ members: [MemberKey]) throws {
+    for member in members {
+      let exists = member.kind == "muse"
+        ? store.accounts.contains(where: { $0.id == member.id })
+        : store.externalAgents.contains(where: { $0.id == member.id })
+      if !exists { throw AppError("One selected team member no longer exists") }
+    }
+  }
+
+  private func pickOrchestrator(_ requested: MemberKey?, members: [MemberKey]) -> MemberKey? {
+    if let requested, requested.kind == "muse", members.contains(requested) {
+      return requested
+    }
+    return members.first(where: { $0.kind == "muse" })
+  }
+
+  private func storeTeamAttachments(
+    teamId: String,
+    raw: [[String: Any]]
+  ) throws -> [TeamAttachment] {
+    if raw.count > 10 { throw AppError("Attach at most 10 files at once") }
+    let dir = userDataDir
+      .appendingPathComponent("team-attachments", isDirectory: true)
+      .appendingPathComponent(teamId, isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    } catch {
+      throw AppError("Attachment folder could not be created: \(error.localizedDescription)")
+    }
+    var total = 0
+    var out: [TeamAttachment] = []
+    for item in raw {
+      let name = ((item["name"] as? String) ?? "attachment")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+      var safeName = String(name.map { c -> Character in
+        "/\\:*?\"<>|".contains(c) ? "_" : c
+      }.prefix(140))
+      if safeName.isEmpty { safeName = "attachment" }
+      let mimeType = (item["mimeType"] as? String) ?? "application/octet-stream"
+      let encoded = (item["dataBase64"] as? String) ?? ""
+      guard let bytes = Data(base64Encoded: encoded) else {
+        throw AppError("Attachment \(safeName) could not be read")
+      }
+      if bytes.count > 20 * 1024 * 1024 {
+        throw AppError("\(safeName) is larger than 20 MB")
+      }
+      total += bytes.count
+      if total > 50 * 1024 * 1024 {
+        throw AppError("Attachments are larger than 50 MB in total")
+      }
+      let id = UUID().uuidString.lowercased()
+      let path = dir.appendingPathComponent("\(id)-\(safeName)")
+      do {
+        try bytes.write(to: path)
+      } catch {
+        throw AppError("Attachment could not be saved: \(error.localizedDescription)")
+      }
+      let preview = mimeType.hasPrefix("image/") && bytes.count <= 1024 * 1024
+        ? "data:\(mimeType);base64,\(bytes.base64EncodedString())"
+        : nil
+      out.append(TeamAttachment(
+        id: id, name: safeName, mimeType: mimeType,
+        sizeBytes: Int64(bytes.count), path: path.path, previewDataUrl: preview
+      ))
+    }
+    return out
+  }
+
+  private func sendTeamMessage(payload: [String: Any]) throws -> ManagerSnapshot {
+    guard let teamId = payload["teamId"] as? String else { throw AppError("Missing teamId") }
+    let content = ((payload["content"] as? String) ?? "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let explicitMentions = (try? decodeArg(payload["mentions"], as: [MemberKey].self)) ?? []
+    let replyToId = (payload["replyToId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    let rawAttachments = ((payload["attachments"] as? [Any]) ?? [])
+      .compactMap { $0 as? [String: Any] }
+    guard !content.isEmpty || !rawAttachments.isEmpty else {
+      throw AppError("Write a message or attach a file first")
+    }
+    let attachments = try storeTeamAttachments(teamId: teamId, raw: rawAttachments)
+
+    guard let teamIdx = store.groupChats.firstIndex(where: {
+      $0.id == teamId && $0.workflowMode == "room"
+    }) else { throw AppError("Team not found") }
+    let teamClone = store.groupChats[teamIdx]
+    let eligible = teamEligibleMembers(teamClone, eligibleMembers(for: teamClone))
+    guard !eligible.isEmpty else { throw AppError("No team member is available right now") }
+    let targets = routeTeamTargets(
+      team: teamClone, eligible: eligible,
+      content: content, explicitMentions: explicitMentions
+    )
+
+    let triggerId = UUID().uuidString.lowercased()
+    let targetKeys = targets.map(\.key)
+    store.groupChats[teamIdx].messages.append(GroupChatMessage(
+      id: triggerId, role: "user", sender: nil, senderName: "You",
+      content: content, createdAtMs: nowMs(), status: "done", targets: targetKeys,
+      error: nil, stageLabel: nil, hopDepth: 0, autoRoutedChannel: nil,
+      replyToId: replyToId, mentions: targetKeys, reactions: [], attachments: attachments
+    ))
+    var jobs: [(member: EligibleMember, msgId: String, hopDepth: Int)] = []
+    for member in targets {
+      let messageId = UUID().uuidString.lowercased()
+      store.groupChats[teamIdx].messages.append(GroupChatMessage(
+        id: messageId, role: "assistant", sender: member.key, senderName: member.alias,
+        content: "", createdAtMs: nowMs(), status: "queued", targets: [],
+        error: nil, stageLabel: nil, hopDepth: 0, autoRoutedChannel: nil,
+        replyToId: triggerId
+      ))
+      jobs.append((member, messageId, 0))
+    }
+    let snap = persistAndEmit()
+    Task { @MainActor in
+      await runTeamQueue(teamId: teamId, triggerId: triggerId, initialJobs: jobs, attachments: attachments)
+    }
+    return snap
+  }
+
+  private func retryTeamMessage(teamId: String, messageId: String) throws -> ManagerSnapshot {
+    guard let teamIdx = store.groupChats.firstIndex(where: {
+      $0.id == teamId && $0.workflowMode == "room"
+    }) else { throw AppError("Team not found") }
+    let teamClone = store.groupChats[teamIdx]
+    let eligible = teamEligibleMembers(teamClone, eligibleMembers(for: teamClone))
+    guard let mIdx = store.groupChats[teamIdx].messages.firstIndex(where: {
+      $0.id == messageId && $0.role == "assistant"
+    }) else { throw AppError("Message cannot be retried") }
+    guard let sender = store.groupChats[teamIdx].messages[mIdx].sender else {
+      throw AppError("Message has no sender")
+    }
+    guard let member = eligible.first(where: { $0.key == sender }) else {
+      throw AppError("That team member is not available")
+    }
+    guard let triggerId = store.groupChats[teamIdx].messages[mIdx].replyToId
+      ?? teamClone.messages.last(where: { $0.role == "user" })?.id else {
+      throw AppError("Original message not found")
+    }
+    let attachments = teamClone.messages.first(where: { $0.id == triggerId })?.attachments ?? []
+    store.groupChats[teamIdx].messages[mIdx].status = "queued"
+    store.groupChats[teamIdx].messages[mIdx].content = ""
+    store.groupChats[teamIdx].messages[mIdx].error = nil
+    let snap = persistAndEmit()
+    Task { @MainActor in
+      await runTeamQueue(
+        teamId: teamId, triggerId: triggerId,
+        initialJobs: [(member, messageId, 0)], attachments: attachments
+      )
+    }
+    return snap
+  }
+
+  private func runTeamQueue(
+    teamId: String,
+    triggerId: String,
+    initialJobs: [(member: EligibleMember, msgId: String, hopDepth: Int)],
+    attachments: [TeamAttachment]
+  ) async {
+    var queue = initialJobs
+    var turns = 0
+    var turnsByMember: [String: Int] = [:]
+
+    while !queue.isEmpty {
+      let (member, messageId, hopDepth) = queue.removeFirst()
+      if turns >= 8 {
+        updateMsg(
+          groupId: teamId, msgId: messageId, status: "error",
+          error: .some("Team turn limit reached for this message"), persist: true
+        )
+        continue
+      }
+      let memberTurns = turnsByMember[member.key.keyId, default: 0]
+      if memberTurns >= 3 {
+        updateMsg(
+          groupId: teamId, msgId: messageId, status: "error",
+          error: .some("This teammate already took three turns for this message"), persist: true
+        )
+        continue
+      }
+      turnsByMember[member.key.keyId] = memberTurns + 1
+      turns += 1
+
+      guard let team = store.groupChats.first(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { return }
+      let eligible = teamEligibleMembers(team, eligibleMembers(for: team))
+      let prompt = buildTeamPrompt(
+        team: team, member: member, eligible: eligible, triggerMessageId: triggerId
+      ) + "\n[turn:\(UUID().uuidString.lowercased().prefix(8))]"
+      let triggerText = team.messages.first(where: { $0.id == triggerId })?.content ?? ""
+
+      guard let result = await runMemberTurnWithFailover(
+        groupId: teamId, member: member, msgId: messageId, rawContent: triggerText,
+        stageInstr: nil, hopDepth: hopDepth, autoCh: nil,
+        promptOverride: prompt, attachments: attachments
+      ) else { continue }
+      let actualMember = result.member
+      let parsed = parseTeamReply(result.reply)
+      let visible = parsed.visible.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        ? "Done."
+        : parsed.visible
+
+      guard let teamIdx = store.groupChats.firstIndex(where: {
+        $0.id == teamId && $0.workflowMode == "room"
+      }) else { return }
+      let teamClone = store.groupChats[teamIdx]
+      let eligibleNow = teamEligibleMembers(teamClone, eligibleMembers(for: teamClone))
+      let actorName = memberDisplayName(teamClone, actualMember)
+      if let mIdx = store.groupChats[teamIdx].messages.firstIndex(where: { $0.id == messageId }) {
+        store.groupChats[teamIdx].messages[mIdx].content = visible
+        store.groupChats[teamIdx].messages[mIdx].status = "done"
+        store.groupChats[teamIdx].messages[mIdx].error = nil
+      }
+      applyTeamActions(
+        team: &store.groupChats[teamIdx], eligible: eligibleNow,
+        actor: actualMember.key, actorName: actorName,
+        actions: parsed.actions, now: nowMs()
+      )
+      applyTeamReactions(
+        team: &store.groupChats[teamIdx], actor: actualMember.key,
+        actorName: actorName, reactions: parsed.reactions, now: nowMs()
+      )
+      let mentions = parseTeamMentions(visible, eligible: eligibleNow)
+      var next: [EligibleMember] = []
+      if mentions.mentionAll {
+        next = eligibleNow.filter { $0.key != actualMember.key }
+      } else {
+        for key in mentions.keys where key != actualMember.key {
+          if let nextMember = eligibleNow.first(where: { $0.key == key }),
+             !next.contains(where: { $0.key == key }) {
+            next.append(nextMember)
+          }
+        }
+      }
+      if let mIdx = store.groupChats[teamIdx].messages.firstIndex(where: { $0.id == messageId }) {
+        store.groupChats[teamIdx].messages[mIdx].mentions = next.map(\.key)
+      }
+      persistAndEmit()
+
+      if hopDepth >= 8 { continue }
+      for nextMember in next {
+        let nextMessageId = UUID().uuidString.lowercased()
+        if let idx = store.groupChats.firstIndex(where: {
+          $0.id == teamId && $0.workflowMode == "room"
+        }) {
+          store.groupChats[idx].messages.append(GroupChatMessage(
+            id: nextMessageId, role: "assistant", sender: nextMember.key,
+            senderName: nextMember.alias, content: "", createdAtMs: nowMs(),
+            status: "queued", targets: [], error: nil, stageLabel: nil,
+            hopDepth: hopDepth + 1, autoRoutedChannel: nil, replyToId: messageId
+          ))
+        }
+        queue.append((nextMember, nextMessageId, hopDepth + 1))
+      }
+      if !queue.isEmpty { persistAndEmit() }
+    }
+  }
+
   private func updateMsg(groupId: String, msgId: String, status: String? = nil, content: String? = nil, error: String?? = nil, sender: MemberKey? = nil, senderName: String? = nil, persist: Bool = false) {
     guard let gIdx = store.groupChats.firstIndex(where: { $0.id == groupId }),
           let mIdx = store.groupChats[gIdx].messages.firstIndex(where: { $0.id == msgId }) else { return }
@@ -3674,8 +4302,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     }
   }
 
-  private func runMemberTurnWithFailover(groupId: String, member: EligibleMember, msgId: String, rawContent: String, stageInstr: String?, hopDepth: Int, autoCh: String?) async -> (member: EligibleMember, reply: String)? {
-    if let reply = await runSingleMemberTurn(groupId: groupId, member: member, msgId: msgId, rawContent: rawContent, stageInstr: stageInstr, hopDepth: hopDepth) {
+  private func runMemberTurnWithFailover(
+    groupId: String, member: EligibleMember, msgId: String, rawContent: String,
+    stageInstr: String?, hopDepth: Int, autoCh: String?,
+    promptOverride: String? = nil, attachments: [TeamAttachment] = []
+  ) async -> (member: EligibleMember, reply: String)? {
+    if let reply = await runSingleMemberTurn(groupId: groupId, member: member, msgId: msgId, rawContent: rawContent, stageInstr: stageInstr, hopDepth: hopDepth, promptOverride: promptOverride, attachments: attachments) {
       stickyChannelAccount["\(groupId):\(member.key.kind)"] = member.key
       cooldownUntilMs.removeValue(forKey: member.key.keyId)
       return (member, reply)
@@ -3685,7 +4317,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     guard let nextM = try? pickAutoChannel(group: g, channel: ch, eligible: eligibleMembers(for: g), excluded: [member.key]) else { return nil }
     lastAssignedMs[nextM.key.keyId] = nowMs()
     updateMsg(groupId: groupId, msgId: msgId, status: "queued", content: "", error: .some(nil), sender: nextM.key, senderName: nextM.alias, persist: true)
-    if let reply2 = await runSingleMemberTurn(groupId: groupId, member: nextM, msgId: msgId, rawContent: rawContent, stageInstr: stageInstr, hopDepth: hopDepth) {
+    if let reply2 = await runSingleMemberTurn(groupId: groupId, member: nextM, msgId: msgId, rawContent: rawContent, stageInstr: stageInstr, hopDepth: hopDepth, promptOverride: promptOverride, attachments: attachments) {
       stickyChannelAccount["\(groupId):\(nextM.key.kind)"] = nextM.key
       return (nextM, reply2)
     }
@@ -3724,7 +4356,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     }
   }
 
-  private func runSingleMemberTurn(groupId: String, member: EligibleMember, msgId: String, rawContent: String, stageInstr: String?, hopDepth: Int) async -> String? {
+  private func runSingleMemberTurn(
+    groupId: String, member: EligibleMember, msgId: String, rawContent: String,
+    stageInstr: String?, hopDepth: Int,
+    promptOverride: String? = nil, attachments: [TeamAttachment] = []
+  ) async -> String? {
     guard let g = store.groupChats.first(where: { $0.id == groupId }) else { return nil }
     let busyKey = member.key.keyId
     retainGroupMember(busyKey)
@@ -3742,7 +4378,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     let fp = "\(g.sharedContext)|\(g.sharedSkills.filter(\.enabled).map(\.name).joined(separator: ","))|\(g.memberRoles.first(where: { $0.member == member.key })?.role ?? "")"
     let syncKey = "\(groupId)|\(busyKey)"
     let includeK = member.key.kind != "muse" || groupContextSynced[syncKey] != fp
-    let prompts = buildGroupMemberPrompt(group: g, memberKey: member.key, memberAlias: member.alias, eligible: eligible, rawUserContent: rawContent, stageInstruction: stageInstr, includeKnowledge: includeK, hopDepth: hopDepth)
+    var prompts = buildGroupMemberPrompt(group: g, memberKey: member.key, memberAlias: member.alias, eligible: eligible, rawUserContent: rawContent, stageInstruction: stageInstr, includeKnowledge: includeK, hopDepth: hopDepth)
+    if let promptOverride {
+      prompts = (systemPrompt: promptOverride, userPrompt: rawContent, combinedWebPrompt: promptOverride)
+    }
 
     updateMsg(groupId: groupId, msgId: msgId, status: "sending", error: .some(nil))
 
@@ -3752,13 +4391,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
           updateMsg(groupId: groupId, msgId: msgId, status: "error", error: .some("External member has been deleted"), persist: true)
           return nil
         }
+        var attachmentText = ""
+        for attachment in attachments {
+          let isText = attachment.mimeType.hasPrefix("text/")
+            || attachment.name.hasSuffix(".md")
+            || attachment.name.hasSuffix(".json")
+            || attachment.name.hasSuffix(".csv")
+          if isText, let text = try? String(contentsOfFile: attachment.path, encoding: .utf8) {
+            attachmentText += "\n\n[Attachment: \(attachment.name)]\n\(text.prefix(30000))"
+          }
+        }
         let reply: String
         if ext.kind == "openai_api" {
-          reply = try await executeOpenAiApiTurn(agent: ext, systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt) { [weak self] partial in
+          reply = try await executeOpenAiApiTurn(agent: ext, systemPrompt: prompts.systemPrompt, userPrompt: prompts.userPrompt + attachmentText) { [weak self] partial in
             Task { @MainActor in self?.updateMsg(groupId: groupId, msgId: msgId, status: "streaming", content: partial) }
           }
         } else {
-          reply = try await executeLocalCliTurn(agent: ext, fullPrompt: prompts.combinedWebPrompt) { [weak self] partial in
+          reply = try await executeLocalCliTurn(agent: ext, fullPrompt: prompts.combinedWebPrompt + attachmentText) { [weak self] partial in
             Task { @MainActor in self?.updateMsg(groupId: groupId, msgId: msgId, status: "streaming", content: partial) }
           }
         }
@@ -3777,6 +4426,38 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
       }
       for _ in 0..<60 where !entry.ready {
         try? await Task.sleep(nanoseconds: 350_000_000)
+      }
+
+      if !attachments.isEmpty {
+        var payload: [[String: String]] = []
+        for attachment in attachments {
+          guard let bytes = try? Data(contentsOf: URL(fileURLWithPath: attachment.path)) else {
+            updateMsg(groupId: groupId, msgId: msgId, status: "error", error: .some("Attachment could not be read: \(attachment.name)"), persist: true)
+            return nil
+          }
+          payload.append([
+            "name": attachment.name,
+            "mimeType": attachment.mimeType,
+            "dataBase64": bytes.base64EncodedString(),
+          ])
+        }
+        let filesJson = String(
+          data: (try? JSONSerialization.data(withJSONObject: payload)) ?? Data("[]".utf8),
+          encoding: .utf8
+        ) ?? "[]"
+        let attachRaw = (try? await entry.webView.evaluateJavaScript(
+          MuseScripts.buildAttachFilesJs(filesJson: filesJson)
+        )) as? String ?? "{}"
+        let attachObj = (try? JSONSerialization.jsonObject(with: Data(attachRaw.utf8)) as? [String: Any]) ?? [:]
+        guard (attachObj["ok"] as? Bool) == true else {
+          updateMsg(
+            groupId: groupId, msgId: msgId, status: "error",
+            error: .some((attachObj["error"] as? String) ?? "The Muse composer did not accept the attachments"),
+            persist: true
+          )
+          return nil
+        }
+        try? await Task.sleep(nanoseconds: 900_000_000)
       }
 
       for retryRound in 0..<2 {
