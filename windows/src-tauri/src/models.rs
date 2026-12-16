@@ -688,10 +688,35 @@ pub struct CookieSpec {
   pub path: String,
   pub secure: bool,
   pub http_only: bool,
+  // Swift's JSONEncoder omits nil optionals, so these must default.
+  #[serde(default)]
   pub same_site: Option<String>,
+  #[serde(default)]
   pub expiration_date: Option<f64>,
+  #[serde(default)]
   pub host_only: Option<bool>,
+  #[serde(default)]
   pub session: Option<bool>,
+}
+
+// Plain (unencrypted) all-cookies backup, same shape the macOS app
+// writes. Treat the file like a password; it is never logged.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlainCookieBackupAccount {
+  pub name: String,
+  #[serde(default)]
+  pub email: Option<String>,
+  pub cookies: Vec<CookieSpec>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlainCookieBackup {
+  pub app: String,
+  pub version: i32,
+  pub exported_at: String,
+  pub accounts: Vec<PlainCookieBackupAccount>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

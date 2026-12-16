@@ -1,6 +1,6 @@
 use crate::models::{
-  now_ms, BackupEnvelope, BackupPayload, BackupSummary, CookieSpec, ProxyTestResult, WebDavConfig,
-  WebDavPushResult, WebDavTestResult,
+  now_ms, BackupEnvelope, BackupPayload, BackupSummary, CookieSpec, PlainCookieBackup,
+  ProxyTestResult, WebDavConfig, WebDavPushResult, WebDavTestResult,
 };
 use aes_gcm::aead::{Aead, KeyInit};
 use aes_gcm::{Aes256Gcm, Nonce};
@@ -320,6 +320,145 @@ pub fn parse_legacy_chrome_export(raw: &str) -> Result<Vec<LegacyChromeAccount>,
   Ok(out)
 }
 
+pub const PLAIN_BACKUP_MAX_BYTES: usize = 16 * 1024 * 1024;
+const PLAIN_BACKUP_MAX_ACCOUNTS: usize = 500;
+const PLAIN_BACKUP_MAX_COOKIES_PER_ACCOUNT: usize = 2000;
+
+fn valid_cookie_name(name: &str) -> bool {
+  !name.is_empty()
+    && name.len() <= 256
+    && name
+      .bytes()
+      .all(|b| b.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&b))
+}
+
+fn sanitize_plain_cookie(mut c: CookieSpec) -> Option<CookieSpec> {
+  c.name = c.name.trim().to_string();
+  c.domain = c.domain.trim().to_lowercase();
+  if !valid_cookie_name(&c.name) || !is_muse_allowed_cookie_domain(&c.domain) {
+    return None;
+  }
+  if c.value.len() > 8192 || c.value.chars().any(|ch| ch.is_control() || ch == ';') {
+    return None;
+  }
+  c.path = c.path.trim().to_string();
+  if c.path.is_empty() {
+    c.path = "/".into();
+  }
+  if !c.path.starts_with('/') || c.path.chars().any(|ch| ch.is_control() || ch == ' ') {
+    return None;
+  }
+  c.same_site = match c
+    .same_site
+    .as_deref()
+    .map(|s| s.trim().to_lowercase())
+    .as_deref()
+  {
+    Some("lax") => Some("lax".into()),
+    Some("strict") => Some("strict".into()),
+    Some("none") => Some("none".into()),
+    _ => None,
+  };
+  if c.session == Some(true) {
+    c.expiration_date = None;
+  } else if let Some(exp) = c.expiration_date {
+    // Reject non-finite or absurd expiries instead of handing them to
+    // the webview cookie store.
+    if !exp.is_finite() || exp <= 0.0 || exp > 253_402_300_799.0 {
+      c.expiration_date = None;
+      c.session = Some(true);
+    }
+  }
+  if c.name.starts_with("__Host-") {
+    c.secure = true;
+    c.path = "/".into();
+    c.host_only = Some(true);
+    c.domain = c.domain.trim_start_matches('.').to_string();
+  } else if c.name.starts_with("__Secure-") {
+    c.secure = true;
+  }
+  Some(c)
+}
+
+fn sanitize_backup_email(raw: Option<String>) -> Option<String> {
+  let email = raw?.trim().to_lowercase();
+  let (local, domain) = email.split_once('@')?;
+  if email.len() > 120
+    || local.is_empty()
+    || !domain.contains('.')
+    || email.chars().any(|ch| ch.is_control() || ch == ' ')
+  {
+    return None;
+  }
+  Some(email)
+}
+
+/// Parse and validate a plain cookies backup file. Cookies outside the
+/// Muse/Meta domains are dropped, matching what export can produce.
+pub fn parse_plain_cookie_backup(raw: &[u8]) -> Result<PlainCookieBackup, String> {
+  if raw.len() > PLAIN_BACKUP_MAX_BYTES {
+    return Err("Backup file is too large".into());
+  }
+  let mut backup: PlainCookieBackup =
+    serde_json::from_slice(raw).map_err(|_| "This is not a plain cookies backup file".to_string())?;
+  if backup.app != "Muse Switcher" || backup.version != 1 {
+    return Err("Unsupported plain backup format".into());
+  }
+  if backup.accounts.is_empty() {
+    return Err("No accounts in this backup file".into());
+  }
+  if backup.accounts.len() > PLAIN_BACKUP_MAX_ACCOUNTS {
+    return Err("Too many accounts in this backup file".into());
+  }
+  for account in &mut backup.accounts {
+    account.name = account.name.trim().chars().take(48).collect();
+    if account.name.is_empty() {
+      return Err("An account in this backup file has no name".into());
+    }
+    account.email = sanitize_backup_email(account.email.take());
+    if account.cookies.len() > PLAIN_BACKUP_MAX_COOKIES_PER_ACCOUNT {
+      return Err("Too many cookies in this backup file".into());
+    }
+    account.cookies = std::mem::take(&mut account.cookies)
+      .into_iter()
+      .filter_map(sanitize_plain_cookie)
+      .collect();
+  }
+  Ok(backup)
+}
+
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+  let z = days + 719_468;
+  let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+  let doe = (z - era * 146_097) as u64;
+  let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+  let y = yoe as i64 + era * 400;
+  let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  let mp = (5 * doy + 2) / 153;
+  let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+  let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+  (if m <= 2 { y + 1 } else { y }, m, d)
+}
+
+/// UTC `yyyy-MM-dd` for the export file name, like the macOS app.
+pub fn utc_date_stamp(ms: i64) -> String {
+  let (y, m, d) = civil_from_days(ms.div_euclid(86_400_000));
+  format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// UTC ISO-8601 timestamp for `exportedAt`, like the macOS app.
+pub fn iso8601_utc(ms: i64) -> String {
+  let secs = ms.div_euclid(1000);
+  let (y, mo, d) = civil_from_days(secs.div_euclid(86_400));
+  let day_secs = secs.rem_euclid(86_400);
+  format!(
+    "{y:04}-{mo:02}-{d:02}T{:02}:{:02}:{:02}Z",
+    day_secs / 3600,
+    (day_secs % 3600) / 60,
+    day_secs % 60
+  )
+}
+
 pub fn encrypt_backup_payload(
   payload: &BackupPayload,
   passphrase: &str,
@@ -553,4 +692,68 @@ pub async fn pull_encrypted_webdav(
   }
   let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
   decrypt_backup_envelope(&bytes, passphrase)
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn plain_backup_round_trip_and_domain_filter() {
+    // Shape the macOS app writes: nil optionals are omitted entirely.
+    let raw = br#"{
+      "app": "Muse Switcher", "version": 1,
+      "exportedAt": "2026-12-16T04:35:00Z",
+      "accounts": [{
+        "name": "Alice", "email": " Alice@Example.com ",
+        "cookies": [
+          {"name": "session", "value": "abc", "domain": ".muse.ai", "path": "/",
+           "secure": true, "httpOnly": true, "sameSite": "lax",
+           "expirationDate": 1893456000.0, "hostOnly": false, "session": false},
+          {"name": "evil", "value": "x", "domain": ".other-site.com", "path": "/",
+           "secure": true, "httpOnly": false},
+          {"name": "__Host-token", "value": "y", "domain": ".muse.ai", "path": "/app",
+           "secure": false, "httpOnly": true, "session": true}
+        ]
+      }, {"name": "Bob", "cookies": []}]
+    }"#;
+    let backup = parse_plain_cookie_backup(raw).unwrap();
+    assert_eq!(backup.accounts.len(), 2);
+    assert_eq!(backup.accounts[0].email.as_deref(), Some("alice@example.com"));
+    assert_eq!(backup.accounts[1].email, None);
+    let cookies = &backup.accounts[0].cookies;
+    assert_eq!(cookies.len(), 2);
+    assert_eq!(cookies[0].name, "session");
+    assert_eq!(cookies[1].domain, "muse.ai");
+    assert_eq!(cookies[1].path, "/");
+    assert!(cookies[1].secure);
+    assert_eq!(cookies[1].expiration_date, None);
+    let encoded = serde_json::to_string(&backup).unwrap();
+    assert_eq!(parse_plain_cookie_backup(encoded.as_bytes()).unwrap(), backup);
+  }
+
+  #[test]
+  fn plain_backup_rejects_wrong_format() {
+    assert!(parse_plain_cookie_backup(b"{}").is_err());
+    assert!(parse_plain_cookie_backup(
+      br#"{"app":"Other","version":1,"exportedAt":"x","accounts":[{"name":"A","cookies":[]}]}"#
+    )
+    .is_err());
+    assert!(parse_plain_cookie_backup(
+      br#"{"app":"Muse Switcher","version":2,"exportedAt":"x","accounts":[{"name":"A","cookies":[]}]}"#
+    )
+    .is_err());
+    assert!(parse_plain_cookie_backup(
+      br#"{"app":"Muse Switcher","version":1,"exportedAt":"x","accounts":[]}"#
+    )
+    .is_err());
+  }
+
+  #[test]
+  fn utc_stamps() {
+    assert_eq!(utc_date_stamp(0), "1970-01-01");
+    assert_eq!(iso8601_utc(0), "1970-01-01T00:00:00Z");
+    assert_eq!(iso8601_utc(1_766_000_100_000), "2025-12-17T19:35:00Z");
+    assert_eq!(utc_date_stamp(1_766_000_100_000), "2025-12-17");
+  }
 }

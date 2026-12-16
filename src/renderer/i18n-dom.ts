@@ -1036,6 +1036,9 @@ const INDONESIAN_REGEX: Array<[RegExp, string]> = [
   [/^(\d+) accounts · (\d+) prewarmed$/, "$1 akun · $2 sudah dipanaskan"],
   [/^(\d+) group chats · (\d+) external members$/, "$1 chat grup · $2 anggota eksternal"],
   [/^(\d+) messages · (\d+) skills enabled$/, "$1 pesan · $2 skill aktif"],
+  [/^Exported (\d+) cookies from (\d+) accounts$/, "Mengekspor $1 cookie dari $2 akun"],
+  [/^Imported (\d+) account\(s\) with (\d+) cookies, skipped (\d+) duplicate\(s\)$/, "Mengimpor $1 akun dengan $2 cookie, melewati $3 duplikat"],
+  [/^Imported (\d+) account\(s\) with (\d+) cookies$/, "Mengimpor $1 akun dengan $2 cookie"],
 ];
 
 export function translateToIndonesian(raw: string): string {
