@@ -276,47 +276,95 @@ pub struct LegacyChromeAccount {
   pub cookies: Vec<CookieSpec>,
 }
 
-pub fn parse_legacy_chrome_export(raw: &str) -> Result<Vec<LegacyChromeAccount>, String> {
-  let val: Value = serde_json::from_str(raw).map_err(|_| "旧版导出 JSON 格式无效".to_string())?;
-  let arr = val
-    .as_array()
-    .or_else(|| val.get("accounts").and_then(|a| a.as_array()))
-    .ok_or_else(|| "未在文件中找到账号数组".to_string())?;
+/// Legacy Chrome extension export (`muse-accounts-YYYY-MM-DD.json`):
+/// `{ "profiles": { "<id>": { name, note, savedAt, cookies: [...] } } }`,
+/// the same shape the macOS app and the shared TS parser read. Cookies
+/// go through the plain-backup sanitizer, so foreign domains and
+/// oversized or malformed values never reach the cookie store.
+pub fn parse_legacy_chrome_export(raw: &[u8]) -> Result<Vec<LegacyChromeAccount>, String> {
+  if raw.len() > PLAIN_BACKUP_MAX_BYTES {
+    return Err("Legacy backup file is too large".into());
+  }
+  let val: Value = serde_json::from_slice(raw)
+    .map_err(|_| "Legacy extension export is not valid JSON".to_string())?;
+  let profiles = val
+    .get("profiles")
+    .and_then(|p| p.as_object())
+    .ok_or_else(|| "No profiles field from the legacy Chrome extension detected".to_string())?;
+  if profiles.len() > PLAIN_BACKUP_MAX_ACCOUNTS {
+    return Err("Too many accounts in this legacy backup file".into());
+  }
   let mut out = Vec::new();
-  for (i, item) in arr.iter().enumerate() {
+  for item in profiles.values() {
+    let Some(item) = item.as_object() else { continue };
+    let raw_cookies = item
+      .get("cookies")
+      .and_then(|c| c.as_array())
+      .map(|a| a.as_slice())
+      .unwrap_or(&[]);
+    if raw_cookies.len() > PLAIN_BACKUP_MAX_COOKIES_PER_ACCOUNT {
+      return Err("Too many cookies in this legacy backup file".into());
+    }
+    let cookies = raw_cookies
+      .iter()
+      .filter_map(|c| {
+        let name = c.get("name")?.as_str()?.trim();
+        if name.is_empty() {
+          return None;
+        }
+        // Chrome reports SameSite=None as "no_restriction".
+        let same_site = c.get("sameSite").and_then(|v| v.as_str()).map(|s| {
+          if s.eq_ignore_ascii_case("no_restriction") {
+            "none".to_string()
+          } else {
+            s.to_string()
+          }
+        });
+        sanitize_imported_cookie(CookieSpec {
+          name: name.to_string(),
+          value: c.get("value").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+          domain: c
+            .get("domain")
+            .and_then(|v| v.as_str())
+            .filter(|d| !d.trim().is_empty())
+            .unwrap_or(".muse.ai")
+            .to_string(),
+          path: c.get("path").and_then(|v| v.as_str()).unwrap_or("/").to_string(),
+          secure: c.get("secure").and_then(|v| v.as_bool()).unwrap_or(true),
+          http_only: c.get("httpOnly").and_then(|v| v.as_bool()).unwrap_or(false),
+          same_site,
+          expiration_date: c.get("expirationDate").and_then(|v| v.as_f64()),
+          host_only: c.get("hostOnly").and_then(|v| v.as_bool()),
+          session: c.get("session").and_then(|v| v.as_bool()),
+        })
+      })
+      .collect();
     let alias = item
-      .get("alias")
-      .or_else(|| item.get("name"))
+      .get("name")
       .and_then(|v| v.as_str())
-      .map(|s| s.trim().to_string())
+      .map(|s| s.trim().chars().take(48).collect::<String>())
       .filter(|s| !s.is_empty())
-      .unwrap_or_else(|| format!("迁移账号 {}", i + 1));
+      .unwrap_or_else(|| "Imported Account".to_string());
     let note = item
       .get("note")
       .and_then(|v| v.as_str())
       .unwrap_or("")
-      .to_string();
+      .trim()
+      .chars()
+      .take(500)
+      .collect();
     let saved_at = item
       .get("savedAt")
-      .or_else(|| item.get("createdAtMs"))
-      .and_then(|v| v.as_i64())
+      .and_then(|v| v.as_i64().or_else(|| v.as_f64().map(|f| f as i64)))
+      .filter(|ms| *ms > 0 && *ms <= now_ms() + 86_400_000)
       .unwrap_or_else(now_ms);
-    let cookies = if let Some(ck_val) = item.get("cookies") {
-      if let Ok(s) = serde_json::to_string(ck_val) {
-        parse_cookie_input(&s).unwrap_or_default()
-      } else {
-        vec![]
-      }
-    } else {
-      vec![]
-    };
-    out.push(LegacyChromeAccount {
-      alias,
-      note,
-      saved_at,
-      cookies,
-    });
+    out.push(LegacyChromeAccount { alias, note, saved_at, cookies });
   }
+  if out.is_empty() {
+    return Err("No importable accounts in the legacy extension backup".into());
+  }
+  // Profile ids are opaque; oldest first keeps import order stable.
+  out.sort_by(|a, b| a.saved_at.cmp(&b.saved_at).then_with(|| a.alias.cmp(&b.alias)));
   Ok(out)
 }
 
@@ -332,7 +380,7 @@ fn valid_cookie_name(name: &str) -> bool {
       .all(|b| b.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&b))
 }
 
-fn sanitize_plain_cookie(mut c: CookieSpec) -> Option<CookieSpec> {
+fn sanitize_imported_cookie(mut c: CookieSpec) -> Option<CookieSpec> {
   c.name = c.name.trim().to_string();
   c.domain = c.domain.trim().to_lowercase();
   if !valid_cookie_name(&c.name) || !is_muse_allowed_cookie_domain(&c.domain) {
@@ -421,7 +469,7 @@ pub fn parse_plain_cookie_backup(raw: &[u8]) -> Result<PlainCookieBackup, String
     }
     account.cookies = std::mem::take(&mut account.cookies)
       .into_iter()
-      .filter_map(sanitize_plain_cookie)
+      .filter_map(sanitize_imported_cookie)
       .collect();
   }
   Ok(backup)
@@ -730,6 +778,67 @@ mod tests {
     assert_eq!(cookies[1].expiration_date, None);
     let encoded = serde_json::to_string(&backup).unwrap();
     assert_eq!(parse_plain_cookie_backup(encoded.as_bytes()).unwrap(), backup);
+  }
+
+  #[test]
+  fn legacy_export_parses_profiles_and_filters_cookies() {
+    // Real legacy shape: profiles keyed by id, Chrome cookie fields.
+    let raw = br#"{
+      "profiles": {
+        "p_2": {"id": "p_2", "name": "Second", "note": "n2", "savedAt": 1700000001000,
+          "cookies": []},
+        "p_1": {"id": "p_1", "name": " First ", "note": " main ", "savedAt": 1700000000000,
+          "cookies": [
+            {"name": "sid", "value": "fake-session", "domain": ".muse.ai", "path": "/",
+             "secure": true, "httpOnly": true, "sameSite": "no_restriction",
+             "expirationDate": 1893456000.0, "hostOnly": false, "session": false},
+            {"name": "evil", "value": "x", "domain": ".other-site.com", "path": "/",
+             "secure": true, "httpOnly": false},
+            {"name": "bad name", "value": "x", "domain": ".muse.ai", "path": "/"},
+            {"name": "__Host-token", "value": "y", "domain": ".muse.ai", "path": "/app",
+             "secure": false, "httpOnly": true, "session": true}
+          ]}
+      }
+    }"#;
+    let accounts = parse_legacy_chrome_export(raw).unwrap();
+    assert_eq!(accounts.len(), 2);
+    // Oldest profile first, alias/note trimmed.
+    assert_eq!(accounts[0].alias, "First");
+    assert_eq!(accounts[0].note, "main");
+    assert_eq!(accounts[0].saved_at, 1_700_000_000_000);
+    let cookies = &accounts[0].cookies;
+    assert_eq!(cookies.len(), 2);
+    assert_eq!(cookies[0].name, "sid");
+    assert!(cookies[0].http_only);
+    assert_eq!(cookies[0].same_site.as_deref(), Some("none"));
+    assert_eq!(cookies[1].domain, "muse.ai");
+    assert_eq!(cookies[1].path, "/");
+    assert!(cookies[1].secure);
+    assert_eq!(accounts[1].alias, "Second");
+    assert!(accounts[1].cookies.is_empty());
+  }
+
+  #[test]
+  fn legacy_export_rejects_bad_shapes_and_caps() {
+    assert!(parse_legacy_chrome_export(b"not json").is_err());
+    assert!(parse_legacy_chrome_export(br#"{"accounts":[]}"#).is_err());
+    assert!(parse_legacy_chrome_export(br#"[]"#).is_err());
+    assert!(parse_legacy_chrome_export(br#"{"profiles":{}}"#).is_err());
+    assert!(parse_legacy_chrome_export(br#"{"profiles":{"p":42}}"#).is_err());
+    // Cookie-count cap per account.
+    let many = format!(
+      r#"{{"profiles":{{"p":{{"name":"A","cookies":[{}]}}}}}}"#,
+      vec![r#"{"name":"c","value":"v","domain":".muse.ai"}"#; PLAIN_BACKUP_MAX_COOKIES_PER_ACCOUNT + 1]
+        .join(",")
+    );
+    assert!(parse_legacy_chrome_export(many.as_bytes()).is_err());
+    // Oversized cookie values are dropped, not stored.
+    let big = format!(
+      r#"{{"profiles":{{"p":{{"name":"A","cookies":[{{"name":"c","value":"{}","domain":".muse.ai"}}]}}}}}}"#,
+      "x".repeat(8193)
+    );
+    let accounts = parse_legacy_chrome_export(big.as_bytes()).unwrap();
+    assert!(accounts[0].cookies.is_empty());
   }
 
   #[test]

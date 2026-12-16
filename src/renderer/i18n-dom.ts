@@ -588,7 +588,6 @@ const REGEX_RULES: Array<[RegExp, string]> = [
   [/^已将「(.+)」挂载到群聊$/, "Attached \"$1\" to the group chat"],
   [/^已安装插件「(.+)」$/, "Installed plugin \"$1\""],
   [/^已加密导出 (\d+) 个账号$/, "Exported $1 account(s) encrypted"],
-  [/^已导入 (\d+) 个旧版账号$/, "Imported $1 legacy account(s)"],
   [/^已加密上传 (\d+) 个账号至 WebDAV$/, "Uploaded $1 account(s) to WebDAV encrypted"],
   [/^检查更新失败：(.+)$/, "Update check failed: $1"],
   [/^无法连接 GitHub Releases：(.+)$/, "Cannot reach GitHub Releases: $1"],
@@ -659,6 +658,12 @@ export function applyEnglishDomPass(root: HTMLElement): void {
 }
 
 const INDONESIAN_PHRASES: Record<string, string> = {
+  "Legacy backup file is too large": "File cadangan lama terlalu besar",
+  "Legacy extension export is not valid JSON": "Ekspor ekstensi lama bukan JSON yang valid",
+  "No profiles field from the legacy Chrome extension detected": "Field profiles dari ekstensi Chrome lama tidak ditemukan",
+  "Too many accounts in this legacy backup file": "Terlalu banyak akun di file cadangan lama ini",
+  "Too many cookies in this legacy backup file": "Terlalu banyak cookie di file cadangan lama ini",
+  "No importable accounts in the legacy extension backup": "Tidak ada akun yang bisa diimpor dari cadangan ekstensi lama",
   "Team chat": "Chat tim",
   "Tasks": "Tugas",
   "Help": "Bantuan",
@@ -1083,6 +1088,12 @@ export function applyIndonesianDomPass(root: HTMLElement): void {
 }
 
 const CHINESE_PHRASES: Record<string, string> = {
+  "Legacy backup file is too large": "旧版备份文件过大",
+  "Legacy extension export is not valid JSON": "旧版扩展导出文件不是有效的 JSON",
+  "No profiles field from the legacy Chrome extension detected": "未检测到旧版 Chrome 扩展的 profiles 字段",
+  "Too many accounts in this legacy backup file": "此旧版备份文件中的账号过多",
+  "Too many cookies in this legacy backup file": "此旧版备份文件中的 Cookie 过多",
+  "No importable accounts in the legacy extension backup": "旧版扩展备份中没有可导入的账号",
   "Team chat": "团队聊天",
   "Tasks": "任务",
   "Help": "帮助",
