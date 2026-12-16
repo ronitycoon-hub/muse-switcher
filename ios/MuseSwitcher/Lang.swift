@@ -1,0 +1,262 @@
+import Foundation
+
+/// App language: English, Bahasa Indonesia, Simplified Chinese.
+/// Preference is auto|en-US|id-ID|zh-CN in UserDefaults; auto follows
+/// the system, English is the fallback for anything untranslated.
+enum Lang {
+    static let preferenceKey = "appLanguage"
+
+    static var preference: String {
+        UserDefaults.standard.string(forKey: preferenceKey) ?? "auto"
+    }
+
+    static func resolve(preference: String, preferredLanguages: [String]) -> String {
+        switch preference {
+        case "en-US": return "en"
+        case "id-ID": return "id"
+        case "zh-CN": return "zh"
+        default:
+            let first = (preferredLanguages.first ?? "en").lowercased()
+            if first.hasPrefix("id") || first.hasPrefix("in") { return "id" }
+            if first.hasPrefix("zh") { return "zh" }
+            return "en"
+        }
+    }
+
+    static var code: String {
+        resolve(preference: preference,
+                preferredLanguages: Locale.preferredLanguages)
+    }
+
+    static func t(_ en: String, _ id: String, _ zh: String) -> String {
+        switch code {
+        case "id": return id.isEmpty ? en : id
+        case "zh": return zh.isEmpty ? en : zh
+        default: return en
+        }
+    }
+}
+
+func L(_ en: String, _ id: String, _ zh: String) -> String {
+    Lang.t(en, id, zh)
+}
+
+/// Dictionary lookup for existing UI literals; missing entries fall
+/// back to the English source string.
+func tr(_ en: String) -> String {
+    guard let pair = langDictionary[en] else { return en }
+    return L(en, pair.0, pair.1)
+}
+
+let langDictionary: [String: (String, String)] = [
+    "Cancel": ("Batal", "取消"),
+    "OK": ("OK", "好"),
+    "Save": ("Simpan", "保存"),
+    "Close": ("Tutup", "关闭"),
+    "Done": ("Selesai", "已完成"),
+    "Delete": ("Hapus", "删除"),
+    "Add account": ("Tambah akun", "添加账号"),
+    "Accounts": ("Akun", "账号"),
+    "Team Chat": ("Chat tim", "团队聊天"),
+    "Group Chats": ("Chat grup", "群聊"),
+    "How group chats work": ("Cara chat grup bekerja", "群聊如何工作"),
+    "Handoff limit": ("Batas serah terima", "交接上限"),
+    "Knowledge & skills": ("Pengetahuan & skill", "知识与 Skill"),
+    "Description": ("Deskripsi", "描述"),
+    "Task board": ("Papan tugas", "任务板"),
+    "Pinned messages": ("Pesan tersemat", "置顶消息"),
+    "Import cookies": ("Impor cookie", "导入 Cookie"),
+    "Name": ("Nama", "名称"),
+    "How do I get a proxy?": ("Bagaimana cara dapat proxy?", "如何获取代理？"),
+    "Switch account": ("Ganti akun", "切换账号"),
+    "Change auto-approve mode…": ("Ubah mode auto-approve…", "更改自动批准模式…"),
+    "Turn on auto-approve…": ("Nyalakan auto-approve…", "开启自动批准…"),
+    "Dashboard": ("Dashboard", "Dashboard"),
+    "More actions": ("Aksi lainnya", "更多操作"),
+    "Filtered — danger cards stay manual": ("Terfilter — kartu berbahaya tetap manual", "过滤 — 危险卡片仍需手动"),
+    "Full — allow everything": ("Penuh — izinkan semuanya", "全部 — 允许一切"),
+    "Rename": ("Ganti nama", "改名"),
+    "Dedicated proxy…": ("Proxy khusus…", "专用代理…"),
+    "Delete account": ("Hapus akun", "删除账号"),
+    "More": ("Lainnya", "更多"),
+    "Collaboration mode": ("Mode kolaborasi", "协作模式"),
+    "Retry": ("Coba lagi", "重试"),
+    "Continue in account": ("Lanjut di akun", "在账号中继续"),
+    "Delete this group?": ("Hapus grup ini?", "删除这个群组？"),
+    "Delete this team?": ("Hapus tim ini?", "删除这个团队？"),
+    "Add an account first": ("Tambah akun dulu", "先添加账号"),
+    "Running": ("Berjalan", "运行中"),
+    "Readable now; sending waits for the running round.": ("Bisa dibaca sekarang; kirim menunggu ronde yang berjalan.", "现在可读；发送需等当前回合结束。"),
+    "Manage team": ("Kelola tim", "管理团队"),
+    "Delete group…": ("Hapus grup…", "删除群组…"),
+    "Members": ("Anggota", "成员"),
+    "Edit": ("Edit", "编辑"),
+    "Team no longer exists": ("Tim sudah tidak ada", "团队已不存在"),
+    "It may have been deleted.": ("Mungkin sudah dihapus.", "可能已被删除。"),
+    "Unassigned": ("Belum ada pemilik", "未分配"),
+    "Task": ("Tugas", "任务"),
+    "Orchestrator": ("Orkestrator", "协调者"),
+    "React": ("Reaksi", "回应"),
+    "Method": ("Metode", "方式"),
+    "Login in app": ("Masuk di aplikasi", "在应用内登录"),
+    "How to add this account": ("Cara menambah akun ini", "如何添加此账号"),
+    "Email (optional)": ("Email (opsional)", "邮箱（可选）"),
+    "Account": ("Akun", "账号"),
+    "Could not add account": ("Tidak bisa menambah akun", "无法添加账号"),
+    "Add a Muse account": ("Tambah akun Muse", "添加 Muse 账号"),
+    "Create account": ("Buat akun", "创建账号"),
+    "How do I get my cookies?": ("Bagaimana cara dapat cookie saya?", "如何获取我的 Cookie？"),
+    "Pasted cookies": ("Cookie tempelan", "粘贴的 Cookie"),
+    "Paste cookies": ("Tempel cookie", "粘贴 Cookie"),
+    "Choose a file…": ("Pilih file…", "选择文件…"),
+    "Dedicated proxy address, optional": ("Alamat proxy khusus, opsional", "专用代理地址（可选）"),
+    "Dedicated proxy (optional)": ("Proxy khusus (opsional)", "专用代理（可选）"),
+    "Share": ("Bagikan", "分享"),
+    "Dismiss": ("Tutup", "关闭"),
+    "This account no longer exists.": ("Akun ini sudah tidak ada.", "此账号已不存在。"),
+    "Back to dashboard": ("Kembali ke dashboard", "返回 Dashboard"),
+    "Reload": ("Muat ulang", "重新加载"),
+    "Refresh quota": ("Segarkan kuota", "刷新额度"),
+    "Reload page": ("Muat ulang halaman", "重新加载页面"),
+    "All accounts and quota": ("Semua akun dan kuota", "所有账号与额度"),
+    "Current account": ("Akun saat ini", "当前账号"),
+    "How to get cookies": ("Cara dapat cookie", "如何获取 Cookie"),
+    "What are cookies?": ("Apa itu cookie?", "什么是 Cookie？"),
+    "Cookies are your login": ("Cookie adalah login kamu", "Cookie 就是你的登录"),
+    "In the paste box:": ("Di kotak tempel:", "在粘贴框中："),
+    "How to get a proxy": ("Cara dapat proxy", "如何获取代理"),
+    "What is a dedicated proxy?": ("Apa itu proxy khusus?", "什么是专用代理？"),
+    "Never use a free proxy for a logged-in account": ("Jangan pakai proxy gratis buat akun yang login", "不要为已登录账号使用免费代理"),
+    "No quota yet": ("Belum ada kuota", "暂无额度"),
+    "Import backup": ("Impor cadangan", "导入备份"),
+    "Delete account?": ("Hapus akun?", "删除账号？"),
+    "Later": ("Nanti", "稍后"),
+    "Update": ("Perbarui", "更新"),
+    "Most quota left": ("Kuota tersisa terbanyak", "剩余额度最多"),
+    "Open": ("Buka", "打开"),
+    "Quota": ("Kuota", "额度"),
+    "Refresh quota for open accounts": ("Segarkan kuota akun terbuka", "刷新已打开账号的额度"),
+    "Open your team rooms": ("Buka ruang tim kamu", "打开你的团队房间"),
+    "Your groups, with @mentions, roles, review and A2A relay.": ("Grup kamu, dengan @mention, peran, review, dan relay A2A.", "你的群组，带 @提及、角色、评审和 A2A 中继。"),
+    "Open your group chats": ("Buka chat grup kamu", "打开你的群聊"),
+    "Manage": ("Kelola", "管理"),
+    "Search accounts by name or email": ("Cari akun berdasarkan nama atau email", "按名称或邮箱搜索账号"),
+    "Clear search": ("Bersihkan pencarian", "清除搜索"),
+    "Opens this account": ("Membuka akun ini", "打开此账号"),
+    "Open account": ("Buka akun", "打开账号"),
+    "Reorder accounts": ("Urutkan akun", "重新排序账号"),
+    "Open to check quota": ("Buka buat cek kuota", "打开以检查额度"),
+    "No accounts yet": ("Belum ada akun", "暂无账号"),
+    "Import a backup instead": ("Impor cadangan saja", "改为导入备份"),
+    "Auto-approve": ("Auto-approve", "自动批准"),
+    "Keep screen awake for auto-approve": ("Jaga layar tetap nyala buat auto-approve", "为自动批准保持屏幕常亮"),
+    "Updates": ("Pembaruan", "更新"),
+    "Backup": ("Cadangan", "备份"),
+    "Select": ("Pilih", "选择"),
+    "No accounts": ("Tidak ada akun", "没有账号"),
+    "Account name": ("Nama akun", "账号名称"),
+    "Rename account": ("Ganti nama akun", "重命名账号"),
+    "Use a dedicated proxy for this account": ("Pakai proxy khusus buat akun ini", "为此账号使用专用代理"),
+    "Type": ("Jenis", "类型"),
+    "Username (optional)": ("Nama pengguna (opsional)", "用户名（可选）"),
+    "Proxy": ("Proxy", "代理"),
+    "Fill the fields from this": ("Isi kolom dari ini", "从这里填充字段"),
+    "Paste what your provider gave you": ("Tempel yang dikasih penyedia kamu", "粘贴服务商给你的内容"),
+    "Testing…": ("Menguji…", "测试中…"),
+    "Test connection": ("Uji koneksi", "测试连接"),
+    "Remove proxy from this account": ("Hapus proxy dari akun ini", "移除此账号的代理"),
+    "Remove this account's proxy?": ("Hapus proxy akun ini?", "移除此账号的代理？"),
+    "Remove proxy": ("Hapus proxy", "移除代理"),
+    "Group no longer exists": ("Grup sudah tidak ada", "群组已不存在"),
+    "Save this round": ("Simpan ronde ini", "保存这一轮"),
+    "Jump to latest message": ("Lompat ke pesan terbaru", "跳到最新消息"),
+    "Stop": ("Berhenti", "停止"),
+    "Message the group… @member, @all, or @Muse": ("Pesan ke grup… @anggota, @all, atau @Muse", "给群组发消息… @成员、@all 或 @Muse"),
+    "Send to group": ("Kirim ke grup", "发送到群组"),
+    "account deleted": ("akun dihapus", "账号已删除"),
+    "No reply came back.": ("Tidak ada balasan.", "没有收到回复。"),
+    "Save context": ("Simpan konteks", "保存上下文"),
+    "This group is gone": ("Grup ini sudah hilang", "这个群组已不存在"),
+    "It was deleted, so there is no thread to show.": ("Sudah dihapus, jadi tidak ada thread buat ditampilkan.", "已被删除，没有可显示的对话。"),
+    "Start a new topic?": ("Mulai topik baru?", "开始新话题？"),
+    "Keep shared context": ("Pertahankan konteks bersama", "保留共享上下文"),
+    "Clear shared context too": ("Bersihkan konteks bersama juga", "同时清除共享上下文"),
+    "Section": ("Bagian", "部分"),
+    "Archive": ("Arsip", "归档"),
+    "One room, one team": ("Satu ruang, satu tim", "一个房间，一个团队"),
+    "Create your first team": ("Buat tim pertamamu", "创建你的第一个团队"),
+    "Delete team…": ("Hapus tim…", "删除团队…"),
+    "Several accounts, one room": ("Beberapa akun, satu ruang", "多个账号，一个房间"),
+    "Create your first group": ("Buat grup pertamamu", "创建你的第一个群组"),
+    "Edit group": ("Edit grup", "编辑群组"),
+    "New topic…": ("Topik baru…", "新话题…"),
+    "Speaking order": ("Urutan bicara", "发言顺序"),
+    "Shared context": ("Konteks bersama", "共享上下文"),
+    "Member roles": ("Peran anggota", "成员角色"),
+    "Group skills": ("Skill grup", "群组 Skill"),
+    "Add a skill": ("Tambah skill", "添加 Skill"),
+    "Remove": ("Hapus", "移除"),
+    "Skill name": ("Nama skill", "Skill 名称"),
+    "Instructions": ("Instruksi", "说明"),
+    "Enabled": ("Aktif", "已启用"),
+    "Copy code": ("Salin kode", "复制代码"),
+    "New task": ("Tugas baru", "新建任务"),
+    "Delete this task?": ("Hapus tugas ini?", "删除这个任务？"),
+    "No tasks yet": ("Belum ada tugas", "暂无任务"),
+    "No tasks with this status.": ("Tidak ada tugas dengan status ini.", "没有此状态的任务。"),
+    "Task no longer exists": ("Tugas sudah tidak ada", "任务已不存在"),
+    "Edit task": ("Edit tugas", "编辑任务"),
+    "Delete task": ("Hapus tugas", "删除任务"),
+    "Task options": ("Opsi tugas", "任务选项"),
+    "Could not send": ("Tidak bisa mengirim", "无法发送"),
+    "Answer the team": ("Jawab tim", "回复团队"),
+    "Write your answer…": ("Tulis jawabanmu…", "写下你的回复…"),
+    "Send answer": ("Kirim jawaban", "发送回复"),
+    "A round is running. Sending waits until it finishes.": ("Ronde sedang berjalan. Kirim menunggu sampai selesai.", "回合正在运行，发送需等它结束。"),
+    "Activity": ("Aktivitas", "动态"),
+    "No activity yet.": ("Belum ada aktivitas.", "暂无动态。"),
+    "Title": ("Judul", "标题"),
+    "Project tag (optional)": ("Tag proyek (opsional)", "项目标签（可选）"),
+    "Assignment": ("Penugasan", "分配"),
+    "Owner": ("Pemilik", "负责人"),
+    "Status": ("Status", "状态"),
+    "Priority": ("Prioritas", "优先级"),
+    "Team": ("Tim", "团队"),
+    "Team name": ("Nama tim", "团队名称"),
+    "Could not save photo": ("Tidak bisa menyimpan foto", "无法保存照片"),
+    "Choose photo": ("Pilih foto", "选择照片"),
+    "Remove photo": ("Hapus foto", "移除照片"),
+    "Display name": ("Nama tampilan", "显示名"),
+    "Role": ("Peran", "角色"),
+    "Bubble color": ("Warna bubble", "气泡颜色"),
+    "Delete this message?": ("Hapus pesan ini?", "删除这条消息？"),
+    "Clear this team's messages?": ("Bersihkan pesan tim ini?", "清空这个团队的消息？"),
+    "Clear": ("Bersihkan", "清空"),
+    "Tasks": ("Tugas", "任务"),
+    "Clear messages": ("Bersihkan pesan", "清空消息"),
+    "Delete team": ("Hapus tim", "删除团队"),
+    "No pinned messages yet.": ("Belum ada pesan tersemat.", "暂无置顶消息。"),
+    "Attach files": ("Lampirkan file", "添加附件"),
+    "Attach photo": ("Lampirkan foto", "添加照片"),
+    "Paste image from clipboard": ("Tempel gambar dari clipboard", "从剪贴板粘贴图片"),
+    "Attach": ("Lampirkan", "附件"),
+    "Message the team…  @ to mention": ("Pesan ke tim…  @ buat mention", "给团队发消息… 输入 @ 提及"),
+    "Cancel round": ("Batalkan ronde", "取消回合"),
+    "Send": ("Kirim", "发送"),
+    "Another round is running. Sending here waits until it finishes.": ("Ronde lain sedang berjalan. Kirim di sini menunggu sampai selesai.", "另一个回合正在运行，这里的发送需等它结束。"),
+    "Cancel reply": ("Batalkan balasan", "取消回复"),
+    "Edit message": ("Edit pesan", "编辑消息"),
+    "Pinned": ("Tersemat", "已置顶"),
+    "Reply": ("Balas", "回复"),
+    "Copy": ("Salin", "复制"),
+    "Help": ("Bantuan", "帮助"),
+    "Language": ("Bahasa", "语言"),
+    "Automatic": ("Otomatis", "自动"),
+    "New team": ("Tim baru", "新建团队"),
+    "New group": ("Grup baru", "新建群组"),
+    "Manage accounts: reorder, rename or delete": ("Kelola akun: urutkan, ganti nama, atau hapus", "管理账号：排序、改名或删除"),
+    "Hides this update until a newer version is released": ("Sembunyikan pembaruan ini sampai versi lebih baru dirilis", "隐藏此更新，直到有更新版本"),
+    "Open an account and its quota will show up here.": ("Buka akun dan kuotanya akan muncul di sini.", "打开一个账号，它的额度会显示在这里。"),
+    "Select several accounts to delete at once": ("Pilih beberapa akun buat dihapus sekaligus", "选择多个账号一次删除"),
+    "Checks GitHub for a newer Muse Switcher release now": ("Cek GitHub buat rilis Muse Switcher yang lebih baru sekarang", "立即检查 GitHub 上是否有更新的 Muse Switcher 版本"),
+]

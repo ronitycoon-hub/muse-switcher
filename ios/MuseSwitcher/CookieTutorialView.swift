@@ -31,11 +31,11 @@ struct CookieTutorialView: View {
                 .padding(16)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("How to get cookies")
+            .navigationTitle(tr("How to get cookies"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(tr("Done")) { dismiss() }
                 }
             }
         }
@@ -52,9 +52,9 @@ struct CookieTutorialView: View {
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(AppTheme.heroGradient))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("What are cookies?")
+                Text(tr("What are cookies?"))
                     .font(.title3.weight(.bold))
-                Text("A small piece of text that proves you are already logged in. Copy it from your computer, paste it here, and this app opens the account — no password typing. Pick the one way below that fits you.")
+                Text(tr("A small piece of text that proves you are already logged in. Copy it from your computer, paste it here, and this app opens the account — no password typing. Pick the one way below that fits you."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -70,9 +70,9 @@ struct CookieTutorialView: View {
                 .foregroundStyle(Color.red)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Cookies are your login")
+                Text(tr("Cookies are your login"))
                     .font(.subheadline.weight(.bold))
-                Text("Anyone who has them can open your account without your password. Never send them to anyone, and never paste them into a website, a chat, or an AI — only move them between your own devices.")
+                Text(tr("Anyone who has them can open your account without your password. Never send them to anyone, and never paste them into a website, a chat, or an AI — only move them between your own devices."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -144,12 +144,12 @@ struct CookieTutorialView: View {
             icon: "checkmark.seal.fill",
             tint: .green
         ) {
-            Text("In the paste box:")
+            Text(tr("In the paste box:"))
                 .font(.subheadline.weight(.semibold))
             bullet("A JSON array — text that starts with [ — like a browser extension export.")
             bullet("Netscape cookies.txt — lines separated by tabs. This is what the Mac app's cookie icon copies.")
             bullet("A raw cookie header, like name=value; name2=value2. This works, but it leaves out details, so JSON or Netscape is better.")
-            Text("With “Choose a file…” (only .json files can be picked):")
+            Text(tr("With “Choose a file…” (only .json files can be picked):"))
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 4)
             bullet("A Muse Switcher plain backup file — all its accounts are added, duplicates skipped.")
@@ -314,11 +314,11 @@ struct ProxyTutorialView: View {
                 .padding(16)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("How to get a proxy")
+            .navigationTitle(tr("How to get a proxy"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(tr("Done")) { dismiss() }
                 }
             }
         }
@@ -333,9 +333,9 @@ struct ProxyTutorialView: View {
                 .background(RoundedRectangle(cornerRadius: 17, style: .continuous).fill(AppTheme.heroGradient))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("What is a dedicated proxy?")
+                Text(tr("What is a dedicated proxy?"))
                     .font(.title3.weight(.bold))
-                Text("A go-between server for one account. That account's traffic leaves through the proxy's address (its IP) instead of your phone's, like the account is sitting in another city or country. Give each account its own proxy and they no longer share one IP. Accounts without a proxy keep using your normal connection.")
+                Text(tr("A go-between server for one account. That account's traffic leaves through the proxy's address (its IP) instead of your phone's, like the account is sitting in another city or country. Give each account its own proxy and they no longer share one IP. Accounts without a proxy keep using your normal connection."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -351,9 +351,9 @@ struct ProxyTutorialView: View {
                 .foregroundStyle(Color.red)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Never use a free proxy for a logged-in account")
+                Text(tr("Never use a free proxy for a logged-in account"))
                     .font(.subheadline.weight(.bold))
-                Text("Whoever runs the proxy can see which sites the account connects to and when, and a dishonest one can tamper with unencrypted traffic or harvest sessions. Free proxies are also shared by thousands of strangers, so their IP is usually already flagged, slow, or banned. A proxy you pay a known provider for is the only kind worth putting a login behind.")
+                Text(tr("Whoever runs the proxy can see which sites the account connects to and when, and a dishonest one can tamper with unencrypted traffic or harvest sessions. Free proxies are also shared by thousands of strangers, so their IP is usually already flagged, slow, or banned. A proxy you pay a known provider for is the only kind worth putting a login behind."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

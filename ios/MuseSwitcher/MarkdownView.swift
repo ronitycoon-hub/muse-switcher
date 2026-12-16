@@ -59,7 +59,7 @@ struct MarkdownView: View {
                             .font(.caption)
                     }
                     .frame(minWidth: 44, minHeight: 32)
-                    .accessibilityLabel("Copy code")
+                    .accessibilityLabel(tr("Copy code"))
                 }
                 .padding(.horizontal, 10)
                 ScrollView(.horizontal, showsIndicators: false) {

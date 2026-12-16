@@ -204,6 +204,24 @@ let quarantined = (try? FileManager.default.contentsOfDirectory(atPath: dir.path
 check(quarantined, "unreadable store quarantined, not dropped")
 try? FileManager.default.removeItem(at: dir)
 
+// Language resolve + fallback + Done label
+check(Lang.resolve(preference: "auto", preferredLanguages: ["id-ID"]) == "id",
+      "lang auto indonesian")
+check(Lang.resolve(preference: "auto", preferredLanguages: ["zh-Hans-CN"]) == "zh",
+      "lang auto chinese")
+check(Lang.resolve(preference: "auto", preferredLanguages: ["fr-FR"]) == "en",
+      "lang auto english fallback")
+check(Lang.resolve(preference: "id-ID", preferredLanguages: ["en-US"]) == "id",
+      "lang pinned indonesian")
+UserDefaults.standard.set("id-ID", forKey: Lang.preferenceKey)
+check(L("Done", "Selesai", "已完成") == "Selesai", "done is Selesai")
+check(tr("Done") == "Selesai", "dictionary done is Selesai")
+check(tr("No such string anywhere") == "No such string anywhere",
+      "dictionary english fallback")
+UserDefaults.standard.set("zh-CN", forKey: Lang.preferenceKey)
+check(L("Done", "Selesai", "已完成") == "已完成", "done is chinese")
+UserDefaults.standard.removeObject(forKey: Lang.preferenceKey)
+
 if failures > 0 {
     print("\(failures) failure(s)")
     exit(1)

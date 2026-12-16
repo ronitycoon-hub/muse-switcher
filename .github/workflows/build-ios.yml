@@ -32,6 +32,7 @@ jobs:
             ios/MuseSwitcher/TeamLogic.swift \
             ios/MuseSwitcher/Markdown.swift \
             ios/MuseSwitcher/StoreFiles.swift \
+            ios/MuseSwitcher/Lang.swift \
             ios/Tests/main.swift -o /tmp/ios-tests
           /tmp/ios-tests
 

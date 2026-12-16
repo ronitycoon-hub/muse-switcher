@@ -51,15 +51,14 @@ struct GroupChatThreadView: View {
             } else {
                 // Deleted from another screen (or a stale navigation
                 // path). Nothing to show, and nothing to crash over.
-                ContentUnavailableView(
-                    "Group no longer exists",
+                ContentUnavailableView(tr("Group no longer exists"),
                     systemImage: "person.2.slash",
-                    description: Text("It may have been deleted. Go back to see your other group chats.")
+                    description: Text(tr("It may have been deleted. Go back to see your other group chats."))
                 )
             }
         }
         .alert(alertTitle, isPresented: $showingAlert) {
-            Button("OK", role: .cancel) {}
+            Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(alertText)
         }
@@ -112,17 +111,17 @@ struct GroupChatThreadView: View {
                             Button {
                                 saveThisRound(group)
                             } label: {
-                                Label("Save this round", systemImage: "pin")
+                                Label(tr("Save this round"), systemImage: "pin")
                             }
                             .disabled(GroupChatLogic.summarizeLatestRound(messages: group.messages) == nil)
                         }
                         Button {
                             showingInfo = true
                         } label: {
-                            Label("How group chats work", systemImage: "info.circle")
+                            Label(tr("How group chats work"), systemImage: "info.circle")
                         }
                     } label: {
-                        Label("More", systemImage: "ellipsis.circle")
+                        Label(tr("More"), systemImage: "ellipsis.circle")
                     }
                 }
             }
@@ -200,7 +199,7 @@ struct GroupChatThreadView: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Menu {
-                    Section("Collaboration mode") {
+                    Section(tr("Collaboration mode")) {
                         ForEach(Self.allModes, id: \.self) { mode in
                             Button {
                                 setMode(mode)
@@ -214,7 +213,7 @@ struct GroupChatThreadView: View {
                         }
                     }
                     if group.workflowMode == .a2aRelay {
-                        Section("Handoff limit") {
+                        Section(tr("Handoff limit")) {
                             ForEach(1...3, id: \.self) { hops in
                                 Button {
                                     setMaxRelayHops(hops)
@@ -260,7 +259,7 @@ struct GroupChatThreadView: View {
                     Image(systemName: "info.circle")
                         .foregroundStyle(.secondary)
                 }
-                .accessibilityLabel("How group chats work")
+                .accessibilityLabel(tr("How group chats work"))
             }
             Text(modeHint(group.workflowMode))
                 .font(.caption)
@@ -363,7 +362,7 @@ struct GroupChatThreadView: View {
                         .shadow(color: Color.black.opacity(0.12), radius: 6, x: 0, y: 2)
                 }
                 .padding(14)
-                .accessibilityLabel("Jump to latest message")
+                .accessibilityLabel(tr("Jump to latest message"))
             }
         }
     }
@@ -406,7 +405,7 @@ struct GroupChatThreadView: View {
         HStack(spacing: 10) {
             Image(systemName: "archivebox")
                 .foregroundStyle(.secondary)
-            Text("Archived group chat — read-only. It is kept for the answers, not for sending; start a new group to ask these accounts again.")
+            Text(tr("Archived group chat — read-only. It is kept for the answers, not for sending; start a new group to ask these accounts again."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -483,7 +482,7 @@ extension GroupChatThreadView {
             Button(role: .destructive) {
                 engine.cancel()
             } label: {
-                Label("Stop", systemImage: "stop.circle")
+                Label(tr("Stop"), systemImage: "stop.circle")
                     .font(.caption.weight(.bold))
             }
             .buttonStyle(.bordered)
@@ -727,7 +726,7 @@ extension GroupChatThreadView {
         HStack(alignment: .bottom, spacing: 8) {
             ZStack(alignment: .topLeading) {
                 if draft.isEmpty {
-                    Text("Message the group… @member, @all, or @Muse")
+                    Text(tr("Message the group… @member, @all, or @Muse"))
                         .font(.body)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -765,7 +764,7 @@ extension GroupChatThreadView {
             }
             .disabled(!canSend(alive: alive))
             .padding(.bottom, 1)
-            .accessibilityLabel("Send to group")
+            .accessibilityLabel(tr("Send to group"))
         }
     }
 
@@ -1038,7 +1037,7 @@ private struct GroupMessageRow: View {
                         .font(.body.weight(.semibold))
                         .lineLimit(1)
                     if account == nil {
-                        Text("account deleted")
+                        Text(tr("account deleted"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -1117,7 +1116,7 @@ private struct GroupMessageRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         } else if (message.error ?? "").isEmpty {
-            Text("No reply came back.")
+            Text(tr("No reply came back."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
@@ -1149,7 +1148,7 @@ private struct GroupMessageRow: View {
                     Button {
                         onRetry()
                     } label: {
-                        Label("Retry", systemImage: "arrow.clockwise")
+                        Label(tr("Retry"), systemImage: "arrow.clockwise")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.borderedProminent)
@@ -1175,7 +1174,7 @@ private struct GroupMessageRow: View {
                         Button {
                             onSaveContext()
                         } label: {
-                            Label("Save context", systemImage: "pin")
+                            Label(tr("Save context"), systemImage: "pin")
                                 .font(.caption.weight(.semibold))
                         }
                         .buttonStyle(.bordered)
@@ -1186,7 +1185,7 @@ private struct GroupMessageRow: View {
                     Button {
                         onContinue(account.id)
                     } label: {
-                        Label("Continue in account", systemImage: "arrow.up.forward.app")
+                        Label(tr("Continue in account"), systemImage: "arrow.up.forward.app")
                             .font(.caption.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
@@ -1250,11 +1249,11 @@ private struct GroupChatInfoSheet: View {
                 .padding(16)
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("How group chats work")
+            .navigationTitle(tr("How group chats work"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button(tr("Done")) { dismiss() }
                 }
             }
         }

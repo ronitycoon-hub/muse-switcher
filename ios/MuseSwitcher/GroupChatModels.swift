@@ -40,15 +40,15 @@ enum GroupChatStatus: String, Codable {
 
     var label: String {
         switch self {
-        case .queued: return "Queued"
-        case .preparing: return "Preparing"
-        case .sending: return "Sending"
-        case .waiting: return "Waiting for reply"
-        case .done: return "Done"
-        case .failed: return "Failed"
-        case .needsLogin: return "Needs sign-in"
-        case .timedOut: return "Timed out"
-        case .cancelled: return "Cancelled"
+        case .queued: return L("Queued", "Antre", "排队中")
+        case .preparing: return L("Preparing", "Menyiapkan", "准备中")
+        case .sending: return L("Sending", "Mengirim", "发送中")
+        case .waiting: return L("Waiting for reply", "Menunggu balasan", "等待回复")
+        case .done: return L("Done", "Selesai", "已完成")
+        case .failed: return L("Failed", "Gagal", "失败")
+        case .needsLogin: return L("Needs sign-in", "Perlu masuk", "需要登录")
+        case .timedOut: return L("Timed out", "Kedaluwarsa", "已超时")
+        case .cancelled: return L("Cancelled", "Batal", "已取消")
         }
     }
 }
@@ -66,10 +66,10 @@ enum GroupWorkflowMode: String, Codable, CaseIterable {
 
     var label: String {
         switch self {
-        case .parallel: return "Parallel"
-        case .review: return "Review"
-        case .a2aRelay: return "A2A relay"
-        case .room: return "Room"
+        case .parallel: return L("Parallel", "Parallel", "Parallel")
+        case .review: return L("Review", "Review", "Review")
+        case .a2aRelay: return L("A2A relay", "Relay A2A", "A2A 中继")
+        case .room: return L("Room", "Room", "房间")
         }
     }
 }

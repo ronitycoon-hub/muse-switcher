@@ -36,6 +36,8 @@
 		649283A54BF98DA4DAD09D9B /* TeamChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC85E7966BB7B2E05654B5C5 /* TeamChatView.swift */; };
 		4C6FBA127B8E3484D36B1964 /* TeamMessageRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B3FC5042B3593D526C6D667 /* TeamMessageRow.swift */; };
 		A4F7E74F5A5ACCFC05867347 /* TeamBoardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFAEDEE328CF938CBD0EC9C1 /* TeamBoardSettings.swift */; };
+		1FE327CC41790876DEE39670 /* Lang.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17C10809927EBA011FB882B /* Lang.swift */; };
+		86ACF17891E61FB5793D5834 /* HelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0B49C22EFAFDB31105B08C9 /* HelpView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -70,6 +72,8 @@
 		FC85E7966BB7B2E05654B5C5 /* TeamChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamChatView.swift; sourceTree = "<group>"; };
 		4B3FC5042B3593D526C6D667 /* TeamMessageRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamMessageRow.swift; sourceTree = "<group>"; };
 		AFAEDEE328CF938CBD0EC9C1 /* TeamBoardSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamBoardSettings.swift; sourceTree = "<group>"; };
+		D17C10809927EBA011FB882B /* Lang.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lang.swift; sourceTree = "<group>"; };
+		C0B49C22EFAFDB31105B08C9 /* HelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +141,8 @@
 				83F0FE26F0516BB43D4CD156 /* StoreFiles.swift */,
 				C91BA7861051F577A3A79BBB /* Markdown.swift */,
 				CBC0C0A6DFD8B73D88D12E76 /* TeamLogic.swift */,
+				C0B49C22EFAFDB31105B08C9 /* HelpView.swift */,
+				D17C10809927EBA011FB882B /* Lang.swift */,
 				AFAEDEE328CF938CBD0EC9C1 /* TeamBoardSettings.swift */,
 				4B3FC5042B3593D526C6D667 /* TeamMessageRow.swift */,
 				FC85E7966BB7B2E05654B5C5 /* TeamChatView.swift */,
@@ -235,6 +241,8 @@
 				54DA05AB618A2543B1EA85A0 /* StoreFiles.swift in Sources */,
 				C24FBF3D2FD261968EC07628 /* Markdown.swift in Sources */,
 				E3CDA95DE23372856BAB9A30 /* TeamLogic.swift in Sources */,
+				86ACF17891E61FB5793D5834 /* HelpView.swift in Sources */,
+				1FE327CC41790876DEE39670 /* Lang.swift in Sources */,
 				A4F7E74F5A5ACCFC05867347 /* TeamBoardSettings.swift in Sources */,
 				4C6FBA127B8E3484D36B1964 /* TeamMessageRow.swift in Sources */,
 				649283A54BF98DA4DAD09D9B /* TeamChatView.swift in Sources */,

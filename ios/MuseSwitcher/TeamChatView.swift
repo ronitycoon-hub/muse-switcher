@@ -112,14 +112,13 @@ struct TeamRoomView: View {
             if let group = groupStore.group(id: groupID), group.isTeam {
                 room(group)
             } else {
-                ContentUnavailableView(
-                    "Team no longer exists",
+                ContentUnavailableView(tr("Team no longer exists"),
                     systemImage: "person.3.slash",
-                    description: Text("It may have been deleted. Go back to see your other teams."))
+                    description: Text(tr("It may have been deleted. Go back to see your other teams.")))
             }
         }
         .alert(alertTitle, isPresented: $showAlert) {
-            Button("OK", role: .cancel) {}
+            Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(alertText)
         }
@@ -148,46 +147,43 @@ struct TeamRoomView: View {
         .sheet(item: shareBinding) { item in
             ShareSheet(items: [item.url])
         }
-        .confirmationDialog(
-            "Delete this message?",
+        .confirmationDialog(tr("Delete this message?"),
             isPresented: Binding(
                 get: { deletingMessage != nil },
                 set: { if !$0 { deletingMessage = nil } }),
             titleVisibility: .visible
         ) {
-            Button("Delete", role: .destructive) {
+            Button(tr("Delete"), role: .destructive) {
                 if let message = deletingMessage { deleteMessage(message) }
                 deletingMessage = nil
             }
-            Button("Cancel", role: .cancel) { deletingMessage = nil }
+            Button(tr("Cancel"), role: .cancel) { deletingMessage = nil }
         } message: {
-            Text("Only your own messages can be deleted. Attachments on it are removed too.")
+            Text(tr("Only your own messages can be deleted. Attachments on it are removed too."))
         }
-        .confirmationDialog(
-            "Clear this team's messages?",
+        .confirmationDialog(tr("Clear this team's messages?"),
             isPresented: $confirmClear, titleVisibility: .visible
         ) {
-            Button("Clear", role: .destructive) {
+            Button(tr("Clear"), role: .destructive) {
                 groupStore.mutateGroup(id: groupID) { $0.messages = [] }
                 engine.invalidateKnowledge(groupID: groupID)
                 replyToID = nil
             }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text("Messages here are cleared and every member is re-briefed on the next send. Members, profiles and tasks stay. Nothing is deleted inside the accounts' own muse.ai chats.")
+            Text(tr("Messages here are cleared and every member is re-briefed on the next send. Members, profiles and tasks stay. Nothing is deleted inside the accounts' own muse.ai chats."))
         }
-        .confirmationDialog(
-            "Delete this team?",
+        .confirmationDialog(tr("Delete this team?"),
             isPresented: $confirmDeleteTeam, titleVisibility: .visible
         ) {
-            Button("Delete", role: .destructive) {
+            Button(tr("Delete"), role: .destructive) {
                 cleanupPending()
                 groupStore.deleteGroup(id: groupID)
                 onDeleted()
             }
-            Button("Cancel", role: .cancel) {}
+            Button(tr("Cancel"), role: .cancel) {}
         } message: {
-            Text("The team, its message history, tasks and attachments are removed from this iPhone. The accounts themselves are untouched. This cannot be undone.")
+            Text(tr("The team, its message history, tasks and attachments are removed from this iPhone. The accounts themselves are untouched. This cannot be undone."))
         }
         .fileImporter(
             isPresented: $showFileImporter,
@@ -246,42 +242,42 @@ struct TeamRoomView: View {
                     Button {
                         showTasks = true
                     } label: {
-                        Label("Tasks", systemImage: "checklist")
+                        Label(tr("Tasks"), systemImage: "checklist")
                     }
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel("Task board")
+                    .accessibilityLabel(tr("Task board"))
                     Menu {
                         Button {
                             showManage = true
                         } label: {
-                            Label("Manage team", systemImage: "person.3")
+                            Label(tr("Manage team"), systemImage: "person.3")
                         }
                         .disabled(isRunningThis)
                         Button {
                             showTasks = true
                         } label: {
-                            Label("Task board", systemImage: "checklist")
+                            Label(tr("Task board"), systemImage: "checklist")
                         }
                         Button {
                             showPinned = true
                         } label: {
-                            Label("Pinned messages", systemImage: "pin")
+                            Label(tr("Pinned messages"), systemImage: "pin")
                         }
                         Divider()
                         Button(role: .destructive) {
                             confirmClear = true
                         } label: {
-                            Label("Clear messages", systemImage: "eraser")
+                            Label(tr("Clear messages"), systemImage: "eraser")
                         }
                         .disabled(isRunningThis)
                         Button(role: .destructive) {
                             confirmDeleteTeam = true
                         } label: {
-                            Label("Delete team", systemImage: "trash")
+                            Label(tr("Delete team"), systemImage: "trash")
                         }
                         .disabled(isRunningThis)
                     } label: {
-                        Label("More", systemImage: "ellipsis.circle")
+                        Label(tr("More"), systemImage: "ellipsis.circle")
                     }
                     .frame(minWidth: 44, minHeight: 44)
                 }
@@ -368,7 +364,7 @@ struct TeamRoomView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Pinned messages")
+            .accessibilityLabel(tr("Pinned messages"))
         }
     }
 
@@ -385,7 +381,7 @@ struct TeamRoomView: View {
                 if let group = groupStore.group(id: groupID) {
                     let pinned = group.messages.filter { $0.pinned }
                     if pinned.isEmpty {
-                        Text("No pinned messages yet.")
+                        Text(tr("No pinned messages yet."))
                             .foregroundStyle(.secondary)
                     }
                     ForEach(pinned) { message in
@@ -403,11 +399,11 @@ struct TeamRoomView: View {
                     }
                 }
             }
-            .navigationTitle("Pinned messages")
+            .navigationTitle(tr("Pinned messages"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { showPinned = false }
+                    Button(tr("Close")) { showPinned = false }
                 }
             }
         }
@@ -481,8 +477,7 @@ struct TeamRoomView: View {
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
-        .confirmationDialog(
-            "React",
+        .confirmationDialog(tr("React"),
             isPresented: Binding(
                 get: { reactionTarget != nil },
                 set: { if !$0 { reactionTarget = nil } }),
@@ -499,7 +494,7 @@ struct TeamRoomView: View {
                     reactionTarget = nil
                 }
             }
-            Button("Cancel", role: .cancel) { reactionTarget = nil }
+            Button(tr("Cancel"), role: .cancel) { reactionTarget = nil }
         }
     }
 
@@ -531,17 +526,17 @@ struct TeamRoomView: View {
                     Button {
                         showFileImporter = true
                     } label: {
-                        Label("Attach files", systemImage: "paperclip")
+                        Label(tr("Attach files"), systemImage: "paperclip")
                     }
                     Button {
                         showPhotoPicker = true
                     } label: {
-                        Label("Attach photo", systemImage: "photo")
+                        Label(tr("Attach photo"), systemImage: "photo")
                     }
                     Button {
                         pasteImage()
                     } label: {
-                        Label("Paste image from clipboard", systemImage: "doc.on.clipboard")
+                        Label(tr("Paste image from clipboard"), systemImage: "doc.on.clipboard")
                     }
                 } label: {
                     Image(systemName: "plus")
@@ -549,9 +544,9 @@ struct TeamRoomView: View {
                         .frame(width: 44, height: 44)
                         .background(Circle().fill(Color(uiColor: .secondarySystemFill)))
                 }
-                .accessibilityLabel("Attach")
+                .accessibilityLabel(tr("Attach"))
 
-                TextField("Message the team…  @ to mention", text: $draft, axis: .vertical)
+                TextField(tr("Message the team…  @ to mention"), text: $draft, axis: .vertical)
                     .lineLimit(1...6)
                     .focused($composerFocused)
                     .padding(.horizontal, 14)
@@ -572,7 +567,7 @@ struct TeamRoomView: View {
                             .background(Circle().fill(Color.red.opacity(0.15)))
                             .foregroundStyle(Color.red)
                     }
-                    .accessibilityLabel("Cancel round")
+                    .accessibilityLabel(tr("Cancel round"))
                 } else {
                     Button {
                         send(group)
@@ -585,11 +580,11 @@ struct TeamRoomView: View {
                                 canSend ? Color.accentColor : Color(uiColor: .systemGray3)))
                     }
                     .disabled(!canSend)
-                    .accessibilityLabel("Send")
+                    .accessibilityLabel(tr("Send"))
                 }
             }
             if engine.isRunning && !isRunningThis {
-                Text("Another round is running. Sending here waits until it finishes.")
+                Text(tr("Another round is running. Sending here waits until it finishes."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -642,7 +637,7 @@ struct TeamRoomView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)
                 }
-                .accessibilityLabel("Cancel reply")
+                .accessibilityLabel(tr("Cancel reply"))
             }
             .padding(.leading, 12)
             .background(
@@ -885,12 +880,12 @@ struct EditTeamMessageView: View {
                         RoundedRectangle(cornerRadius: 12)
                             .fill(Color(uiColor: .secondarySystemGroupedBackground)))
                 HStack(spacing: 12) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(RoundedRectangle(cornerRadius: 12).fill(Color.red))
-                    Button("Save") {
+                    Button(tr("Save")) {
                         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !trimmed.isEmpty || !message.attachments.isEmpty {
                             onSave(trimmed)
@@ -905,7 +900,7 @@ struct EditTeamMessageView: View {
             }
             .padding(16)
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Edit message")
+            .navigationTitle(tr("Edit message"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])

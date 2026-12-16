@@ -9,21 +9,21 @@ import PhotosUI
 
 func teamTaskStatusLabel(_ status: String) -> String {
     switch status {
-    case "backlog": return "Backlog"
-    case "in_progress": return "In progress"
-    case "waiting_user": return "Waiting for you"
-    case "review": return "In review"
-    case "done": return "Done"
-    case "cancelled": return "Cancelled"
+    case "backlog": return L("Backlog", "Antrean", "待办")
+    case "in_progress": return L("In progress", "Jalan", "进行中")
+    case "waiting_user": return L("Waiting for you", "Nunggu kamu", "等待你")
+    case "review": return L("In review", "Diperiksa", "待检查")
+    case "done": return L("Done", "Selesai", "已完成")
+    case "cancelled": return L("Cancelled", "Batal", "已取消")
     default: return status
     }
 }
 
 func teamTaskPriorityLabel(_ priority: String) -> String {
     switch priority {
-    case "low": return "Low"
-    case "high": return "High"
-    default: return "Normal"
+    case "low": return L("Low", "Rendah", "低")
+    case "high": return L("High", "Tinggi", "高")
+    default: return L("Normal", "Normal", "普通")
     }
 }
 
@@ -80,25 +80,24 @@ struct TaskBoardView: View {
                 if let group {
                     board(group)
                 } else {
-                    ContentUnavailableView(
-                        "Team no longer exists",
+                    ContentUnavailableView(tr("Team no longer exists"),
                         systemImage: "person.3.slash",
-                        description: Text("It may have been deleted."))
+                        description: Text(tr("It may have been deleted.")))
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Task board")
+            .navigationTitle(tr("Task board"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button(tr("Close")) { dismiss() }
                         .frame(minHeight: 44)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button {
                         formRequest = TaskFormRequest(taskID: nil)
                     } label: {
-                        Label("New task", systemImage: "plus")
+                        Label(tr("New task"), systemImage: "plus")
                     }
                     .frame(minHeight: 44)
                     .disabled(group == nil)
@@ -120,14 +119,13 @@ struct TaskBoardView: View {
                     groupID: groupID, taskID: request.taskID,
                     groupStore: groupStore)
             }
-            .confirmationDialog(
-                "Delete this task?",
+            .confirmationDialog(tr("Delete this task?"),
                 isPresented: Binding(
                     get: { deleting != nil },
                     set: { if !$0 { deleting = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Delete", role: .destructive) {
+                Button(tr("Delete"), role: .destructive) {
                     if let task = deleting {
                         groupStore.mutateGroup(id: groupID) { team in
                             TeamLogic.deleteTask(team: &team, taskID: task.id)
@@ -136,9 +134,9 @@ struct TaskBoardView: View {
                     }
                     deleting = nil
                 }
-                Button("Cancel", role: .cancel) { deleting = nil }
+                Button(tr("Cancel"), role: .cancel) { deleting = nil }
             } message: {
-                Text("The task and its activity history are removed. This cannot be undone.")
+                Text(tr("The task and its activity history are removed. This cannot be undone."))
             }
         }
     }
@@ -149,9 +147,9 @@ struct TaskBoardView: View {
                 filterChips(group)
                 if group.tasks.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("No tasks yet")
+                        Text(tr("No tasks yet"))
                             .font(.headline)
-                        Text("The orchestrator creates and moves tasks from the room. You can also add one yourself with the + button.")
+                        Text(tr("The orchestrator creates and moves tasks from the room. You can also add one yourself with the + button."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -181,7 +179,7 @@ struct TaskBoardView: View {
                     }
                     if filter != "all",
                        group.tasks.allSatisfy({ $0.status != filter }) {
-                        Text("No tasks with this status.")
+                        Text(tr("No tasks with this status."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -273,7 +271,7 @@ struct TaskBoardView: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     } else {
-                        Text("Unassigned")
+                        Text(tr("Unassigned"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -328,18 +326,17 @@ private struct TaskDetailView: View {
                 if let group, let task {
                     detail(group, task)
                 } else {
-                    ContentUnavailableView(
-                        "Task no longer exists",
+                    ContentUnavailableView(tr("Task no longer exists"),
                         systemImage: "checklist",
-                        description: Text("It may have been deleted."))
+                        description: Text(tr("It may have been deleted.")))
                 }
             }
             .background(Color(uiColor: .systemGroupedBackground))
-            .navigationTitle("Task")
+            .navigationTitle(tr("Task"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { dismiss() }
+                    Button(tr("Close")) { dismiss() }
                         .frame(minHeight: 44)
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -347,24 +344,24 @@ private struct TaskDetailView: View {
                         Button {
                             onEdit()
                         } label: {
-                            Label("Edit task", systemImage: "pencil")
+                            Label(tr("Edit task"), systemImage: "pencil")
                         }
                         Button(role: .destructive) {
                             onDelete()
                         } label: {
-                            Label("Delete task", systemImage: "trash")
+                            Label(tr("Delete task"), systemImage: "trash")
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
-                    .accessibilityLabel("Task options")
+                    .accessibilityLabel(tr("Task options"))
                     .disabled(task == nil)
                 }
             }
-            .alert("Could not send", isPresented: $showAlert) {
-                Button("OK", role: .cancel) {}
+            .alert(tr("Could not send"), isPresented: $showAlert) {
+                Button(tr("OK"), role: .cancel) {}
             } message: {
                 Text(alertText ?? "")
             }
@@ -390,12 +387,12 @@ private struct TaskDetailView: View {
                         MarkdownView(text: task.description)
                     }
                     Divider()
-                    detailRow("Owner", ownerText(group, task))
-                    detailRow("Created by",
+                    detailRow(tr("Owner"), ownerText(group, task))
+                    detailRow(tr("Created by"),
                               task.createdByName.isEmpty ? "You" : task.createdByName)
-                    detailRow("Updated", AppTheme.relativeText(for: task.updatedAt))
+                    detailRow(tr("Updated"), AppTheme.relativeText(for: task.updatedAt))
                     if let completedAt = task.completedAt {
-                        detailRow("Completed", AppTheme.relativeText(for: completedAt))
+                        detailRow(tr("Completed"), AppTheme.relativeText(for: completedAt))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -404,19 +401,19 @@ private struct TaskDetailView: View {
 
                 if task.status == "waiting_user" {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Answer the team")
+                        Text(tr("Answer the team"))
                             .font(.headline)
-                        Text("Your answer goes to the room and wakes the member who owns this task, or the orchestrator if nobody owns it.")
+                        Text(tr("Your answer goes to the room and wakes the member who owns this task, or the orchestrator if nobody owns it."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("Write your answer…", text: $answer, axis: .vertical)
+                        TextField(tr("Write your answer…"), text: $answer, axis: .vertical)
                             .lineLimit(3...8)
                             .textFieldStyle(.roundedBorder)
                             .frame(minHeight: 44)
                         Button {
                             sendAnswer(group, task)
                         } label: {
-                            Label("Send answer", systemImage: "paperplane.fill")
+                            Label(tr("Send answer"), systemImage: "paperplane.fill")
                                 .font(.body.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
@@ -426,7 +423,7 @@ private struct TaskDetailView: View {
                                 || answer.trimmingCharacters(
                                     in: .whitespacesAndNewlines).isEmpty)
                         if engine.isRunning {
-                            Text("A round is running. Sending waits until it finishes.")
+                            Text(tr("A round is running. Sending waits until it finishes."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -440,10 +437,10 @@ private struct TaskDetailView: View {
                     .filter { $0.taskID == task.id }
                     .sorted { $0.createdAt > $1.createdAt }
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Activity")
+                    Text(tr("Activity"))
                         .font(.headline)
                     if activity.isEmpty {
-                        Text("No activity yet.")
+                        Text(tr("No activity yet."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
@@ -545,19 +542,19 @@ private struct TaskFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Task") {
-                    TextField("Title", text: $title)
+                Section(tr("Task")) {
+                    TextField(tr("Title"), text: $title)
                         .frame(minHeight: 44)
-                    TextField("Description", text: $taskDescription, axis: .vertical)
+                    TextField(tr("Description"), text: $taskDescription, axis: .vertical)
                         .lineLimit(3...8)
                         .frame(minHeight: 44)
-                    TextField("Project tag (optional)", text: $projectTag)
+                    TextField(tr("Project tag (optional)"), text: $projectTag)
                         .frame(minHeight: 44)
                         .autocorrectionDisabled()
                 }
-                Section("Assignment") {
-                    Picker("Owner", selection: $ownerID) {
-                        Text("Unassigned").tag(UUID?.none)
+                Section(tr("Assignment")) {
+                    Picker(tr("Owner"), selection: $ownerID) {
+                        Text(tr("Unassigned")).tag(UUID?.none)
                         if let group {
                             ForEach(teamMembers(group, store: store), id: \.id) { member in
                                 Text(member.name).tag(UUID?.some(member.id))
@@ -565,13 +562,13 @@ private struct TaskFormView: View {
                         }
                     }
                     .frame(minHeight: 44)
-                    Picker("Status", selection: $status) {
+                    Picker(tr("Status"), selection: $status) {
                         ForEach(TeamLogic.taskStatuses, id: \.self) { value in
                             Text(teamTaskStatusLabel(value)).tag(value)
                         }
                     }
                     .frame(minHeight: 44)
-                    Picker("Priority", selection: $priority) {
+                    Picker(tr("Priority"), selection: $priority) {
                         ForEach(TeamLogic.taskPriorities, id: \.self) { value in
                             Text(teamTaskPriorityLabel(value)).tag(value)
                         }
@@ -583,12 +580,12 @@ private struct TaskFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                         .foregroundStyle(.red)
                         .frame(minHeight: 44)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button(tr("Save")) { save() }
                         .foregroundStyle(.green)
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
@@ -673,16 +670,16 @@ struct TeamSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Team") {
-                    TextField("Team name", text: $name)
+                Section(tr("Team")) {
+                    TextField(tr("Team name"), text: $name)
                         .frame(minHeight: 44)
-                    Text("Room mode is fixed for a team: everyone reads the same room, and the orchestrator coordinates. It cannot be changed to another mode.")
+                    Text(tr("Room mode is fixed for a team: everyone reads the same room, and the orchestrator coordinates. It cannot be changed to another mode."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Section("Members") {
+                Section(tr("Members")) {
                     if store.accounts.isEmpty {
-                        Text("Add an account on the dashboard first. A team is made of your Muse accounts.")
+                        Text(tr("Add an account on the dashboard first. A team is made of your Muse accounts."))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -691,14 +688,14 @@ struct TeamSettingsView: View {
                     }
                 }
                 if !selected.isEmpty {
-                    Section("Orchestrator") {
-                        Picker("Orchestrator", selection: $orchestratorID) {
+                    Section(tr("Orchestrator")) {
+                        Picker(tr("Orchestrator"), selection: $orchestratorID) {
                             ForEach(selected, id: \.self) { id in
                                 Text(profileName(id)).tag(UUID?.some(id))
                             }
                         }
                         .frame(minHeight: 44)
-                        Text("Messages without an @mention go to the orchestrator, who can delegate to teammates.")
+                        Text(tr("Messages without an @mention go to the orchestrator, who can delegate to teammates."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -708,7 +705,7 @@ struct TeamSettingsView: View {
                 }
                 if isRunningThis {
                     Section {
-                        Text("This team is running. Wait for the round to finish before changing members or profiles.")
+                        Text(tr("This team is running. Wait for the round to finish before changing members or profiles."))
                             .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
@@ -718,7 +715,7 @@ struct TeamSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                         .foregroundStyle(.red)
                         .frame(minHeight: 44)
                 }
@@ -737,8 +734,8 @@ struct TeamSettingsView: View {
                 guard let item, let target = photoTarget else { return }
                 Task { await importPhoto(item, accountID: target) }
             }
-            .alert("Could not save photo", isPresented: $showAlert) {
-                Button("OK", role: .cancel) {}
+            .alert(tr("Could not save photo"), isPresented: $showAlert) {
+                Button(tr("OK"), role: .cancel) {}
             } message: {
                 Text(alertText ?? "")
             }
@@ -793,30 +790,30 @@ struct TeamSettingsView: View {
                             photoItem = nil
                             showPhotoPicker = true
                         } label: {
-                            Label("Choose photo", systemImage: "photo")
+                            Label(tr("Choose photo"), systemImage: "photo")
                                 .frame(minHeight: 44)
                         }
                         if profiles[accountID]?.avatarFile != nil {
                             Button(role: .destructive) {
                                 profiles[accountID]?.avatarFile = nil
                             } label: {
-                                Label("Remove photo", systemImage: "trash")
+                                Label(tr("Remove photo"), systemImage: "trash")
                                     .frame(minHeight: 44)
                             }
                         }
                     }
                     Spacer()
                 }
-                TextField("Display name", text: profileBinding(accountID, \.displayName))
+                TextField(tr("Display name"), text: profileBinding(accountID, \.displayName))
                     .frame(minHeight: 44)
-                TextField("Role", text: profileBinding(accountID, \.role))
+                TextField(tr("Role"), text: profileBinding(accountID, \.role))
                     .frame(minHeight: 44)
-                TextField("Description", text: profileBinding(accountID, \.description),
+                TextField(tr("Description"), text: profileBinding(accountID, \.description),
                           axis: .vertical)
                     .lineLimit(2...5)
                     .frame(minHeight: 44)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Bubble color")
+                    Text(tr("Bubble color"))
                         .font(.subheadline)
                     LazyVGrid(
                         columns: [GridItem(.adaptive(minimum: 44), spacing: 10)],

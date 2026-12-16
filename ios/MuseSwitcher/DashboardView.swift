@@ -31,6 +31,8 @@ struct DashboardView: View {
     @State private var showAutoApproveConfirmation = false
     @AppStorage("keepAwakeForAutoApprove") private var keepAwake = false
     @State private var accountSearch = ""
+    @AppStorage(Lang.preferenceKey) private var appLanguage = "auto"
+    @State private var showHelp = false
 
     /// Accounts matching the dashboard search field (name or email,
     /// case-insensitive). Display only: order and data are untouched,
@@ -68,6 +70,8 @@ struct DashboardView: View {
                     .padding(.horizontal, 16)
                 groupChatsCard
                     .padding(.horizontal, 16)
+                languageHelpCard
+                    .padding(.horizontal, 16)
                 if !store.accounts.isEmpty {
                     accountsSection
                 }
@@ -82,13 +86,13 @@ struct DashboardView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Muse Switcher")
+        .navigationTitle(tr("Muse Switcher"))
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     onAddAccount()
                 } label: {
-                    Label("Add account", systemImage: "plus")
+                    Label(tr("Add account"), systemImage: "plus")
                 }
             }
         }
@@ -116,43 +120,46 @@ struct DashboardView: View {
                 ShareSheet(items: [url])
             }
         }
+        .sheet(isPresented: $showHelp) {
+            HelpView()
+        }
         .fullScreenCover(isPresented: $showGroupChats, onDismiss: loadTeamCounts) {
             GroupChatsView(initialSection: groupChatsSection)
         }
-        .alert("Import backup", isPresented: $showAlert) {
-            Button("OK", role: .cancel) {}
+        .alert(tr("Import backup"), isPresented: $showAlert) {
+            Button(tr("OK"), role: .cancel) {}
         } message: {
             Text(alertMessage ?? "")
         }
-        .confirmationDialog("Delete account?", isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
+        .confirmationDialog(tr("Delete account?"), isPresented: $showDeleteConfirmation, titleVisibility: .visible) {
             if let account = pendingDeletion {
                 Button("Delete \(account.name)", role: .destructive) {
                     deleteMuseAccount(account, from: store)
                     pendingDeletion = nil
                 }
             }
-            Button("Cancel", role: .cancel) {
+            Button(tr("Cancel"), role: .cancel) {
                 pendingDeletion = nil
             }
         } message: {
-            Text("The account, its saved session cookies and its quota are removed from this iPhone. This cannot be undone.")
+            Text(tr("The account, its saved session cookies and its quota are removed from this iPhone. This cannot be undone."))
         }
         .confirmationDialog("Auto-approve for \(pendingAutoApprove?.name ?? "account")?", isPresented: $showAutoApproveConfirmation, titleVisibility: .visible) {
             if let account = pendingAutoApprove {
-                Button("Filtered — danger cards stay manual") {
+                Button(tr("Filtered — danger cards stay manual")) {
                     store.setAutoApprove(id: account.id, enabled: true, full: false)
                     pendingAutoApprove = nil
                 }
-                Button("Full — allow everything", role: .destructive) {
+                Button(tr("Full — allow everything"), role: .destructive) {
                     store.setAutoApprove(id: account.id, enabled: true, full: true)
                     pendingAutoApprove = nil
                 }
             }
-            Button("Cancel", role: .cancel) {
+            Button(tr("Cancel"), role: .cancel) {
                 pendingAutoApprove = nil
             }
         } message: {
-            Text("Filtered: one-time tool “Allow” buttons for this account are clicked automatically, including publish/post/upload/schedule content. Payment/purchase, sending email or messages to people, cards whose main purpose is deleting, password/credential/security changes, “Always allow”, and anything ambiguous stay manual.\n\nFull: EVERY standard one-time “Allow”/“Approve” card is clicked automatically, whatever the task — including payment, deleting and password cards. Only “Always allow” (permanent permission) is never clicked. Full is dangerous: only choose it for an account where that is really what you want. Detection is text-based and cannot be perfect in either mode.")
+            Text(tr("Filtered: one-time tool “Allow” buttons for this account are clicked automatically, including publish/post/upload/schedule content. Payment/purchase, sending email or messages to people, cards whose main purpose is deleting, password/credential/security changes, “Always allow”, and anything ambiguous stay manual.\n\nFull: EVERY standard one-time “Allow”/“Approve” card is clicked automatically, whatever the task — including payment, deleting and password cards. Only “Always allow” (permanent permission) is never clicked. Full is dangerous: only choose it for an account where that is really what you want. Detection is text-based and cannot be perfect in either mode."))
         }
     }
 
@@ -184,12 +191,12 @@ struct DashboardView: View {
             }
             HStack(spacing: 12) {
                 Spacer(minLength: 8)
-                Button("Later") {
+                Button(tr("Later")) {
                     updateChecker.dismissAvailableUpdate()
                 }
                 .buttonStyle(.bordered)
-                .accessibilityHint("Hides this update until a newer version is released")
-                Button("Update") {
+                .accessibilityHint(tr("Hides this update until a newer version is released"))
+                Button(tr("Update")) {
                     UIApplication.shared.open(update.releaseURL)
                 }
                 .buttonStyle(.borderedProminent)
@@ -229,7 +236,7 @@ struct DashboardView: View {
                         .frame(width: 36, height: 36)
                         .background(Circle().fill(Color.white.opacity(0.2)))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Most quota left")
+                        Text(tr("Most quota left"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.white.opacity(0.85))
                         Text("\(best.account.name) — \(best.remaining)% left")
@@ -237,7 +244,7 @@ struct DashboardView: View {
                             .lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    Button("Open") {
+                    Button(tr("Open")) {
                         store.selectAccount(id: best.account.id)
                     }
                     .font(.subheadline.weight(.bold))
@@ -248,7 +255,7 @@ struct DashboardView: View {
                     .buttonStyle(.plain)
                 }
             } else {
-                Label("Open an account and its quota will show up here.", systemImage: "gauge")
+                Label(tr("Open an account and its quota will show up here."), systemImage: "gauge")
                     .font(.subheadline)
                     .foregroundStyle(Color.white.opacity(0.9))
             }
@@ -288,7 +295,7 @@ struct DashboardView: View {
                         .controlSize(.small)
                         .tint(.white)
                 }
-                Text("Quota")
+                Text(tr("Quota"))
                     .font(.caption.weight(.bold))
             }
             .padding(.horizontal, 12)
@@ -298,7 +305,7 @@ struct DashboardView: View {
         }
         .buttonStyle(.plain)
         .disabled(!quota.refreshing.isEmpty)
-        .accessibilityLabel("Refresh quota for open accounts")
+        .accessibilityLabel(tr("Refresh quota for open accounts"))
     }
 
     private var accountCountText: String {
@@ -351,7 +358,7 @@ struct DashboardView: View {
                     .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(AppTheme.heroGradient))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Team Chat")
+                    Text(tr("Team Chat"))
                         .font(.headline)
                         .foregroundStyle(.primary)
                     Text(teamCount == 0
@@ -373,8 +380,8 @@ struct DashboardView: View {
             .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Team Chat")
-        .accessibilityHint("Open your team rooms")
+        .accessibilityLabel(tr("Team Chat"))
+        .accessibilityHint(tr("Open your team rooms"))
     }
 
     /// Counts only, read straight from the store file. A second
@@ -419,10 +426,10 @@ struct DashboardView: View {
                     .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(AppTheme.heroGradient))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Group Chats")
+                    Text(tr("Group Chats"))
                         .font(.headline)
                         .foregroundStyle(.primary)
-                    Text("Your groups, with @mentions, roles, review and A2A relay.")
+                    Text(tr("Your groups, with @mentions, roles, review and A2A relay."))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
@@ -439,8 +446,50 @@ struct DashboardView: View {
             .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Group Chats")
-        .accessibilityHint("Open your group chats")
+        .accessibilityLabel(tr("Group Chats"))
+        .accessibilityHint(tr("Open your group chats"))
+    }
+
+    private var languageHelpCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Image(systemName: "globe")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(AppTheme.heroGradient))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Language"))
+                        .font(.headline)
+                    Text(L("English, Bahasa Indonesia, and Simplified Chinese.",
+                           "English, Bahasa Indonesia, dan 简体中文。",
+                           "English、Bahasa Indonesia 和简体中文。"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+            }
+            Picker(tr("Language"), selection: $appLanguage) {
+                Text(tr("Automatic")).tag("auto")
+                Text("English").tag("en-US")
+                Text("Bahasa Indonesia").tag("id-ID")
+                Text("简体中文").tag("zh-CN")
+            }
+            .pickerStyle(.segmented)
+            .frame(minHeight: 44)
+            Button {
+                showHelp = true
+            } label: {
+                Label(tr("Help"), systemImage: "questionmark.circle")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appCard()
     }
 
     // MARK: - Accounts
@@ -448,7 +497,7 @@ struct DashboardView: View {
     private var accountsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Text("Accounts")
+                Text(tr("Accounts"))
                     .font(.title3.weight(.bold))
                 Text(filteredAccounts.count == store.accounts.count
                     ? "\(store.accounts.count)"
@@ -459,11 +508,11 @@ struct DashboardView: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color(uiColor: .secondarySystemFill)))
                 Spacer()
-                Button("Manage") {
+                Button(tr("Manage")) {
                     activeSheet = .manage
                 }
                 .font(.subheadline.weight(.semibold))
-                .accessibilityLabel("Manage accounts: reorder, rename or delete")
+                .accessibilityLabel(tr("Manage accounts: reorder, rename or delete"))
             }
             .padding(.horizontal, 16)
 
@@ -471,7 +520,7 @@ struct DashboardView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                TextField("Search accounts by name or email", text: $accountSearch)
+                TextField(tr("Search accounts by name or email"), text: $accountSearch)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
@@ -482,7 +531,7 @@ struct DashboardView: View {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(.secondary)
                     }
-                    .accessibilityLabel("Clear search")
+                    .accessibilityLabel(tr("Clear search"))
                 }
             }
             .padding(.horizontal, 12)
@@ -597,27 +646,27 @@ struct DashboardView: View {
             .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens this account")
+        .accessibilityHint(tr("Opens this account"))
         .contextMenu {
             Button {
                 store.selectAccount(id: account.id)
             } label: {
-                Label("Open account", systemImage: "arrow.up.forward.app")
+                Label(tr("Open account"), systemImage: "arrow.up.forward.app")
             }
             Button {
                 activeSheet = .rename(account)
             } label: {
-                Label("Rename", systemImage: "pencil")
+                Label(tr("Rename"), systemImage: "pencil")
             }
             Button {
                 activeSheet = .proxy(account)
             } label: {
-                Label("Dedicated proxy…", systemImage: "network")
+                Label(tr("Dedicated proxy…"), systemImage: "network")
             }
             Button {
                 activeSheet = .manage
             } label: {
-                Label("Reorder accounts", systemImage: "arrow.up.arrow.down")
+                Label(tr("Reorder accounts"), systemImage: "arrow.up.arrow.down")
             }
             if account.autoApprove {
                 Button {
@@ -629,14 +678,14 @@ struct DashboardView: View {
                     pendingAutoApprove = account
                     showAutoApproveConfirmation = true
                 } label: {
-                    Label("Change auto-approve mode…", systemImage: "checkmark.shield")
+                    Label(tr("Change auto-approve mode…"), systemImage: "checkmark.shield")
                 }
             } else {
                 Button {
                     pendingAutoApprove = account
                     showAutoApproveConfirmation = true
                 } label: {
-                    Label("Turn on auto-approve…", systemImage: "checkmark.shield")
+                    Label(tr("Turn on auto-approve…"), systemImage: "checkmark.shield")
                 }
             }
             Divider()
@@ -644,7 +693,7 @@ struct DashboardView: View {
                 pendingDeletion = account
                 showDeleteConfirmation = true
             } label: {
-                Label("Delete account", systemImage: "trash")
+                Label(tr("Delete account"), systemImage: "trash")
             }
         }
     }
@@ -675,7 +724,7 @@ struct DashboardView: View {
             HStack(spacing: 8) {
                 Image(systemName: "gauge")
                     .foregroundStyle(.secondary)
-                Text("Open to check quota" + lastOpenedText(account))
+                Text(tr("Open to check quota") + lastOpenedText(account))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
@@ -706,9 +755,9 @@ struct DashboardView: View {
                 .shadow(color: Color.indigo.opacity(0.35), radius: 12, x: 0, y: 6)
                 .accessibilityHidden(true)
             VStack(spacing: 6) {
-                Text("No accounts yet")
+                Text(tr("No accounts yet"))
                     .font(.title2.weight(.bold))
-                Text("Add your first Muse account and switch between accounts without logging in again. Each one keeps its own isolated session, with the real desktop muse.ai.")
+                Text(tr("Add your first Muse account and switch between accounts without logging in again. Each one keeps its own isolated session, with the real desktop muse.ai."))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -716,7 +765,7 @@ struct DashboardView: View {
             Button {
                 onAddAccount()
             } label: {
-                Label("Add account", systemImage: "plus")
+                Label(tr("Add account"), systemImage: "plus")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
             }
@@ -725,7 +774,7 @@ struct DashboardView: View {
             Button {
                 showImporter = true
             } label: {
-                Label("Import a backup instead", systemImage: "square.and.arrow.down")
+                Label(tr("Import a backup instead"), systemImage: "square.and.arrow.down")
                     .font(.subheadline.weight(.semibold))
             }
         }
@@ -739,28 +788,28 @@ struct DashboardView: View {
 
     private var autoApproveSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Auto-approve")
+            Text(tr("Auto-approve"))
                 .font(.title3.weight(.bold))
-            Text("Off by default, per account (long-press an account card): Filtered clicks one-time “Allow” buttons but keeps payment, sending email/messages to people, delete-purpose, password/security and “Always allow” cards manual — publish/post/upload/schedule content is allowed. Full clicks every standard one-time “Allow”/“Approve” card whatever the task, payment/delete/password included; only “Always allow” is never clicked. While the app is in front, up to 4 auto-approve accounts are watched in hidden pages (rotating every 60 seconds when more are on), so you do not need to open each chat. The setting is local to this iPhone and is not included in cookie backups.")
+            Text(tr("Off by default, per account (long-press an account card): Filtered clicks one-time “Allow” buttons but keeps payment, sending email/messages to people, delete-purpose, password/security and “Always allow” cards manual — publish/post/upload/schedule content is allowed. Full clicks every standard one-time “Allow”/“Approve” card whatever the task, payment/delete/password included; only “Always allow” is never clicked. While the app is in front, up to 4 auto-approve accounts are watched in hidden pages (rotating every 60 seconds when more are on), so you do not need to open each chat. The setting is local to this iPhone and is not included in cookie backups."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Divider()
             Toggle(isOn: $keepAwake) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep screen awake for auto-approve")
+                    Text(tr("Keep screen awake for auto-approve"))
                         .font(.subheadline.weight(.semibold))
-                    Text("iOS cannot run auto-approve in the background. With this on, the screen will not dim or lock while Muse Switcher is in front, so approvals keep being clicked while you are away. You can leave the app on the dashboard — auto-approve accounts are watched in hidden pages. Uses more battery.")
+                    Text(tr("iOS cannot run auto-approve in the background. With this on, the screen will not dim or lock while Muse Switcher is in front, so approvals keep being clicked while you are away. You can leave the app on the dashboard — auto-approve accounts are watched in hidden pages. Uses more battery."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
             if keepAwake && !store.accounts.contains(where: { $0.autoApprove }) {
-                Text("No account has auto-approve on yet — long-press an account card to turn it on.")
+                Text(tr("No account has auto-approve on yet — long-press an account card to turn it on."))
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
             if store.autoApproveLog.isEmpty {
-                Text("No auto-approvals logged yet.")
+                Text(tr("No auto-approvals logged yet."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
@@ -796,7 +845,7 @@ struct DashboardView: View {
     /// Later before, because the user explicitly asked just now.
     private var updatesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Updates")
+            Text(tr("Updates"))
                 .font(.title3.weight(.bold))
 
             VStack(spacing: 0) {
@@ -835,7 +884,7 @@ struct DashboardView: View {
                 // daily automatic one) is running the row is disabled,
                 // so double taps cannot stack up requests.
                 .disabled(updateChecker.isChecking)
-                .accessibilityHint("Checks GitHub for a newer Muse Switcher release now")
+                .accessibilityHint(tr("Checks GitHub for a newer Muse Switcher release now"))
             }
             .appCard()
 
@@ -854,7 +903,7 @@ struct DashboardView: View {
 
     private var backupSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Backup")
+            Text(tr("Backup"))
                 .font(.title3.weight(.bold))
 
             VStack(spacing: 0) {
@@ -878,7 +927,7 @@ struct DashboardView: View {
                 }
             }
 
-            Label("The backup file is unprotected — treat it like a password. It uses the same format as the Mac app, so you can move accounts between devices. Proxy settings and passwords are not included.", systemImage: "lock.fill")
+            Label(tr("The backup file is unprotected — treat it like a password. It uses the same format as the Mac app, so you can move accounts between devices. Proxy settings and passwords are not included."), systemImage: "lock.fill")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -1070,13 +1119,13 @@ struct ManageAccountsView: View {
                 }
                 ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if isSelecting {
-                        Button("Cancel") { endSelecting() }
+                        Button(tr("Cancel")) { endSelecting() }
                     } else if !isEditing {
                         if !store.accounts.isEmpty {
-                            Button("Select") { beginSelecting() }
-                                .accessibilityHint("Select several accounts to delete at once")
+                            Button(tr("Select")) { beginSelecting() }
+                                .accessibilityHint(tr("Select several accounts to delete at once"))
                         }
-                        Button("Done") { dismiss() }
+                        Button(tr("Done")) { dismiss() }
                             .font(.body.weight(.semibold))
                     }
                 }
@@ -1098,7 +1147,7 @@ struct ManageAccountsView: View {
                         performDeletion(request)
                     }
                 }
-                Button("Cancel", role: .cancel) {
+                Button(tr("Cancel"), role: .cancel) {
                     deletionRequest = nil
                 }
             } message: {
@@ -1135,7 +1184,7 @@ struct ManageAccountsView: View {
                     .onMove(perform: store.moveAccounts)
                 }
             } header: {
-                Text("Accounts")
+                Text(tr("Accounts"))
             } footer: {
                 Text(footerText)
             }
@@ -1157,9 +1206,9 @@ struct ManageAccountsView: View {
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text("No accounts")
+            Text(tr("No accounts"))
                 .font(.headline)
-            Text("There are no accounts on this iPhone. Tap Done and add one from the dashboard.")
+            Text(tr("There are no accounts on this iPhone. Tap Done and add one from the dashboard."))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -1178,18 +1227,18 @@ struct ManageAccountsView: View {
                 Button {
                     renameTarget = account
                 } label: {
-                    Label("Rename", systemImage: "pencil")
+                    Label(tr("Rename"), systemImage: "pencil")
                 }
                 Button {
                     proxyTarget = account
                 } label: {
-                    Label("Dedicated proxy…", systemImage: "network")
+                    Label(tr("Dedicated proxy…"), systemImage: "network")
                 }
                 Divider()
                 Button(role: .destructive) {
                     requestDeletion(.single(account))
                 } label: {
-                    Label("Delete account", systemImage: "trash")
+                    Label(tr("Delete account"), systemImage: "trash")
                 }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -1446,23 +1495,23 @@ struct RenameAccountView: View {
                 Section {
                     HStack(spacing: 12) {
                         AccountAvatar(account: account, size: 40)
-                        TextField("Account name", text: $name)
+                        TextField(tr("Account name"), text: $name)
                             .focused($nameIsFocused)
                             .submitLabel(.done)
                             .onSubmit { save() }
                     }
                 } footer: {
-                    Text("Only the name shown in this app changes. The Muse account itself is untouched.")
+                    Text(tr("Only the name shown in this app changes. The Muse account itself is untouched."))
                 }
             }
-            .navigationTitle("Rename account")
+            .navigationTitle(tr("Rename account"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button(tr("Save")) { save() }
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -1526,25 +1575,25 @@ struct ProxySettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    Toggle("Use a dedicated proxy for this account", isOn: $enabled)
+                    Toggle(tr("Use a dedicated proxy for this account"), isOn: $enabled)
                 } footer: {
-                    Text("Only this account's traffic uses it — sign-in, chats, quota and group chats included. Other accounts keep their own connection. If the proxy is down, this account will not load instead of silently using your real IP.")
+                    Text(tr("Only this account's traffic uses it — sign-in, chats, quota and group chats included. Other accounts keep their own connection. If the proxy is down, this account will not load instead of silently using your real IP."))
                 }
 
                 Section {
-                    Picker("Type", selection: $type) {
+                    Picker(tr("Type"), selection: $type) {
                         ForEach(ProxyType.allCases, id: \.self) { proxyType in
                             Text(proxyType.label).tag(proxyType)
                         }
                     }
                     .pickerStyle(.segmented)
-                    TextField("Host (gate.example.com)", text: $host)
+                    TextField(tr("Host (gate.example.com)"), text: $host)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
-                    TextField("Port (8080)", text: $portText)
+                    TextField(tr("Port (8080)"), text: $portText)
                         .keyboardType(.numberPad)
-                    TextField("Username (optional)", text: $username)
+                    TextField(tr("Username (optional)"), text: $username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     SecureField(
@@ -1552,9 +1601,9 @@ struct ProxySettingsView: View {
                         text: $password)
                         .textContentType(.password)
                 } header: {
-                    Text("Proxy")
+                    Text(tr("Proxy"))
                 } footer: {
-                    Text("Leave username and password empty if your provider whitelists your IP instead. The password is stored in this iPhone's Keychain only — never in the cookie backup.")
+                    Text(tr("Leave username and password empty if your provider whitelists your IP instead. The password is stored in this iPhone's Keychain only — never in the cookie backup."))
                 }
 
                 Section {
@@ -1562,17 +1611,17 @@ struct ProxySettingsView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
-                    Button("Fill the fields from this") { fillFromPaste() }
+                    Button(tr("Fill the fields from this")) { fillFromPaste() }
                         .disabled(pasteText.trimmingCharacters(in: .whitespaces).isEmpty)
                     Button {
                         showTutorial = true
                     } label: {
-                        Label("How do I get a proxy?", systemImage: "questionmark.circle.fill")
+                        Label(tr("How do I get a proxy?"), systemImage: "questionmark.circle.fill")
                     }
                 } header: {
-                    Text("Paste what your provider gave you")
+                    Text(tr("Paste what your provider gave you"))
                 } footer: {
-                    Text("Also accepts host:port:user:pass. Filling only puts the values in the fields above — check them, test, then Save.")
+                    Text(tr("Also accepts host:port:user:pass. Filling only puts the values in the fields above — check them, test, then Save."))
                 }
 
                 Section {
@@ -1582,10 +1631,10 @@ struct ProxySettingsView: View {
                         if isTesting {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small)
-                                Text("Testing…")
+                                Text(tr("Testing…"))
                             }
                         } else {
-                            Label("Test connection", systemImage: "bolt.horizontal.circle")
+                            Label(tr("Test connection"), systemImage: "bolt.horizontal.circle")
                         }
                     }
                     .disabled(isTesting)
@@ -1600,12 +1649,12 @@ struct ProxySettingsView: View {
                             .foregroundStyle(.red)
                     }
                 } footer: {
-                    Text("Saving reloads this account's page next time you open it, so the new route applies to everything. The login itself is kept.")
+                    Text(tr("Saving reloads this account's page next time you open it, so the new route applies to everything. The login itself is kept."))
                 }
 
                 if account.proxy != nil {
                     Section {
-                        Button("Remove proxy from this account", role: .destructive) {
+                        Button(tr("Remove proxy from this account"), role: .destructive) {
                             showRemoveConfirmation = true
                         }
                     }
@@ -1615,25 +1664,24 @@ struct ProxySettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button(tr("Save")) { save() }
                         .font(.body.weight(.semibold))
                 }
             }
             .sheet(isPresented: $showTutorial) {
                 ProxyTutorialView()
             }
-            .confirmationDialog(
-                "Remove this account's proxy?",
+            .confirmationDialog(tr("Remove this account's proxy?"),
                 isPresented: $showRemoveConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Remove proxy", role: .destructive) { removeProxy() }
-                Button("Cancel", role: .cancel) {}
+                Button(tr("Remove proxy"), role: .destructive) { removeProxy() }
+                Button(tr("Cancel"), role: .cancel) {}
             } message: {
-                Text("The saved password is deleted too, and the account goes back to your normal connection.")
+                Text(tr("The saved password is deleted too, and the account goes back to your normal connection."))
             }
         }
     }
