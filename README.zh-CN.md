@@ -9,9 +9,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/showcase-zh-dark.png" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/showcase-zh.png" />
-    <img src="./docs/assets/showcase-zh.png" alt="Muse Switcher — macOS / Windows 桌面多账号工作台与 iPhone 手机端 Muse Relay 端到端加密实时同步" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/feature-chat-tim-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/feature-chat-tim.png" />
+    <img src="./docs/assets/feature-chat-tim.png" alt="Muse Switcher v2.0.0 团队聊天（Room 模式 + 协调者）：彩色成员气泡、@提及、表情反应与文件附件（截图界面为印度尼西亚语演示数据，应用本身支持简体中文）" width="100%" />
   </picture>
 </p>
 
@@ -20,6 +20,19 @@
 **Muse Switcher**（`muse-switcher`）是专注 **Meta Muse（[muse.ai](https://muse.ai)）** 的超轻量原生多平台客户端（**macOS 仅 ~3.4 MB / Windows 安装包仅 ~4 MB，无 Electron / Chromium 冗余**），核心涵盖两大高频场景：
 1. **桌面端多账号专业工作台**：macOS 14+（原生 **Swift 6 + AppKit + WebKit**）与 Windows 10/11（原生 **Tauri v2 + Edge WebView2**）双端提供系统级多账号容器隔离、独立代理、实时额度追踪、一键跨号续聊、多号群聊与 `SKILL.md` 插件生态。
 2. **手机互联（Muse Relay）随身遥控终端**：扫码 3 秒将电脑上的全部 Muse 账号同步到手机，像原生 App 一样全屏查看真实对话记录、单手切号、跨号续聊、参与群聊与远程批准工具授权；支持在家局域网零配置直连，也支持出门 4G/5G 免费自建 **AES-256-GCM 端到端加密** 中继，并自带一键体检与报错排障助手。
+
+## 界面截图（v2.0.0）
+
+以下为 v2.0.0 真实界面与通用演示数据；截图界面语言为印度尼西亚语，
+应用本身完整支持简体中文。
+
+| 本地任务看板 | Kantor 3D 办公室（桌面端） |
+| --- | --- |
+| <img src="./docs/assets/feature-task-board.png" alt="本地任务看板：待办、进行中、等你处理、检查中、已完成，带优先级徽章、项目标签与负责人" width="100%" /> | <img src="./docs/assets/feature-kantor-3d.png" alt="Kantor 3D 低多边形办公室：六名带姓名与角色标签的团队成员、服务器间与休息区" width="100%" /> |
+
+<p align="center">
+  <img src="./docs/assets/feature-help.png" alt="应用内帮助页，手风琴式指南卡片" width="100%" />
+</p>
 
 ---
 
