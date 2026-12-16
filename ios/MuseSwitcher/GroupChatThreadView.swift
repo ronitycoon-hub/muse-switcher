@@ -282,6 +282,7 @@ struct GroupChatThreadView: View {
         case .parallel: return "person.2"
         case .review: return "checklist"
         case .a2aRelay: return "arrow.left.arrow.right"
+        case .room: return "person.3"
         }
     }
 
@@ -293,6 +294,8 @@ struct GroupChatThreadView: View {
             return "First member drafts → middle members cross-review → last member finalizes."
         case .a2aRelay:
             return "Members can @ another member in a reply to hand off automatically. Target one member to start a relay — @all leaves nobody to hand off to."
+        case .room:
+            return "One shared room. Without a mention the orchestrator replies and can delegate."
         }
     }
 

@@ -29,6 +29,9 @@
 		ED3A0686984A0397FD21BF02 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CC291573C4C53EC8FC7976C /* Theme.swift */; };
 		EDA1BACAE80E3930154053F9 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E7E8F68207365CB360E3EDF6 /* WebKit.framework */; };
 		FE4B72B1369703F5D25A6B12 /* AccountStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E627F698A7201F6CED34EA0 /* AccountStore.swift */; };
+		E3CDA95DE23372856BAB9A30 /* TeamLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBC0C0A6DFD8B73D88D12E76 /* TeamLogic.swift */; };
+		C24FBF3D2FD261968EC07628 /* Markdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = C91BA7861051F577A3A79BBB /* Markdown.swift */; };
+		54DA05AB618A2543B1EA85A0 /* StoreFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83F0FE26F0516BB43D4CD156 /* StoreFiles.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -56,6 +59,9 @@
 		F4520D96AC0EDB42E750BB2B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F49933B2A32D31EFCFB077CA /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		FDD22D49B4525A7B552345AC /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
+		CBC0C0A6DFD8B73D88D12E76 /* TeamLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamLogic.swift; sourceTree = "<group>"; };
+		C91BA7861051F577A3A79BBB /* Markdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Markdown.swift; sourceTree = "<group>"; };
+		83F0FE26F0516BB43D4CD156 /* StoreFiles.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreFiles.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -120,6 +126,9 @@
 				A3C04AAA907018BEA20F0A75 /* GroupChatStore.swift */,
 				58943555589095B8DE922D75 /* GroupChatComponents.swift */,
 				3165DAC06FEABBB3BD9DA54E /* GroupChatThreadView.swift */,
+				83F0FE26F0516BB43D4CD156 /* StoreFiles.swift */,
+				C91BA7861051F577A3A79BBB /* Markdown.swift */,
+				CBC0C0A6DFD8B73D88D12E76 /* TeamLogic.swift */,
 			);
 			path = MuseSwitcher;
 			sourceTree = "<group>";
@@ -211,6 +220,9 @@
 				639C9669F75592D91F0E04BC /* GroupChatStore.swift in Sources */,
 				97CAEDA7751619BAF2291E4C /* GroupChatComponents.swift in Sources */,
 				A4985FBE61C66DF446E597B4 /* GroupChatThreadView.swift in Sources */,
+				54DA05AB618A2543B1EA85A0 /* StoreFiles.swift in Sources */,
+				C24FBF3D2FD261968EC07628 /* Markdown.swift in Sources */,
+				E3CDA95DE23372856BAB9A30 /* TeamLogic.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

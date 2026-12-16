@@ -856,6 +856,111 @@ enum GroupChatScripts {
           const t = (el.innerText || '').trim();
           return t || extractCleanText(el, false);
         };
+        // Serialize a reply's DOM back to markdown (desktop domToMarkdown).
+        // Plain text extraction loses headings, emphasis, lists, and code,
+        // so the bubble would have nothing to render. acceptEl, when given,
+        // limits the walk to elements after the user's turn; unaccepted
+        // wrappers are still descended into. Matching/baseline checks keep
+        // using the plain text paths.
+        const domToMarkdown = (rootNode, acceptEl) => {
+          if (!rootNode) return '';
+          const skipTags = new Set(['SCRIPT', 'STYLE', 'BUTTON', 'SVG', 'TIME', 'NAV', 'ASIDE', 'HEADER', 'FOOTER', 'FORM', 'NOSCRIPT', 'TEMPLATE', 'IMG', 'INPUT', 'TEXTAREA', 'SELECT']);
+          const wrapInline = (inner, marker) => {
+            const core = inner.trim();
+            if (!core || core.includes(marker)) return inner;
+            const lead = /^\\s/.test(inner) ? ' ' : '';
+            const trail = /\\s$/.test(inner) ? ' ' : '';
+            return lead + marker + core + marker + trail;
+          };
+          const serialize = (node, listDepth, parentAccepted = true) => {
+            if (node.nodeType === 3) return parentAccepted ? (node.nodeValue || '').replace(/\\s+/g, ' ') : '';
+            if (node.nodeType !== 1) return '';
+            const el = node;
+            const tag = el.tagName;
+            if (skipTags.has(tag) || el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') return '';
+            if (composerBar && composerBar.contains(el)) return '';
+            try {
+              const st = getComputedStyle(el);
+              if (st.display === 'none' || st.visibility === 'hidden') return '';
+            } catch (_) {}
+            const accepted = !acceptEl || acceptEl(el);
+            const children = () => Array.from(el.childNodes).map((c) => serialize(c, listDepth, accepted)).join('');
+            if (!accepted) return children();
+            if (tag === 'BR') return '\\n';
+            if (tag === 'HR') return '\\n\\n---\\n\\n';
+            if (tag === 'PRE') {
+              const codeEl = el.querySelector('code');
+              const cls = (codeEl && codeEl.className) || el.className || '';
+              const langMatch = String(cls).match(/language-([\\w+-]+)/);
+              const code = (el.textContent || '').replace(/\\n+$/, '');
+              if (!code.trim()) return '';
+              return '\\n\\n```' + (langMatch ? langMatch[1] : '') + '\\n' + code + '\\n```\\n\\n';
+            }
+            if (tag === 'TABLE') {
+              const rows = Array.from(el.querySelectorAll('tr')).map((tr) =>
+                Array.from(tr.querySelectorAll('th, td')).map((cell) =>
+                  Array.from(cell.childNodes).map((c) => serialize(c, listDepth, true)).join('').replace(/\\s+/g, ' ').replace(/\\|/g, '/').trim()
+                )
+              ).filter((cells) => cells.length);
+              if (!rows.length) return '';
+              const width = Math.max(...rows.map((r) => r.length));
+              const line = (cells) => '| ' + Array.from({ length: width }, (_, i) => cells[i] || '').join(' | ') + ' |';
+              const out = [line(rows[0]), '| ' + Array.from({ length: width }, () => '---').join(' | ') + ' |'];
+              for (const cells of rows.slice(1)) out.push(line(cells));
+              return '\\n\\n' + out.join('\\n') + '\\n\\n';
+            }
+            if (/^H[1-6]$/.test(tag)) {
+              const text = children().replace(/\\s+/g, ' ').trim();
+              return text ? '\\n\\n' + '#'.repeat(Number(tag[1])) + ' ' + text + '\\n\\n' : '';
+            }
+            if (tag === 'UL' || tag === 'OL') {
+              const items = Array.from(el.children).filter((c) => c.tagName === 'LI');
+              const body = items.map((li, i) => {
+                const inner = Array.from(li.childNodes).map((c) => serialize(c, listDepth + 1, true)).join('').trim();
+                const prefix = '  '.repeat(listDepth) + (tag === 'OL' ? (i + 1) + '. ' : '- ');
+                return prefix + inner.replace(/\\n{2,}/g, '\\n');
+              }).filter((line) => line.trim().length > 2);
+              return body.length ? '\\n' + body.join('\\n') + '\\n' : '';
+            }
+            if (tag === 'LI') return children();
+            if (tag === 'BLOCKQUOTE') {
+              const text = children().trim();
+              if (!text) return '';
+              return '\\n\\n' + text.split('\\n').map((l) => '> ' + l).join('\\n') + '\\n\\n';
+            }
+            if (tag === 'STRONG' || tag === 'B') return wrapInline(children(), '**');
+            if (tag === 'EM' || tag === 'I') return wrapInline(children(), '*');
+            if (tag === 'DEL' || tag === 'S' || tag === 'STRIKE') return wrapInline(children(), '~~');
+            if (tag === 'CODE') {
+              const code = (el.textContent || '').replace(/\\s+/g, ' ').trim();
+              if (!code) return '';
+              return code.includes('`') ? '``' + code + '``' : '`' + code + '`';
+            }
+            if (tag === 'A') {
+              const text = children().replace(/\\s+/g, ' ').trim();
+              const href = el.href || '';
+              if (!text) return '';
+              if (/^https?:\\/\\//i.test(href) && href !== text) {
+                return '[' + text + '](' + href.replace(/\\)/g, '%29') + ')';
+              }
+              return text;
+            }
+            if (['P', 'DIV', 'SECTION', 'ARTICLE', 'MAIN', 'FIGURE', 'FIGCAPTION', 'DETAILS', 'SUMMARY'].includes(tag)) {
+              const body = children();
+              return body.trim() ? '\\n\\n' + body.trim() + '\\n\\n' : '';
+            }
+            return children();
+          };
+          let out = '';
+          try { out = serialize(rootNode, 0); } catch (_) { return ''; }
+          return out.split(/(```[\\s\\S]*?```)/g).map((chunk) =>
+            chunk.startsWith('```') ? chunk : chunk
+              .replace(/[ \\t]+/g, ' ')
+              .replace(/ +\\n/g, '\\n')
+              .replace(/\\n +(?![-*] |\\d+\\. |> )/g, '\\n')
+              .replace(/\\n{3,}/g, '\\n\\n')
+          ).join('').trim();
+        };
         const stripTailLite = (raw) => {
           let s = (raw || '').trim();
           for (let k = 0; k < 6; k++) {
@@ -1037,13 +1142,20 @@ enum GroupChatScripts {
         const netGenerating = activePostStream || activePushStream;
 
         let candidateText = '';
+        let candidateMarkdown = '';
         if (!stillUnsent) {
           const confirmedNewTurn = Boolean(userTurnBox) && (!isBaselineNode(userTurnBox) || hasNewUserTurn);
           if (confirmedNewTurn) {
             const afterRes = extractAfterUserTurn(searchRoot, userTurnBox);
             const afterDom = cleanChrome(afterRes.text);
             if (afterDom && !isSameAsPrompt(afterDom)) {
-              if (!isOldBaselineText(afterDom) || (afterRes.hasFreshDom && afterDom.length <= 80)) candidateText = afterDom;
+              if (!isOldBaselineText(afterDom) || (afterRes.hasFreshDom && afterDom.length <= 80)) {
+                candidateText = afterDom;
+                candidateMarkdown = domToMarkdown(searchRoot, (el) =>
+                  el !== userTurnBox && !userTurnBox.contains(el) &&
+                  (userTurnBox.compareDocumentPosition(el) & 4) !== 0 &&
+                  !isExcluded(el));
+              }
             }
           }
 
@@ -1064,9 +1176,13 @@ enum GroupChatScripts {
               if (!t || isSameAsPrompt(t)) continue;
               const allowShortRepeat = confirmedNewTurn && !isBaselineNode(node) && t.length <= 80;
               if (!allowShortRepeat && isOldBaselineText(t)) continue;
-              collectedAsst.push(t);
+              collectedAsst.push({ text: t, node });
             }
-            if (collectedAsst.length > 0) candidateText = userTurnBox ? collectedAsst.join('\\n\\n') : collectedAsst[collectedAsst.length - 1];
+            if (collectedAsst.length > 0) {
+              const picked = userTurnBox ? collectedAsst : [collectedAsst[collectedAsst.length - 1]];
+              candidateText = picked.map((x) => x.text).join('\\n\\n');
+              candidateMarkdown = picked.map((x) => domToMarkdown(x.node)).filter(Boolean).join('\\n\\n');
+            }
           }
 
           if (!candidateText && !userTurnBox && (hasNewUserTurn || allNodes.length > (job.baselineCount || 0))) {
@@ -1123,6 +1239,7 @@ enum GroupChatScripts {
           job.lastText = candidateText;
           job.lastChangedAt = now;
         }
+        if (candidateMarkdown) job.lastMarkdown = candidateMarkdown;
 
         const stableMs = now - (job.lastChangedAt || job.startedAt);
         const elapsedMs = now - job.startedAt;
@@ -1148,9 +1265,9 @@ enum GroupChatScripts {
             || stableMs >= hardStableCapMs
           ) {
             cleanupJob();
-            return JSON.stringify({ state: 'done', text: job.lastText, error: '' });
+            return JSON.stringify({ state: 'done', text: job.lastText, markdown: job.lastMarkdown || '', error: '' });
           }
-          return JSON.stringify({ state: 'streaming', text: job.lastText, transient: false, error: '' });
+          return JSON.stringify({ state: 'streaming', text: job.lastText, markdown: job.lastMarkdown || '', transient: false, error: '' });
         }
 
         const okPost = [...relevantNet].reverse().find((e) => e.method === 'POST' && e.status >= 200 && e.status < 300);
@@ -1200,6 +1317,88 @@ enum GroupChatScripts {
     })();
     """
   }
+
+  /// Desktop build_attach_files_js (Android attach-files.js verbatim):
+  /// file input first, then a paste event, then drop. `filesJson` is a
+  /// JSON array of {name, mimeType, dataBase64}.
+  static func buildAttachFilesJs(filesJson: String) -> String {
+    return """
+    (() => {
+      try {
+        const files = \(filesJson);
+        if (!Array.isArray(files) || files.length === 0) {
+          return JSON.stringify({ ok: true, method: 'none', count: 0 });
+        }
+        const made = files.map((item) => {
+          const binary = atob(item.dataBase64 || '');
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+          return new File([bytes], item.name || 'attachment', {
+            type: item.mimeType || 'application/octet-stream',
+            lastModified: Date.now(),
+          });
+        });
+        const transfer = new DataTransfer();
+        for (const file of made) transfer.items.add(file);
+
+        const inputs = Array.from(document.querySelectorAll('input[type="file"]'))
+          .filter((input) => !input.disabled);
+        for (const input of inputs) {
+          try {
+            input.files = transfer.files;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            if (input.files && input.files.length === made.length) {
+              return JSON.stringify({ ok: true, method: 'file-input', count: made.length });
+            }
+          } catch (_) {}
+        }
+
+        const composers = Array.from(document.querySelectorAll(
+          'textarea, [contenteditable="true"], [role="textbox"]'
+        )).filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width >= 80 && r.height >= 16 && !el.disabled && !el.readOnly;
+        });
+        composers.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+        const composer = composers[0];
+        if (!composer) {
+          return JSON.stringify({ ok: false, error: 'No composer found for attachments' });
+        }
+        composer.focus();
+        let paste;
+        try {
+          paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+          Object.defineProperty(paste, 'clipboardData', { value: transfer });
+        } catch (_) {
+          paste = new Event('paste', { bubbles: true, cancelable: true });
+          Object.defineProperty(paste, 'clipboardData', { value: transfer });
+        }
+        const pasteHandled = !composer.dispatchEvent(paste);
+        if (pasteHandled) {
+          return JSON.stringify({ ok: true, method: 'paste', count: made.length });
+        }
+        let drop;
+        try {
+          drop = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer });
+        } catch (_) {
+          drop = new Event('drop', { bubbles: true, cancelable: true });
+          Object.defineProperty(drop, 'dataTransfer', { value: transfer });
+        }
+        const dropHandled = !composer.dispatchEvent(drop);
+        return JSON.stringify({
+          ok: dropHandled,
+          method: dropHandled ? 'drop' : 'none',
+          count: made.length,
+          error: dropHandled ? '' : 'The Muse composer did not accept the attachments',
+        });
+      } catch (error) {
+        return JSON.stringify({ ok: false, error: String(error && error.message || error) });
+      }
+    })();
+    """
+  }
+
 }
 
 /// Desktop `SiteAdapterConfig` (Models.swift:287-303), renamed only.
