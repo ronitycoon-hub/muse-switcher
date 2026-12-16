@@ -31,6 +31,16 @@ import UIKit
 ///   group fresh and touch only their own fields, belt and braces.)
 /// - "Continue in account" waits until the round is over, for the same
 ///   unmounting reason.
+enum GroupChatsSection: String, CaseIterable, Identifiable {
+    case teams
+    case groups
+    var id: String { rawValue }
+}
+
+private struct TeamRef: Identifiable {
+    let id: UUID
+}
+
 struct GroupChatsView: View {
     @EnvironmentObject private var store: AccountStore
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +52,14 @@ struct GroupChatsView: View {
     @State private var knowledgeRequest: GroupKnowledgeRequest?
     @State private var pendingDeletion: GroupChatGroup?
     @State private var pendingNewTopic: GroupChatGroup?
+    @State private var section: GroupChatsSection
+    @State private var showNewTeam = false
+    @State private var manageTeam: TeamRef?
+    @State private var pendingTeamDeletion: GroupChatGroup?
+
+    init(initialSection: GroupChatsSection = .groups) {
+        _section = State(initialValue: initialSection)
+    }
 
     var body: some View {
         ZStack {
@@ -49,7 +67,15 @@ struct GroupChatsView: View {
             NavigationStack(path: $path) {
                 groupList
                     .navigationDestination(for: UUID.self) { groupID in
-                        if groupStore.group(id: groupID) != nil {
+                        if let group = groupStore.group(id: groupID), group.isTeam {
+                            TeamRoomView(
+                                groupID: groupID,
+                                engine: engine,
+                                groupStore: groupStore,
+                                onContinue: continueInAccount,
+                                onDeleted: { path.removeAll { $0 == groupID } }
+                            )
+                        } else if groupStore.group(id: groupID) != nil {
                             GroupChatThreadView(
                                 groupID: groupID,
                                 engine: engine,
@@ -95,6 +121,24 @@ struct GroupChatsView: View {
         .sheet(item: $knowledgeRequest) { request in
             GroupKnowledgeView(group: request.group, groupStore: groupStore, engine: engine)
         }
+        .sheet(isPresented: $showNewTeam) {
+            TeamSettingsView(
+                existingID: nil, engine: engine, groupStore: groupStore,
+                onSaved: { groupID in
+                    showNewTeam = false
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 400_000_000)
+                        if path.isEmpty, groupStore.group(id: groupID) != nil {
+                            path = [groupID]
+                        }
+                    }
+                })
+        }
+        .sheet(item: $manageTeam) { ref in
+            TeamSettingsView(
+                existingID: ref.id, engine: engine, groupStore: groupStore,
+                onSaved: { _ in manageTeam = nil })
+        }
         .confirmationDialog(
             "Delete this group?",
             isPresented: Binding(
@@ -112,6 +156,24 @@ struct GroupChatsView: View {
             Button("Cancel", role: .cancel) { pendingDeletion = nil }
         } message: { group in
             Text("The group and its whole message history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), shared context and skills are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.")
+        }
+        .confirmationDialog(
+            "Delete this team?",
+            isPresented: Binding(
+                get: { pendingTeamDeletion != nil },
+                set: { if !$0 { pendingTeamDeletion = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingTeamDeletion
+        ) { group in
+            Button("Delete \u{201c}\(group.name)\u{201d}", role: .destructive) {
+                groupStore.deleteGroup(id: group.id)
+                path.removeAll { $0 == group.id }
+                pendingTeamDeletion = nil
+            }
+            Button("Cancel", role: .cancel) { pendingTeamDeletion = nil }
+        } message: { group in
+            Text("The team, its room history (\(group.messages.count) \(group.messages.count == 1 ? "message" : "messages")), profiles, tasks and attachments are removed from this iPhone. The accounts themselves, and the chats inside muse.ai, are untouched. This cannot be undone.")
         }
         .confirmationDialog(
             "Start a new topic?",
@@ -138,15 +200,21 @@ struct GroupChatsView: View {
 
     // MARK: - Group list
 
+    private var teams: [GroupChatGroup] {
+        groupStore.groups
+            .filter(\.isTeam)
+            .sorted { lastActivity(of: $0) > lastActivity(of: $1) }
+    }
+
     private var activeGroups: [GroupChatGroup] {
         groupStore.groups
-            .filter { !$0.isArchive }
+            .filter { !$0.isArchive && !$0.isTeam }
             .sorted { lastActivity(of: $0) > lastActivity(of: $1) }
     }
 
     private var archivedGroups: [GroupChatGroup] {
         groupStore.groups
-            .filter(\.isArchive)
+            .filter { $0.isArchive && !$0.isTeam }
             .sorted { lastActivity(of: $0) > lastActivity(of: $1) }
     }
 
@@ -157,10 +225,18 @@ struct GroupChatsView: View {
     private var groupList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                Picker("Section", selection: $section) {
+                    Text("Team Chat").tag(GroupChatsSection.teams)
+                    Text("Group Chats").tag(GroupChatsSection.groups)
+                }
+                .pickerStyle(.segmented)
+                .frame(minHeight: 44)
                 if engine.isRunning {
                     runningBanner
                 }
-                if groupStore.groups.isEmpty {
+                if section == .teams {
+                    teamListContent
+                } else if activeGroups.isEmpty && archivedGroups.isEmpty {
                     emptyState
                 } else {
                     ForEach(activeGroups, id: \.id) { group in
@@ -186,7 +262,7 @@ struct GroupChatsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Group Chats")
+        .navigationTitle(section == .teams ? "Team Chat" : "Group Chats")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(Color(uiColor: .systemGroupedBackground), for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
@@ -197,13 +273,170 @@ struct GroupChatsView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
-                    editorRequest = GroupEditorRequest(group: nil)
+                    if section == .teams {
+                        showNewTeam = true
+                    } else {
+                        editorRequest = GroupEditorRequest(group: nil)
+                    }
                 } label: {
-                    Label("New group", systemImage: "plus")
+                    Label(section == .teams ? "New team" : "New group",
+                          systemImage: "plus")
                 }
+                .frame(minHeight: 44)
                 .disabled(store.accounts.isEmpty)
             }
         }
+    }
+
+    @ViewBuilder
+    private var teamListContent: some View {
+        if teams.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("One room, one team")
+                        .font(.title2.weight(.bold))
+                    Text("A team shares one Room. Members read each other's messages, mention and react to each other, and coordinate around a task board. The orchestrator you pick receives messages without an @mention and can delegate.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                if store.accounts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Add an account first", systemImage: "person.3")
+                            .font(.body.weight(.semibold))
+                        Text("A team is made of your Muse accounts, and there are none on this iPhone yet. Add one or two on the dashboard, then come back.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .appCard()
+                } else {
+                    Button {
+                        showNewTeam = true
+                    } label: {
+                        Label("Create your first team", systemImage: "person.3.badge.plus")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                honestNotes
+            }
+        } else {
+            ForEach(teams, id: \.id) { team in
+                teamCard(team)
+            }
+            honestNotes
+        }
+    }
+
+    private func teamCard(_ team: GroupChatGroup) -> some View {
+        let isRunningThis = engine.isRunning && engine.runningGroupID == team.id
+        let live = teamMembers(team, store: store)
+        let openTasks = team.tasks.filter {
+            $0.status != "done" && $0.status != "cancelled"
+        }.count
+        let orchestratorName = teamMemberName(team, team.orchestratorID, store: store)
+        return Button {
+            if path.last != team.id { path.append(team.id) }
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Text(team.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    badge("Room", color: .accentColor)
+                    Spacer(minLength: 28)
+                }
+                HStack(spacing: 10) {
+                    HStack(spacing: -10) {
+                        ForEach(Array(live.prefix(5).enumerated()), id: \.element.id) { index, member in
+                            TeamAvatarView(
+                                group: team, accountID: member.id,
+                                name: member.name, size: 34, groupStore: groupStore)
+                                .overlay(Circle().stroke(
+                                    Color(uiColor: .secondarySystemGroupedBackground),
+                                    lineWidth: 2))
+                                .zIndex(Double(live.count - index))
+                        }
+                        if live.isEmpty {
+                            Circle()
+                                .fill(Color.primary.opacity(0.08))
+                                .frame(width: 34, height: 34)
+                                .overlay(Image(systemName: "person.3")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary))
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(live.map(\.name).joined(separator: ", "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                        Text("\(openTasks) open \(openTasks == 1 ? "task" : "tasks") · \(team.messages.count) \(team.messages.count == 1 ? "message" : "messages")\(orchestratorName.isEmpty ? "" : " · @\(orchestratorName)")")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if isRunningThis {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.small)
+                            Text("Running")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                        }
+                    } else {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                if engine.isRunning, !isRunningThis {
+                    Text("Readable now; sending waits for the running round.")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .appCard()
+        .overlay(alignment: .topTrailing) {
+            teamMenu(team, isRunningThis: isRunningThis)
+                .padding(6)
+        }
+        .accessibilityLabel(
+            "\(team.name), team room, \(live.count) members, \(openTasks) open tasks, \(team.messages.count) messages\(isRunningThis ? ", running" : "")")
+    }
+
+    private func teamMenu(_ team: GroupChatGroup, isRunningThis: Bool) -> some View {
+        Menu {
+            Button {
+                manageTeam = TeamRef(id: team.id)
+            } label: {
+                Label("Manage team", systemImage: "person.3.badge.gearshape")
+            }
+            .disabled(isRunningThis)
+            Divider()
+            Button(role: .destructive) {
+                pendingTeamDeletion = team
+            } label: {
+                Label("Delete team…", systemImage: "trash")
+            }
+            .disabled(isRunningThis)
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Options for \(team.name)")
     }
 
     /// One round at a time is an engine rule; the list states it up front

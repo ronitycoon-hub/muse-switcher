@@ -24,6 +24,9 @@ struct DashboardView: View {
     @State private var pendingDeletion: MuseAccount?
     @State private var showDeleteConfirmation = false
     @State private var showGroupChats = false
+    @State private var groupChatsSection: GroupChatsSection = .groups
+    @State private var teamCount = 0
+    @State private var openTaskCount = 0
     @State private var pendingAutoApprove: MuseAccount?
     @State private var showAutoApproveConfirmation = false
     @AppStorage("keepAwakeForAutoApprove") private var keepAwake = false
@@ -61,6 +64,8 @@ struct DashboardView: View {
                 // static full-width cards; only account cards swipe.
                 updatesSection
                     .padding(.horizontal, 16)
+                teamChatsCard
+                    .padding(.horizontal, 16)
                 groupChatsCard
                     .padding(.horizontal, 16)
                 if !store.accounts.isEmpty {
@@ -94,6 +99,7 @@ struct DashboardView: View {
             // At most one GitHub check per day; the checker itself
             // enforces that, so appearing again is a no-op.
             updateChecker.checkIfDue()
+            loadTeamCounts()
         }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json], allowsMultipleSelection: false) { result in
             importBackup(result: result)
@@ -110,8 +116,8 @@ struct DashboardView: View {
                 ShareSheet(items: [url])
             }
         }
-        .fullScreenCover(isPresented: $showGroupChats) {
-            GroupChatsView()
+        .fullScreenCover(isPresented: $showGroupChats, onDismiss: loadTeamCounts) {
+            GroupChatsView(initialSection: groupChatsSection)
         }
         .alert("Import backup", isPresented: $showAlert) {
             Button("OK", role: .cancel) {}
@@ -332,8 +338,77 @@ struct DashboardView: View {
 
     // MARK: - Group chats
 
+    private var teamChatsCard: some View {
+        Button {
+            groupChatsSection = .teams
+            showGroupChats = true
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "person.3.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 52, height: 52)
+                    .background(RoundedRectangle(cornerRadius: 15, style: .continuous).fill(AppTheme.heroGradient))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Team Chat")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(teamCount == 0
+                         ? "One Room per team, an orchestrator, and a shared task board."
+                         : "\(teamCount) \(teamCount == 1 ? "team" : "teams") · \(openTaskCount) open \(openTaskCount == 1 ? "task" : "tasks")")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .appCard()
+            .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Team Chat")
+        .accessibilityHint("Open your team rooms")
+    }
+
+    /// Counts only, read straight from the store file. A second
+    /// GroupChatStore here could save over the cover's live copy.
+    private func loadTeamCounts() {
+        struct Stored: Decodable {
+            struct Group: Decodable {
+                struct Task: Decodable { var status: String }
+                var workflowMode: String
+                var tasks: [Task]?
+            }
+            var groups: [Group]
+        }
+        guard let support = FileManager.default.urls(
+                for: .applicationSupportDirectory, in: .userDomainMask).first,
+              let data = try? Data(contentsOf: support.appendingPathComponent("group-chats-v2.json")),
+              let stored = try? JSONDecoder().decode(Stored.self, from: data)
+        else {
+            teamCount = 0
+            openTaskCount = 0
+            return
+        }
+        let teams = stored.groups.filter { $0.workflowMode == "room" }
+        teamCount = teams.count
+        openTaskCount = teams.reduce(0) { total, team in
+            total + (team.tasks ?? []).filter {
+                $0.status != "done" && $0.status != "cancelled"
+            }.count
+        }
+    }
+
     private var groupChatsCard: some View {
         Button {
+            groupChatsSection = .groups
             showGroupChats = true
         } label: {
             HStack(spacing: 14) {

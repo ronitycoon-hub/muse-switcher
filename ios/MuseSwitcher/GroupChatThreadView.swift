@@ -1087,7 +1087,7 @@ private struct GroupMessageRow: View {
     @ViewBuilder
     private var content: some View {
         if !message.content.isEmpty {
-            Text(message.content)
+            MarkdownView(text: message.content)
                 .font(.body)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
