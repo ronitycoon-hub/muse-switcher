@@ -193,7 +193,7 @@ jobs:
             "SHA256SUMS-arch.txt"
             "Muse-Switcher-${VER}-Windows-x64-setup.exe"
             "Muse-Switcher-${VER}-Windows-x64-setup.exe.sha256"
-            "SHA256SUMS-${VER}.txt"
+            "SHA256SUMS-macos.txt"
             "MuseSwitcher-${VER}.apk"
             "MuseSwitcher-${VER}.apk.sha256"
             "MuseSwitcher-${VER}-unsigned.ipa"

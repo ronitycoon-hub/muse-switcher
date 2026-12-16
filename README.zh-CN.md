@@ -83,7 +83,7 @@
 
 ## v2.0.0 新增
 
-- **本 fork 首个正式版** —— Linux 已端到端 FINAL，随后把功能与修复带到 Windows、Android、macOS 与 iOS：团队聊天（Room 模式，协调者可配置）、任务看板、Kantor 3D 办公室（仅 Linux / Windows / macOS，Android 与 iOS 稍后）、三种界面语言（English、Bahasa Indonesia——完成状态写作 **Selesai**——与简体中文）、可折叠工具栏、完整的应用内帮助、响应式布局、更小的 Linux 安装包，以及发布前校验整套安装包的集中式发布流程。
+- **本 fork 首个正式版** —— Linux 已端到端 FINAL，随后把功能与修复带到 Windows、Android、macOS 与 iOS：团队聊天（Room 模式，协调者可配置）、任务看板、Kantor 3D 办公室（仅 Linux / Windows / macOS）、三种界面语言（English、Bahasa Indonesia——完成状态写作 **Selesai**——与简体中文）、可折叠工具栏、完整的应用内帮助、响应式布局、更小的 Linux 安装包，以及发布前校验整套安装包的集中式发布流程。
 - **下载与更新都来自本仓库** [wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher) 的 Releases。Android 正式版使用永久密钥签名，更新可直接覆盖安装。
 - **如实说明平台状态** —— Linux、Windows、Android 已在真机上 QA。macOS 与 iOS 目前只有 shadow QA（CI 构建与代码级检查，尚未真机 QA）：macOS 构建尚未 notarized，iOS `.ipa` 未签名，需用自己的 Apple ID 签名。那两个平台可能还有毛边，欢迎反馈。
 

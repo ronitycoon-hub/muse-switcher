@@ -88,8 +88,7 @@ to its authors.
   lounge with ping pong and foosball. Agents work, meet, wander, and play
   based on real team activity; click an agent to focus and message them.
   Visual reference: [Claw3D](https://github.com/iamlukethedev/Claw3D)
-  (MIT) by LukeTheDev. Desktop only for now: Linux, Windows, and macOS;
-  Android and iOS do not have Kantor 3D yet.
+  (MIT) by LukeTheDev. Desktop only: Linux, Windows, and macOS.
 - **Dashboard home (desktop)** — an account overview as the default view,
   with quota at a glance.
 - **Plain cookie backup** — export all accounts' cookies to one readable
@@ -137,8 +136,8 @@ to its authors.
 - **First release of this fork** — Linux finalized end to end (Linux is
   FINAL), then every feature and fix brought to Windows, Android, macOS,
   and iOS: team chat (Room mode) with a configurable orchestrator, task
-  board, Kantor 3D office (Linux, Windows, and macOS only; Android and
-  iOS come later), three interface languages (English, Bahasa Indonesia
+  board, Kantor 3D office (Linux, Windows, and macOS only), three
+  interface languages (English, Bahasa Indonesia
   — where the finished status is **Selesai** — and Simplified Chinese),
   a collapsible toolbar, complete in-app Help, responsive layout,
   smaller Linux packages, and one centralized release workflow that

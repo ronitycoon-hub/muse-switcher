@@ -35,7 +35,7 @@ place over the previous version.
 - **Three languages and Help** — English, Bahasa Indonesia (finished tasks
   are **Selesai**), and Simplified Chinese, following the system language
   by default, with an in-app Help page and a responsive layout. Kantor 3D
-  is desktop-only for now (Linux, Windows, macOS); Android comes later.
+  is desktop-only (Linux, Windows, macOS).
 - **Add accounts** — log in inside the app, or bring accounts over with a
   cookies backup.
 - **Plain cookies backup (JSON)** — export all accounts, import a backup.
