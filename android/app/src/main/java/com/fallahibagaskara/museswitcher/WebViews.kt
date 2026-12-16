@@ -24,6 +24,7 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.CookieManagerCompat
@@ -303,6 +304,8 @@ class WebViewManager(
     /** Accounts whose WebView must not be evicted (on screen / in a group wave). */
     var protectedIds: () -> Set<String> = { emptySet() }
     var onRendererGone: ((String) -> Unit)? = null
+    // Plain-text upstream error page retries per account: (attempts, last attempt ms).
+    private val upstreamRetries = mutableMapOf<String, Pair<Int, Long>>()
     /**
      * MainActivity shows the current host in the account bar and the popup
      * bar (anti-phishing: containment keeps unknown hosts in-app, so the
@@ -1744,6 +1747,60 @@ class WebViewManager(
             scope.launch {
                 delay(6000)
                 if (webViews[accountId] === view) quota.refresh(accountId, view)
+            }
+        }
+
+        /**
+         * A main-frame HTTP 5xx from muse.ai is a server/proxy error
+         * page (e.g. a plain-text "AsyncSocketException: SSL connect
+         * timed out" body): the document loads, so onReceivedError
+         * never fires and the raw text sits on a white page. Retry a
+         * few times with backoff and say so; the status stays visible
+         * in the toast either way. Attempts reset after a quiet minute
+         * so a later transient error gets a fresh budget, while the
+         * cap keeps a hard-down upstream from looping forever.
+         */
+        override fun onReceivedHttpError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            errorResponse: WebResourceResponse?
+        ) {
+            if (view == null || request?.isForMainFrame != true) return
+            if (popups[accountId] === view) return
+            val host = request.url?.host?.lowercase(Locale.ROOT) ?: return
+            if (!isMuseHost(host)) return
+            val status = errorResponse?.statusCode ?: return
+            if (status < 500) return
+            val now = System.currentTimeMillis()
+            val prev = upstreamRetries[accountId]
+            val attempts = if (prev == null || now - prev.second > 60_000) 0 else prev.first
+            Log.d(NAV_TAG, "decision=upstream-http-error status=$status attempts=$attempts")
+            if (attempts >= 3) {
+                Toast.makeText(
+                    context,
+                    L(
+                        "Muse server error (HTTP $status); automatic retries did not help. Reload to try again.",
+                        "Server Muse bermasalah (HTTP $status); coba otomatis belum berhasil. Muat ulang untuk mencoba lagi.",
+                        "Muse 服务器出错（HTTP $status），自动重试后仍失败，请重新加载再试。"
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            upstreamRetries[accountId] = Pair(attempts + 1, now)
+            Toast.makeText(
+                context,
+                L(
+                    "Muse server error (HTTP $status), retrying automatically…",
+                    "Server Muse bermasalah (HTTP $status), mencoba lagi otomatis…",
+                    "Muse 服务器出错（HTTP $status），正在自动重试…"
+                ),
+                Toast.LENGTH_LONG
+            ).show()
+            val delayMs = longArrayOf(3_000, 8_000, 20_000)[attempts]
+            scope.launch {
+                delay(delayMs)
+                if (webViews[accountId] === view) view.reload()
             }
         }
 

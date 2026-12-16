@@ -601,6 +601,8 @@ const REGEX_RULES: Array<[RegExp, string]> = [
   [/^无法启动安装程序：(.+)$/, "Cannot start the installer: $1"],
   [/^创建账号视图失败：(.+)$/, "Failed to create account view: $1"],
   [/^保存失败：(.+)$/, "Save failed: $1"],
+  [/^Muse 服务器暂时出错，正在自动重试：(.+)$/, "Muse server error, retrying automatically: $1"],
+  [/^Muse 服务器暂时出错，自动重试后仍失败，请点刷新重试：(.+)$/, "Muse server error; automatic retries did not help. Click refresh to try again: $1"],
 ];
 
 export function translateZhToEn(raw: string): string {
@@ -1044,6 +1046,8 @@ const INDONESIAN_REGEX: Array<[RegExp, string]> = [
   [/^Exported (\d+) cookies from (\d+) accounts$/, "Mengekspor $1 cookie dari $2 akun"],
   [/^Imported (\d+) account\(s\) with (\d+) cookies, skipped (\d+) duplicate\(s\)$/, "Mengimpor $1 akun dengan $2 cookie, melewati $3 duplikat"],
   [/^Imported (\d+) account\(s\) with (\d+) cookies$/, "Mengimpor $1 akun dengan $2 cookie"],
+  [/^Muse server error, retrying automatically: (.+)$/, "Server Muse sedang bermasalah, mencoba lagi otomatis: $1"],
+  [/^Muse server error; automatic retries did not help\. Click refresh to try again: (.+)$/, "Server Muse sedang bermasalah; coba otomatis belum berhasil. Klik refresh untuk mencoba lagi: $1"],
 ];
 
 export function translateToIndonesian(raw: string): string {
@@ -1195,6 +1199,8 @@ const CHINESE_REGEX: Array<[RegExp, string]> = [
   [/^(\d+) open$/, "$1 个未完成"],
   [/^Cancelled \((\d+)\)$/, "已取消 ($1)"],
   [/^Replying to (.+)$/, "回复 $1"],
+  [/^Muse server error, retrying automatically: (.+)$/, "Muse 服务器暂时出错，正在自动重试：$1"],
+  [/^Muse server error; automatic retries did not help\. Click refresh to try again: (.+)$/, "Muse 服务器暂时出错，自动重试后仍失败，请点刷新重试：$1"],
 ];
 
 export function translateToChinese(raw: string): string {

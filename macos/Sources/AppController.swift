@@ -494,6 +494,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
 
   private var warmPool: [String: WarmMuseView] = [:]
   private var accountErrors: [String: String] = [:]
+  // Plain-text upstream error page retries per account: (attempts, last attempt ms).
+  private var upstreamRetries: [String: (attempts: Int, lastMs: Int64)] = [:]
   private var accountBotStates: [String: String] = [:]
   private var syncingAccountIds: Set<String> = []
   private var typedEmailHints: [String: String] = [:]
@@ -1845,10 +1847,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
     var changed = false
     var transientChanged = false
     let pageErr = (obj["pageError"] as? String) ?? ""
+    let upstreamErr = (obj["upstreamError"] as? String) ?? ""
     if !pageErr.isEmpty {
       if accountErrors[accountId] != pageErr { accountErrors[accountId] = pageErr; transientChanged = true }
+    } else if !upstreamErr.isEmpty {
+      // The document loaded but its body is a plain-text server/proxy
+      // error (e.g. an AsyncSocketException SSL timeout), so didFail
+      // never fired. Retry a few times with backoff; the raw error
+      // stays visible on the account card either way.
+      let now = nowMs()
+      let prev = upstreamRetries[accountId] ?? (attempts: 0, lastMs: 0)
+      let gapMs: Int64 = prev.attempts == 0 ? 0 : (prev.attempts == 1 ? 8_000 : 20_000)
+      var reloadUpstream = false
+      if prev.attempts < 3 && now - prev.lastMs >= gapMs {
+        upstreamRetries[accountId] = (attempts: prev.attempts + 1, lastMs: now)
+        reloadUpstream = true
+      }
+      let msg = (prev.attempts >= 3 && !reloadUpstream)
+        ? "Muse server error; automatic retries did not help. Click refresh to try again: \(upstreamErr)"
+        : "Muse server error, retrying automatically: \(upstreamErr)"
+      if accountErrors[accountId] != msg { accountErrors[accountId] = msg; transientChanged = true }
+      if reloadUpstream { targetWv.reload() }
     } else if accountErrors.removeValue(forKey: accountId) != nil {
       transientChanged = true
+    }
+    // A page that reached sign-in or the app proves the upstream error
+    // cleared; only then reset the retry budget. An empty probe during
+    // reload must not reset it, or the retries would loop forever.
+    if (obj["auth"] as? Bool) == true || (obj["loggedOut"] as? Bool) == true {
+      upstreamRetries.removeValue(forKey: accountId)
     }
 
     if let typed = obj["typed"] as? String, !typed.isEmpty {
