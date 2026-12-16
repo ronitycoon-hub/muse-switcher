@@ -1245,7 +1245,7 @@ pub const IDENTITY_PROBE_JS: &str = r####"  (() => {
       const isMuse = host === 'muse.ai' || host.endsWith('.muse.ai');
       const isMetaCenter = host === 'accountscenter.meta.com';
       const mk = (p) => JSON.stringify(Object.assign({
-        auth: false, loggedOut: false, staleSession: false, pageError: '',
+        auth: false, loggedOut: false, staleSession: false, pageError: '', upstreamError: '',
         email: '', emailAuthoritative: false, typed: window.__museTypedEmail || '',
         displayName: '', avatar: '', botStatus: 'idle',
         quotaText: '', quotaPct: null, quotaDetail: null
@@ -1272,6 +1272,18 @@ pub const IDENTITY_PROBE_JS: &str = r####"  (() => {
       if (/^\/(login|signin|signup|auth)\b/.test(path)) return mk({ loggedOut: true });
       if (!hasComposer && !/^\/(settings|profile|account)\b/.test(path) && /登录或创建账户|登录\s*Muse|Log in to Muse|Log in or sign up|Continue with email|输入验证码|verification code/i.test(bodyText)) return mk({ loggedOut: true });
       if (/^\/blocked\b/.test(path)) return mk({ pageError: '账号需安全验证或受限，请在右侧页面处理' });
+
+      // A short plain-text body on muse.ai is a server/proxy error page
+      // (e.g. "AsyncSocketException: SSL connect timed out after 7998ms"),
+      // not the app: the document loaded, so no navigation error fires.
+      // Report it so the shell can retry with backoff instead of leaving
+      // the raw text on a white page.
+      const trimmedBody = bodyText.trim();
+      if (!hasComposer && trimmedBody.length > 0 && trimmedBody.length <= 400 &&
+          ((document.contentType || '') === 'text/plain' ||
+           /AsyncSocketException|SSL connect timed out|upstream connect error/i.test(trimmedBody))) {
+        return mk({ upstreamError: trimmedBody.slice(0, 300) });
+      }
 
       const isDegradedSettings = /^\/(settings|profile|account)\b/.test(path) &&
         /(?:Meta\s*账户|Meta\s*Account)/i.test(bodyText) &&
@@ -1411,7 +1423,7 @@ pub const IDENTITY_PROBE_JS: &str = r####"  (() => {
       const quotaPct = detail && typeof detail.planUsedPercent === 'number' ? Math.max(0, Math.min(100, 100 - detail.planUsedPercent)) : (window.__museQuota ? window.__museQuota.pct : null);
       return mk({ auth: true, email: foundEmail, displayName: window.__museApiName || '', avatar, botStatus, quotaText, quotaPct, quotaDetail: detail });
     } catch (_) {
-      return JSON.stringify({ auth: false, loggedOut: false, staleSession: false, pageError: '', email: '', emailAuthoritative: false, typed: '', displayName: '', avatar: '', botStatus: 'idle', quotaText: '', quotaPct: null, quotaDetail: null });
+      return JSON.stringify({ auth: false, loggedOut: false, staleSession: false, pageError: '', upstreamError: '', email: '', emailAuthoritative: false, typed: '', displayName: '', avatar: '', botStatus: 'idle', quotaText: '', quotaPct: null, quotaDetail: null });
     }
   })();"####;
 

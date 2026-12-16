@@ -171,6 +171,33 @@ struct ContentView: View {
                 .padding(.bottom, 12)
             }
         }
+        // Upstream error banner: muse.ai answered with a plain-text
+        // 5xx body; the manager retries with backoff and explains here
+        // instead of leaving the raw error on a white page.
+        .overlay(alignment: .bottom) {
+            if let message = webViewManager.upstreamMessage {
+                HStack(spacing: 12) {
+                    Text(message)
+                        .font(.footnote)
+                        .lineLimit(2)
+                    Spacer(minLength: 0)
+                    Button(tr("Reload")) { webViewManager.reloadUpstreamAccount() }
+                        .font(.footnote.bold())
+                    Button {
+                        webViewManager.dismissUpstreamMessage()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .accessibilityLabel(tr("Dismiss"))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                .shadow(radius: 8, y: 2)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+            }
+        }
         .sheet(isPresented: $showDownloadShare) {
             if let fileURL = webViewManager.downloadedFileURL {
                 ShareSheet(items: [fileURL])

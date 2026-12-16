@@ -73,6 +73,8 @@ struct InnerState {
   update_state: UpdateState,
   warm_pool: HashMap<String, WarmEntry>,
   account_errors: HashMap<String, String>,
+  // Plain-text upstream error page retries per account: (attempts, last attempt ms).
+  upstream_retries: HashMap<String, (u32, i64)>,
   account_bot_states: HashMap<String, String>,
   syncing_account_ids: HashSet<String>,
   typed_email_hints: HashMap<String, String>,
@@ -128,6 +130,7 @@ impl AppManager {
         update_state: UpdateState::initial(app_version),
         warm_pool: HashMap::new(),
         account_errors: HashMap::new(),
+        upstream_retries: HashMap::new(),
         account_bot_states: HashMap::new(),
         syncing_account_ids: HashSet::new(),
         typed_email_hints: HashMap::new(),
@@ -962,6 +965,7 @@ impl AppManager {
     };
 
     let mut changed = false;
+    let mut reload_upstream = false;
     {
       let mut st = self.inner.lock().await;
       let Some(idx) = st.store.accounts.iter().position(|a| a.id == account_id) else {
@@ -975,8 +979,46 @@ impl AppManager {
           st.account_errors.insert(account_id.into(), pe.into());
           changed = true;
         }
+      } else if let Some(up) = obj
+        .get("upstreamError")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+      {
+        // The document loaded but its body is a plain-text server/proxy
+        // error (e.g. an AsyncSocketException SSL timeout), so no
+        // navigation error ever fired. Retry a few times with backoff;
+        // the raw error stays visible on the account card either way.
+        let now = now_ms();
+        let (attempts, last_ms) = st
+          .upstream_retries
+          .get(account_id)
+          .copied()
+          .unwrap_or((0, 0));
+        if upstream_retry_due(attempts, last_ms, now) {
+          st.upstream_retries
+            .insert(account_id.into(), (attempts + 1, now));
+          reload_upstream = true;
+        }
+        let exhausted = attempts >= UPSTREAM_RETRY_MAX && !reload_upstream;
+        let msg = if exhausted {
+          format!("Muse 服务器暂时出错，自动重试后仍失败，请点刷新重试：{up}")
+        } else {
+          format!("Muse 服务器暂时出错，正在自动重试：{up}")
+        };
+        if st.account_errors.get(account_id).map(String::as_str) != Some(msg.as_str()) {
+          st.account_errors.insert(account_id.into(), msg);
+          changed = true;
+        }
       } else if st.account_errors.remove(account_id).is_some() {
         changed = true;
+      }
+      // A page that reached sign-in or the app proves the upstream error
+      // cleared; only then reset the retry budget. An empty probe during
+      // reload must not reset it, or the retries would loop forever.
+      let healthy = obj.get("auth").and_then(|v| v.as_bool()) == Some(true)
+        || obj.get("loggedOut").and_then(|v| v.as_bool()) == Some(true);
+      if healthy {
+        st.upstream_retries.remove(account_id);
       }
 
       let bot_status = obj
@@ -1060,6 +1102,9 @@ impl AppManager {
     }
     if changed {
       self.persist_and_emit(app).await;
+    }
+    if reload_upstream {
+      let _ = wv.eval("location.reload();");
     }
   }
 
@@ -5999,9 +6044,26 @@ fn legacy_import_notice(lang: &str, added: usize, cookies: usize, skipped: usize
   }
 }
 
+/// Plain-text upstream error pages get at most this many automatic
+/// reloads per account before the card error asks for a manual refresh.
+const UPSTREAM_RETRY_MAX: u32 = 3;
+
+/// Backoff gate for upstream-error reloads: first retry is immediate
+/// (the probe already waited for the page), then 8s and 20s gaps.
+/// The 5s probe loop re-checks, so no timer needs to be armed.
+fn upstream_retry_due(attempts: u32, last_attempt_ms: i64, now_ms: i64) -> bool {
+  let gap_ms: i64 = match attempts {
+    0 => 0,
+    1 => 8_000,
+    2 => 20_000,
+    _ => return false,
+  };
+  now_ms - last_attempt_ms >= gap_ms
+}
+
 #[cfg(test)]
 mod tests {
-  use super::legacy_import_notice;
+  use super::{legacy_import_notice, upstream_retry_due};
 
   #[test]
   fn legacy_notice_covers_three_languages() {
@@ -6011,5 +6073,15 @@ mod tests {
     assert!(legacy_import_notice("id-ID", 2, 5, 1).contains("melewati 1"));
     assert!(legacy_import_notice("zh-CN", 2, 5, 0).contains("迁移 2"));
     assert!(legacy_import_notice("zh-CN", 2, 5, 1).contains("跳过 1"));
+  }
+
+  #[test]
+  fn upstream_retry_backoff_is_bounded() {
+    assert!(upstream_retry_due(0, 0, 1_000));
+    assert!(!upstream_retry_due(1, 1_000, 5_000));
+    assert!(upstream_retry_due(1, 1_000, 9_000));
+    assert!(!upstream_retry_due(2, 9_000, 20_000));
+    assert!(upstream_retry_due(2, 9_000, 29_000));
+    assert!(!upstream_retry_due(3, 29_000, 999_000));
   }
 }

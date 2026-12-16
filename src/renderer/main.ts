@@ -1113,7 +1113,7 @@ function renderAccountCard(acc: MuseAccountRecord, idx: number): string {
         </div>
       </div>
 
-      ${pageErr ? `<div class="msg-err">${esc(pageErr.message)}</div>` : ""}
+      ${pageErr ? `<div class="msg-err">${esc(sysText(pageErr.message))} <button class="btn sm" data-reload-account="${esc(acc.id)}">${tri("Reload", "Muat ulang", "重新加载")}</button></div>` : ""}
       ${quotaHtml}
 
       <div class="acc-meta-row">
@@ -5187,6 +5187,16 @@ function bindEvents(): void {
 
   document.getElementById("btn-reload-muse")?.addEventListener("click", () => {
     void runAction(() => api.reloadActiveMuse());
+  });
+  document.querySelectorAll<HTMLElement>("[data-reload-account]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const accId = el.dataset.reloadAccount!;
+      void runAction(async () => {
+        if (snapshot?.activeAccountId !== accId) await api.selectAccount(accId);
+        await api.reloadActiveMuse();
+      });
+    });
   });
   document.getElementById("btn-muse-back")?.addEventListener("click", () => {
     void runAction(() => api.navigateActiveMuse("back"));

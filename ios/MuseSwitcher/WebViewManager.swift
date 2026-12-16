@@ -56,6 +56,14 @@ final class WebViewManager: ObservableObject {
     /// (UIFileSharingEnabled), and the banner offers the share sheet so
     /// the file can be moved to iCloud/Files in one tap.
     @Published private(set) var downloadMessage: String?
+    /// Banner text for a plain-text upstream error page (HTTP 5xx from
+    /// muse.ai, e.g. an AsyncSocketException SSL timeout body): the
+    /// document loads, so no navigation failure fires and the raw text
+    /// would sit on a white page unexplained.
+    @Published private(set) var upstreamMessage: String?
+    // Upstream-error reloads per account: (attempts, last attempt date).
+    private var upstreamRetries: [UUID: (attempts: Int, last: Date)] = [:]
+    private var upstreamAccountID: UUID?
     @Published private(set) var downloadedFileURL: URL?
 
     func downloadDidStart(name: String) {
@@ -127,6 +135,52 @@ final class WebViewManager: ObservableObject {
     func dismissDownloadMessage() {
         downloadMessage = nil
         downloadedFileURL = nil
+    }
+
+    func dismissUpstreamMessage() {
+        upstreamMessage = nil
+        upstreamAccountID = nil
+    }
+
+    /// Manual reload from the upstream-error banner. The user asked,
+    /// so the automatic retry budget starts over for this account.
+    func reloadUpstreamAccount() {
+        guard let accountID = upstreamAccountID,
+              let webView = webViews[accountID] else { return }
+        upstreamRetries.removeValue(forKey: accountID)
+        dismissUpstreamMessage()
+        webView.reload()
+    }
+
+    /// Main-frame HTTP 5xx from muse.ai: retry a few times with
+    /// backoff and say so in the banner; the status stays visible
+    /// either way. Attempts reset after a quiet minute so a later
+    /// transient error gets a fresh budget, while the cap keeps a
+    /// hard-down upstream from looping forever.
+    func handleUpstreamHttpError(webView: WKWebView, status: Int) {
+        guard let accountID = webViews.first(where: { $0.value === webView })?.key else { return }
+        upstreamAccountID = accountID
+        let now = Date()
+        let prev = upstreamRetries[accountID]
+        let attempts = (prev == nil || now.timeIntervalSince(prev!.last) > 60) ? 0 : prev!.attempts
+        if attempts >= 3 {
+            upstreamMessage = L(
+                "Muse server error (HTTP \(status)); automatic retries did not help. Reload to try again.",
+                "Server Muse bermasalah (HTTP \(status)); coba otomatis belum berhasil. Muat ulang untuk mencoba lagi.",
+                "Muse 服务器出错（HTTP \(status)），自动重试后仍失败，请重新加载再试。")
+            return
+        }
+        upstreamRetries[accountID] = (attempts: attempts + 1, last: now)
+        upstreamMessage = L(
+            "Muse server error (HTTP \(status)), retrying automatically…",
+            "Server Muse bermasalah (HTTP \(status)), mencoba lagi otomatis…",
+            "Muse 服务器出错（HTTP \(status)），正在自动重试…")
+        let delaySeconds: UInt64 = [3, 8, 20][attempts]
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: delaySeconds * 1_000_000_000)
+            guard let self, self.webViews[accountID] === webView else { return }
+            webView.reload()
+        }
     }
     private var popupOpener: WKWebView?
     private let navigationHandler = WebViewNavigationHandler()
@@ -1015,6 +1069,15 @@ final class WebViewNavigationHandler: NSObject, WKNavigationDelegate, WKUIDelega
     /// policy. The login popup is exempt — nothing there is a file the
     /// user asked to save, and its flow must not be diverted.
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if navigationResponse.isForMainFrame, !isPopup(webView),
+           let http = navigationResponse.response as? HTTPURLResponse,
+           http.statusCode >= 500,
+           Self.isMuseHost(http.url?.host) {
+            let status = http.statusCode
+            Task { @MainActor in
+                WebViewManager.shared.handleUpstreamHttpError(webView: webView, status: status)
+            }
+        }
         let disposition = (navigationResponse.response as? HTTPURLResponse)?
             .value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
         if !navigationResponse.canShowMIMEType || disposition.contains("attachment") {
