@@ -118,6 +118,15 @@ to its authors.
   Indonesia, or Simplified Chinese, follows the system language by default,
   and includes a Help page for the main workflows.
 
+### New in v2.0.0
+
+- **First release of this fork** — Linux finalized end to end, then every
+  feature and fix brought to Windows, Android, macOS, and iOS: team chat
+  with an orchestrator, task board, Kantor 3D office (Linux, Windows,
+  macOS), three interface languages, complete Help, responsive layout,
+  smaller Linux packages, and one centralized release workflow that
+  verifies the complete package set before publishing.
+
 ### New in v1.8.1
 
 - **Auto-approve opens the Review sheet** — tasks waiting behind an
