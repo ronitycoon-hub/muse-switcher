@@ -598,9 +598,9 @@ struct GroupChatRecord: Codable, Equatable {
     // The Tauri store keeps bindings as a "kind:id" -> url map; accept
     // both shapes so a backup from Linux/Windows still imports.
     if let list = try? c.decodeIfPresent([GroupThreadBinding].self, forKey: .threadBindings) {
-      threadBindings = list ?? []
+      threadBindings = list
     } else if let map = try? c.decodeIfPresent([String: String].self, forKey: .threadBindings) {
-      threadBindings = (map ?? [:]).compactMap { key, url in
+      threadBindings = map.compactMap { key, url in
         let parts = key.split(separator: ":", maxSplits: 1)
         guard parts.count == 2 else { return nil }
         return GroupThreadBinding(

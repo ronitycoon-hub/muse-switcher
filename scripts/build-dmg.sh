@@ -4,7 +4,9 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_PATH="${1:-$ROOT_DIR/dist/Muse Switcher.app}"
 VER="${2:-$(node -p "require('$ROOT_DIR/package.json').version")}"
-ARCH="$(uname -m)"
+# The .app is a universal binary, so the DMG name says so instead of
+# whichever arch the build machine happened to be.
+ARCH="universal"
 OUT_DMG="${3:-$ROOT_DIR/dist/release-${VER}/Muse-Switcher-${VER}-macOS-${ARCH}.dmg}"
 VOL_NAME="Muse Switcher"
 
