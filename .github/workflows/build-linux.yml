@@ -85,7 +85,6 @@ jobs:
         run: |
           set -euo pipefail
           ver="$(node -p "require('./package.json').version")"
-          mkdir -p dist-linux
           bundle="windows/src-tauri/target/release/bundle"
           appimage="$(find "$bundle/appimage" -maxdepth 1 -name '*.AppImage' -print -quit)"
           deb="$(find "$bundle/deb" -maxdepth 1 -name '*.deb' -print -quit)"
@@ -93,19 +92,40 @@ jobs:
           test -n "$appimage"
           test -n "$deb"
           test -n "$rpm"
-          cp "$appimage" "dist-linux/Muse-Switcher-$ver-Linux-x64.AppImage"
-          cp "$deb" "dist-linux/Muse-Switcher-$ver-Linux-x64.deb"
-          cp "$rpm" "dist-linux/Muse-Switcher-$ver-Linux-x64.rpm"
-          cd dist-linux
-          sha256sum Muse-Switcher-* > SHA256SUMS-linux.txt
-          ls -lh
+          # One folder per format so each artifact is a single-format
+          # download instead of all three packages in one zip.
+          mkdir -p dist-linux/appimage dist-linux/deb dist-linux/rpm
+          cp "$appimage" "dist-linux/appimage/Muse-Switcher-$ver-Linux-x64.AppImage"
+          cp "$deb" "dist-linux/deb/Muse-Switcher-$ver-Linux-x64.deb"
+          cp "$rpm" "dist-linux/rpm/Muse-Switcher-$ver-Linux-x64.rpm"
+          for fmt in appimage deb rpm; do
+            (cd "dist-linux/$fmt" && sha256sum Muse-Switcher-* > "SHA256SUMS-linux-$fmt.txt")
+          done
+          ls -lh dist-linux/*/*
 
-      - name: Upload Linux packages
+      - name: Upload AppImage package
         uses: actions/upload-artifact@v4
         with:
-          name: muse-switcher-linux-x64
-          path: dist-linux/*
+          name: muse-switcher-linux-appimage-x64
+          path: dist-linux/appimage/*
           if-no-files-found: error
+          compression-level: 9
+
+      - name: Upload deb package
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-switcher-linux-deb-x64
+          path: dist-linux/deb/*
+          if-no-files-found: error
+          compression-level: 9
+
+      - name: Upload rpm package
+        uses: actions/upload-artifact@v4
+        with:
+          name: muse-switcher-linux-rpm-x64
+          path: dist-linux/rpm/*
+          if-no-files-found: error
+          compression-level: 9
 
   arch-package:
     name: Arch Linux package
