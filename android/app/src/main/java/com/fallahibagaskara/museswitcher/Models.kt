@@ -476,7 +476,11 @@ enum class GroupChatStatus(val label: String) {
 enum class GroupWorkflowMode(val raw: String, val label: String) {
     PARALLEL("parallel", "Parallel"),
     REVIEW("review", "Review"),
-    A2A_RELAY("a2a_relay", "A2A relay");
+    A2A_RELAY("a2a_relay", "A2A relay"),
+    // Team chat room (desktop workflowMode "room"): one shared room,
+    // an orchestrator, mention routing, and a task board. A room is a
+    // GroupChatGroup with this mode, exactly like the desktop store.
+    ROOM("room", "Room");
 
     companion object {
         fun of(s: String): GroupWorkflowMode =
@@ -529,7 +533,15 @@ data class GroupChatMessage(
     var error: String? = null,
     var stageLabel: String? = null,
     var hopDepth: Int? = null,
-    var autoRouted: Boolean = false
+    var autoRouted: Boolean = false,
+    // Team room fields (desktop GroupChatMessage). Absent in group
+    // chats written before rooms existed; defaults keep them readable.
+    var replyToId: String? = null,
+    var mentions: MutableList<String> = mutableListOf(),
+    var reactions: MutableList<TeamReaction> = mutableListOf(),
+    var attachments: MutableList<TeamAttachment> = mutableListOf(),
+    var pinned: Boolean = false,
+    var editedAt: Long? = null
 ) {
     fun toJson() = JSONObject().also { o ->
         o.put("id", id); o.put("isUser", isUser)
@@ -542,12 +554,34 @@ data class GroupChatMessage(
         stageLabel?.let { o.put("stageLabel", it) }
         hopDepth?.let { o.put("hopDepth", it) }
         o.put("autoRouted", autoRouted)
+        replyToId?.let { o.put("replyToId", it) }
+        o.put("mentions", JSONArray(mentions))
+        o.put("reactions", JSONArray().also { a -> reactions.forEach { a.put(it.toJson()) } })
+        o.put("attachments", JSONArray().also { a -> attachments.forEach { a.put(it.toJson()) } })
+        o.put("pinned", pinned)
+        editedAt?.let { o.put("editedAt", it) }
     }
     companion object {
         fun fromJson(o: JSONObject): GroupChatMessage {
             val targets = mutableListOf<String>()
             o.optJSONArray("targets")?.let { a ->
                 for (i in 0 until a.length()) targets.add(a.optString(i))
+            }
+            val mentions = mutableListOf<String>()
+            o.optJSONArray("mentions")?.let { a ->
+                for (i in 0 until a.length()) mentions.add(a.optString(i))
+            }
+            val reactions = mutableListOf<TeamReaction>()
+            o.optJSONArray("reactions")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let {
+                    reactions.add(TeamReaction.fromJson(it))
+                }
+            }
+            val attachments = mutableListOf<TeamAttachment>()
+            o.optJSONArray("attachments")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let {
+                    attachments.add(TeamAttachment.fromJson(it))
+                }
             }
             return GroupChatMessage(
                 id = o.optString("id").ifEmpty { newId() },
@@ -562,9 +596,162 @@ data class GroupChatMessage(
                 error = o.optString("error").ifEmpty { null },
                 stageLabel = o.optString("stageLabel").ifEmpty { null },
                 hopDepth = if (o.has("hopDepth")) o.optInt("hopDepth") else null,
-                autoRouted = o.optBoolean("autoRouted")
+                autoRouted = o.optBoolean("autoRouted"),
+                replyToId = o.optString("replyToId").ifEmpty { null },
+                mentions = mentions,
+                reactions = reactions,
+                attachments = attachments,
+                pinned = o.optBoolean("pinned"),
+                editedAt = if (o.has("editedAt")) o.optLong("editedAt") else null
             )
         }
+    }
+}
+
+// ---- Team room models (desktop TeamMemberProfile / TeamTask / ...) ----
+
+/** One team member's room identity: display name, role, color, photo. */
+data class TeamMemberProfile(
+    var accountId: String,
+    var displayName: String = "",
+    var role: String = "",
+    var description: String = "",
+    var colorHex: String = "#2563eb",
+    /** Local photo file name under filesDir/team-avatars, if picked. */
+    var avatarFile: String? = null
+) {
+    fun toJson() = JSONObject().also { o ->
+        o.put("accountId", accountId); o.put("displayName", displayName)
+        o.put("role", role); o.put("description", description)
+        o.put("colorHex", colorHex)
+        avatarFile?.let { o.put("avatarFile", it) }
+    }
+    companion object {
+        fun fromJson(o: JSONObject) = TeamMemberProfile(
+            accountId = o.optString("accountId"),
+            displayName = o.optString("displayName"),
+            role = o.optString("role"),
+            description = o.optString("description"),
+            colorHex = o.optString("colorHex").ifEmpty { "#2563eb" },
+            avatarFile = o.optString("avatarFile").ifEmpty { null }
+        )
+    }
+}
+
+/** actorId null = the user (desktop TeamReaction actor None = "You"). */
+data class TeamReaction(
+    var emoji: String,
+    var actorId: String? = null,
+    var actorName: String = "",
+    var createdAt: Long = System.currentTimeMillis()
+) {
+    fun toJson() = JSONObject().also { o ->
+        o.put("emoji", emoji)
+        actorId?.let { o.put("actorId", it) }
+        o.put("actorName", actorName); o.put("createdAt", createdAt)
+    }
+    companion object {
+        fun fromJson(o: JSONObject) = TeamReaction(
+            emoji = o.optString("emoji"),
+            actorId = o.optString("actorId").ifEmpty { null },
+            actorName = o.optString("actorName"),
+            createdAt = o.optLong("createdAt", 0L)
+        )
+    }
+}
+
+/** A file attached to a team message; bytes live in filesDir. */
+data class TeamAttachment(
+    var id: String = newId(),
+    var name: String = "attachment",
+    var mimeType: String = "application/octet-stream",
+    var sizeBytes: Long = 0,
+    /** File name under filesDir/team-attachments/<groupId>/. */
+    var fileName: String = ""
+) {
+    fun toJson() = JSONObject().also { o ->
+        o.put("id", id); o.put("name", name); o.put("mimeType", mimeType)
+        o.put("sizeBytes", sizeBytes); o.put("fileName", fileName)
+    }
+    companion object {
+        fun fromJson(o: JSONObject) = TeamAttachment(
+            id = o.optString("id").ifEmpty { newId() },
+            name = o.optString("name").ifEmpty { "attachment" },
+            mimeType = o.optString("mimeType")
+                .ifEmpty { "application/octet-stream" },
+            sizeBytes = o.optLong("sizeBytes"),
+            fileName = o.optString("fileName")
+        )
+    }
+}
+
+data class TeamTask(
+    var id: String = newId(),
+    var title: String = "",
+    var description: String = "",
+    var status: String = "backlog",
+    var ownerId: String? = null,
+    var createdById: String? = null,
+    var createdByName: String = "",
+    var priority: String = "normal",
+    var projectTag: String? = null,
+    var createdAt: Long = System.currentTimeMillis(),
+    var updatedAt: Long = System.currentTimeMillis(),
+    var completedAt: Long? = null
+) {
+    fun toJson() = JSONObject().also { o ->
+        o.put("id", id); o.put("title", title); o.put("description", description)
+        o.put("status", status)
+        ownerId?.let { o.put("ownerId", it) }
+        createdById?.let { o.put("createdById", it) }
+        o.put("createdByName", createdByName); o.put("priority", priority)
+        projectTag?.let { o.put("projectTag", it) }
+        o.put("createdAt", createdAt); o.put("updatedAt", updatedAt)
+        completedAt?.let { o.put("completedAt", it) }
+    }
+    companion object {
+        fun fromJson(o: JSONObject) = TeamTask(
+            id = o.optString("id").ifEmpty { newId() },
+            title = o.optString("title"),
+            description = o.optString("description"),
+            status = TeamLogic.cleanStatus(o.optString("status")) ?: "backlog",
+            ownerId = o.optString("ownerId").ifEmpty { null },
+            createdById = o.optString("createdById").ifEmpty { null },
+            createdByName = o.optString("createdByName"),
+            priority = TeamLogic.cleanPriority(o.optString("priority")) ?: "normal",
+            projectTag = o.optString("projectTag").ifEmpty { null },
+            createdAt = o.optLong("createdAt", 0L),
+            updatedAt = o.optLong("updatedAt", 0L),
+            completedAt = if (o.has("completedAt")) o.optLong("completedAt") else null
+        )
+    }
+}
+
+data class TeamTaskActivity(
+    var id: String = newId(),
+    var taskId: String = "",
+    var type: String = "",
+    var actorId: String? = null,
+    var actorName: String = "",
+    var summary: String = "",
+    var createdAt: Long = System.currentTimeMillis()
+) {
+    fun toJson() = JSONObject().also { o ->
+        o.put("id", id); o.put("taskId", taskId); o.put("type", type)
+        actorId?.let { o.put("actorId", it) }
+        o.put("actorName", actorName); o.put("summary", summary)
+        o.put("createdAt", createdAt)
+    }
+    companion object {
+        fun fromJson(o: JSONObject) = TeamTaskActivity(
+            id = o.optString("id").ifEmpty { newId() },
+            taskId = o.optString("taskId"),
+            type = o.optString("type"),
+            actorId = o.optString("actorId").ifEmpty { null },
+            actorName = o.optString("actorName"),
+            summary = o.optString("summary"),
+            createdAt = o.optLong("createdAt", 0L)
+        )
     }
 }
 
@@ -577,8 +764,18 @@ data class GroupChatGroup(
     var workflowMode: GroupWorkflowMode = GroupWorkflowMode.PARALLEL,
     var maxRelayHops: Int = 2,
     var messages: MutableList<GroupChatMessage> = mutableListOf(),
-    var createdAt: Long = System.currentTimeMillis()
+    var createdAt: Long = System.currentTimeMillis(),
+    // Team room only (workflowMode == ROOM).
+    var orchestratorId: String? = null,
+    var profiles: MutableList<TeamMemberProfile> = mutableListOf(),
+    var tasks: MutableList<TeamTask> = mutableListOf(),
+    var taskActivity: MutableList<TeamTaskActivity> = mutableListOf()
 ) {
+    val isTeam: Boolean get() = workflowMode == GroupWorkflowMode.ROOM
+
+    fun profileFor(accountId: String?): TeamMemberProfile? =
+        profiles.firstOrNull { it.accountId == accountId }
+
     fun toJson() = JSONObject().also { o ->
         o.put("id", id); o.put("name", name)
         o.put("members", JSONArray().also { a -> members.forEach { a.put(it.toJson()) } })
@@ -587,6 +784,10 @@ data class GroupChatGroup(
         o.put("workflowMode", workflowMode.raw); o.put("maxRelayHops", maxRelayHops)
         o.put("messages", JSONArray().also { a -> messages.forEach { a.put(it.toJson()) } })
         o.put("createdAt", createdAt)
+        orchestratorId?.let { o.put("orchestratorId", it) }
+        o.put("profiles", JSONArray().also { a -> profiles.forEach { a.put(it.toJson()) } })
+        o.put("tasks", JSONArray().also { a -> tasks.forEach { a.put(it.toJson()) } })
+        o.put("taskActivity", JSONArray().also { a -> taskActivity.forEach { a.put(it.toJson()) } })
     }
     companion object {
         fun fromJson(o: JSONObject): GroupChatGroup {
@@ -595,8 +796,9 @@ data class GroupChatGroup(
                 name = o.optString("name"),
                 sharedContext = o.optString("sharedContext").take(8000),
                 workflowMode = GroupWorkflowMode.of(o.optString("workflowMode")),
-                maxRelayHops = o.optInt("maxRelayHops", 2).coerceIn(1, 3),
-                createdAt = o.optLong("createdAt", 0L)
+                maxRelayHops = o.optInt("maxRelayHops", 2).coerceIn(1, 8),
+                createdAt = o.optLong("createdAt", 0L),
+                orchestratorId = o.optString("orchestratorId").ifEmpty { null }
             )
             o.optJSONArray("members")?.let { a ->
                 for (i in 0 until a.length()) a.optJSONObject(i)?.let { g.members.add(GroupChatMember.fromJson(it)) }
@@ -606,6 +808,15 @@ data class GroupChatGroup(
             }
             o.optJSONArray("messages")?.let { a ->
                 for (i in 0 until a.length()) a.optJSONObject(i)?.let { g.messages.add(GroupChatMessage.fromJson(it)) }
+            }
+            o.optJSONArray("profiles")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { g.profiles.add(TeamMemberProfile.fromJson(it)) }
+            }
+            o.optJSONArray("tasks")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { g.tasks.add(TeamTask.fromJson(it)) }
+            }
+            o.optJSONArray("taskActivity")?.let { a ->
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { g.taskActivity.add(TeamTaskActivity.fromJson(it)) }
             }
             return g
         }
@@ -743,20 +954,24 @@ class AppStore(context: Context) {
     fun addPendingProfileDeletions(ids: List<String>) =
         setPendingProfileDeletions(pendingProfileDeletions() + ids)
 
-    private fun readJson(name: String): JSONObject? = try {
-        val f = File(dir, name)
-        if (f.exists()) JSONObject(f.readText()) else null
-    } catch (e: Exception) { null }
+    /** Team attachment bytes: filesDir/team-attachments/<groupId>/<file>. */
+    fun attachmentFile(groupId: String, attachment: TeamAttachment): File =
+        File(File(File(dir, "team-attachments"), groupId), attachment.fileName)
 
-    private fun writeJson(name: String, o: JSONObject) = writeAtomic(File(dir, name), o.toString())
+    fun attachmentDir(groupId: String): File =
+        File(File(dir, "team-attachments"), groupId).apply { mkdirs() }
 
-    private fun writeAtomic(f: File, text: String) {
-        try {
-            val tmp = File(dir, f.name + ".tmp")
-            tmp.writeText(text)
-            if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
-        } catch (e: Exception) {
-            // A failed save must never crash the UI; the next mutation retries.
-        }
-    }
+    /** Member photo: filesDir/team-avatars/<file>. */
+    fun avatarFile(profile: TeamMemberProfile): File? =
+        profile.avatarFile?.let { File(File(dir, "team-avatars"), it) }
+
+    fun avatarDir(): File = File(dir, "team-avatars").apply { mkdirs() }
+
+    private fun readJson(name: String): JSONObject? = StoreFiles.readJson(dir, name)
+
+    private fun writeJson(name: String, o: JSONObject) =
+        StoreFiles.writeJson(dir, name, o)
+
+    private fun writeAtomic(f: File, text: String) =
+        StoreFiles.writeAtomic(dir, f, text)
 }
