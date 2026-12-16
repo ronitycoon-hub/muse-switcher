@@ -34,8 +34,8 @@ check("manifest: launcher MainActivity, no backup", ".MainActivity" in man and '
 gradle = (ROOT/"app/build.gradle.kts").read_text()
 check("universal APK: no abiFilters / ndk / splits",
       not re.search(r"abiFilters|ndk\s*\{|splits\s*\{", gradle))
-check("version 1.8.0/41, min26 target35",
-      all(s in gradle for s in ('versionName = "1.8.0"',"versionCode = 41","minSdk = 26","targetSdk = 35","compileSdk = 35")))
+check("version 1.8.1/42, min26 target35",
+      all(s in gradle for s in ('versionName = "1.8.1"',"versionCode = 42","minSdk = 26","targetSdk = 35","compileSdk = 35")))
 check("deps only webkit+coroutines", gradle.count("implementation(") == 2)
 
 # ---------- JS syntax ----------

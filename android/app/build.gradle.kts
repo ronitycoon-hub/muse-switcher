@@ -83,4 +83,9 @@ dependencies {
     // engine. Nothing else.
     implementation("androidx.webkit:webkit:1.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // JVM unit tests for the pure team/markdown/store logic. Test-only:
+    // nothing here ships in the APK. org.json is the real implementation
+    // (the android.jar stub throws on the JVM).
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

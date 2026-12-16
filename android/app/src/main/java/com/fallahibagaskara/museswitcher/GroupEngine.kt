@@ -63,7 +63,10 @@ class GroupEngine(
     private val lastAssignedAt = mutableMapOf<String, Long>()
     private val knowledgeSynced = mutableMapOf<String, String>()
 
-    private data class Member(val account: MuseAccount, val role: String?)
+    private data class Member(
+        val account: MuseAccount, val role: String?,
+        val displayName: String = account.name
+    )
     private data class JobSpec(val accountId: String, val messageId: String, val autoRouted: Boolean)
     private data class Success(val accountId: String, val name: String, val reply: String)
     private sealed class Outcome {
@@ -149,6 +152,7 @@ class GroupEngine(
     fun retry(groupId: String, messageId: String): String? {
         if (isRunning) return "Another group chat round is still running. Wait for it to finish, or cancel it first."
         val group = store.group(groupId) ?: return "That message no longer exists."
+        if (group.isTeam) return retryTeam(groupId, messageId)
         val index = group.messages.indexOfFirst { it.id == messageId }
         if (index < 0) return "That message no longer exists."
         val message = group.messages[index]
@@ -166,6 +170,180 @@ class GroupEngine(
         val job = JobSpec(account.id, messageId, message.autoRouted)
         launch(groupId, setOf(messageId)) { id -> runJob(id, groupId, job, question, null, null) }
         return null
+    }
+
+    // ---- Team room (desktop send_team_message / run_team_queue) ----
+
+    /**
+     * One room message: @all wakes everyone, @mentions wake those
+     * members, otherwise the orchestrator replies and can delegate by
+     * mentioning teammates (queue, max 8 turns, 3 per member).
+     */
+    fun sendTeam(
+        groupId: String, text: String, replyToId: String?,
+        attachments: List<TeamAttachment>
+    ): String? {
+        if (isRunning) return "Another round is still running. Wait for it to finish, or cancel it first."
+        if (text.trim().isEmpty() && attachments.isEmpty()) {
+            return "Write a message or attach a file first."
+        }
+        val group = store.group(groupId) ?: return "This team no longer exists."
+        val eligible = eligibleMembers(group)
+        if (eligible.isEmpty()) return "No team member is available right now."
+        val members = eligible.map { it.account.id to it.displayName }
+        val targetIds = TeamLogic.routeTargets(text, members, group.orchestratorId)
+        val now = System.currentTimeMillis()
+        val trigger = GroupChatMessage(
+            isUser = true, senderName = "You", content = text.trim(),
+            date = now, status = GroupChatStatus.DONE,
+            targets = targetIds.toMutableList(),
+            replyToId = replyToId,
+            mentions = targetIds.toMutableList(),
+            attachments = attachments.toMutableList()
+        )
+        group.messages.add(trigger)
+        val jobs = mutableListOf<JobSpec>()
+        for (id in targetIds) {
+            val member = eligible.first { it.account.id == id }
+            val m = GroupChatMessage(
+                accountId = id, senderName = member.displayName,
+                colorHex = group.profileFor(id)?.colorHex ?: member.account.colorHex,
+                date = now + jobs.size + 1, status = GroupChatStatus.QUEUED,
+                hopDepth = 0, replyToId = trigger.id
+            )
+            group.messages.add(m)
+            jobs.add(JobSpec(id, m.id, false))
+        }
+        store.saveGroups()
+        launch(groupId, jobs.map { it.messageId }.toSet()) { batch ->
+            runTeamQueue(batch, groupId, trigger.id, jobs, attachments)
+        }
+        return null
+    }
+
+    fun retryTeam(groupId: String, messageId: String): String? {
+        if (isRunning) return "Another round is still running. Wait for it to finish, or cancel it first."
+        val group = store.group(groupId) ?: return "That message no longer exists."
+        val message = group.messages.firstOrNull { it.id == messageId }
+            ?: return "That message no longer exists."
+        if (message.isUser || message.status !in listOf(
+                GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN,
+                GroupChatStatus.TIMED_OUT)
+        ) return "Only a failed reply can be retried."
+        val accountId = message.accountId
+            ?: return "That reply has no sender."
+        if (store.account(accountId) == null) {
+            return "That team member is not available."
+        }
+        val trigger = group.messages.firstOrNull { it.id == message.replyToId }
+            ?: group.messages.lastOrNull { it.isUser }
+            ?: return "Original message not found."
+        message.status = GroupChatStatus.QUEUED
+        message.content = ""; message.error = null
+        store.saveGroups()
+        val job = JobSpec(accountId, messageId, false)
+        launch(groupId, setOf(messageId)) { batch ->
+            runTeamQueue(batch, groupId, trigger.id, listOf(job), trigger.attachments)
+        }
+        return null
+    }
+
+    private suspend fun runTeamQueue(
+        id: String, groupId: String, triggerId: String,
+        initialJobs: List<JobSpec>, attachments: List<TeamAttachment>
+    ) {
+        val queue = ArrayDeque(initialJobs.map { it to 0 })
+        var turns = 0
+        val turnsByMember = mutableMapOf<String, Int>()
+        while (queue.isNotEmpty()) {
+            if (!alive(id)) return
+            val (job, hopDepth) = queue.removeFirst()
+            if (turns >= 8) {
+                updateMessage(id, groupId, job.messageId, true) {
+                    it.status = GroupChatStatus.FAILED
+                    it.error = "Team turn limit reached for this message"
+                }
+                continue
+            }
+            val memberTurns = (turnsByMember[job.accountId] ?: 0) + 1
+            if (memberTurns > 3) {
+                updateMessage(id, groupId, job.messageId, true) {
+                    it.status = GroupChatStatus.FAILED
+                    it.error = "This teammate already took three turns for this message"
+                }
+                continue
+            }
+            turnsByMember[job.accountId] = memberTurns
+            turns++
+
+            val group = store.group(groupId) ?: return
+            val eligible = eligibleMembers(group)
+            val member = eligible.firstOrNull { it.account.id == job.accountId }
+            if (member == null) {
+                updateMessage(id, groupId, job.messageId, true) {
+                    it.status = GroupChatStatus.FAILED
+                    it.error = "That team member is not available."
+                }
+                continue
+            }
+            val members = eligible.map { it.account.id to it.displayName }
+            val prompt = TeamLogic.buildTeamPrompt(
+                group, job.accountId, members, triggerId) +
+                "\n[turn:${newId().take(8)}]"
+            val outcome = runSingleTurn(
+                id, groupId, job.accountId, job.messageId, prompt, null, hopDepth,
+                promptOverride = prompt,
+                attachments = if (hopDepth == 0) attachments else emptyList()
+            )
+            val success = (outcome as? Outcome.Ok)?.success ?: continue
+            if (!alive(id)) return
+
+            val parsed = TeamLogic.parseTeamReply(success.reply)
+            val visible = parsed.visible.ifEmpty { "Done." }
+            val mentionedIds = mutableListOf<String>()
+            store.group(groupId)?.let { team ->
+                val now = System.currentTimeMillis()
+                team.messages.firstOrNull { it.id == job.messageId }?.let {
+                    it.content = visible
+                    it.status = GroupChatStatus.DONE
+                    it.error = null
+                }
+                TeamLogic.applyTeamActions(
+                    team, members, job.accountId, member.displayName,
+                    parsed.actions, now)
+                TeamLogic.applyTeamReactions(
+                    team, job.accountId, member.displayName, parsed.reactions, now)
+                val mentions = TeamLogic.parseTeamMentions(visible, members)
+                val next = if (mentions.mentionAll) {
+                    members.map { it.first }.filter { it != job.accountId }
+                } else {
+                    mentions.memberIds.filter { it != job.accountId }
+                }
+                mentionedIds.addAll(next)
+                team.messages.firstOrNull { it.id == job.messageId }?.let {
+                    it.mentions = next.toMutableList()
+                }
+                store.saveGroups()
+                onUpdate()
+            }
+            if (hopDepth >= 8) continue
+            for (nextId in mentionedIds) {
+                if (!alive(id)) return
+                val nextMember = eligible.firstOrNull { it.account.id == nextId }
+                    ?: continue
+                val m = GroupChatMessage(
+                    accountId = nextId, senderName = nextMember.displayName,
+                    colorHex = store.group(groupId)?.profileFor(nextId)?.colorHex
+                        ?: nextMember.account.colorHex,
+                    status = GroupChatStatus.QUEUED, hopDepth = hopDepth + 1,
+                    replyToId = job.messageId
+                )
+                batchMessageIds.add(m.id)
+                store.group(groupId)?.messages?.add(m)
+                store.saveGroups(); onUpdate()
+                queue.addLast(JobSpec(nextId, m.id, false) to hopDepth + 1)
+            }
+        }
     }
 
     fun cancel() {
@@ -452,7 +630,9 @@ class GroupEngine(
 
     private suspend fun runSingleTurn(
         id: String, groupId: String, accountId: String, messageId: String,
-        rawText: String, stageInstruction: String?, a2aHop: Int?
+        rawText: String, stageInstruction: String?, a2aHop: Int?,
+        promptOverride: String? = null,
+        attachments: List<TeamAttachment> = emptyList()
     ): Outcome {
         if (!acquirePermit(id, accountId)) return Outcome.Cancelled
         updateMessage(id, groupId, messageId, true) {
@@ -461,7 +641,7 @@ class GroupEngine(
         var view: WebView? = null
         var wasCold = false
         val outcome = try {
-            performTurn(id, groupId, accountId, messageId, rawText, stageInstruction, a2aHop) { v, cold ->
+            performTurn(id, groupId, accountId, messageId, rawText, stageInstruction, a2aHop, promptOverride, attachments) { v, cold ->
                 view = v; wasCold = cold
             }
         } finally {
@@ -498,6 +678,8 @@ class GroupEngine(
     private suspend fun performTurn(
         id: String, groupId: String, accountId: String, messageId: String,
         rawText: String, stageInstruction: String?, a2aHop: Int?,
+        promptOverride: String? = null,
+        attachments: List<TeamAttachment> = emptyList(),
         onView: (WebView, Boolean) -> Unit
     ): Outcome {
         fun fail(status: GroupChatStatus, message: String): Outcome {
@@ -531,7 +713,7 @@ class GroupEngine(
                 a2aInstruction = GroupLogic.a2aRules(account.name, peers, group.maxRelayHops - a2aHop)
             }
         }
-        val prompt = GroupLogic.buildPrompt(
+        val prompt = promptOverride ?: GroupLogic.buildPrompt(
             question = GroupLogic.stripRoutingMentions(rawText, eligible.map { it.account.name }),
             role = role, sharedContext = group.sharedContext, skills = group.skills,
             includeKnowledge = knowledgeSynced[syncKey] != fingerprint,
@@ -561,6 +743,14 @@ class GroupEngine(
         }
         if (!alive(id)) return Outcome.Cancelled
 
+        if (attachments.isNotEmpty()) {
+            val attachError = attachFiles(groupId, view, attachments)
+            if (attachError != null) {
+                return fail(GroupChatStatus.FAILED, attachError)
+            }
+            delay(900)
+            if (!alive(id)) return Outcome.Cancelled
+        }
         updateMessage(id, groupId, messageId, true) { it.status = GroupChatStatus.SENDING }
         val jobId = "job_" + UUID.randomUUID().toString().take(8)
         pageJobs[jobId] = view to jobId
@@ -583,6 +773,14 @@ class GroupEngine(
                         "This account has an unsent draft in its chat box, so nothing was sent — sending would have replaced it. Open the account, send or clear the draft, then try again.")
                 }
                 progressByMessage.remove(messageId)
+                if (attachments.isNotEmpty()) {
+                    val attachError = attachFiles(groupId, view, attachments)
+                    if (attachError != null) {
+                        return fail(GroupChatStatus.FAILED, attachError)
+                    }
+                    delay(900)
+                    if (!alive(id)) return Outcome.Cancelled
+                }
                 updateMessage(id, groupId, messageId, true) { it.status = GroupChatStatus.SENDING }
             }
             outcome = attemptSend(id, view, sendJs, jobId, 24)
@@ -606,6 +804,31 @@ class GroupEngine(
             it.status = GroupChatStatus.WAITING; it.error = null
         }
         return poll(id, groupId, accountId, account.name, messageId, view, jobId)
+    }
+
+    /** Desktop build_attach_files_js: file input, else paste, else drop. */
+    private suspend fun attachFiles(
+        groupId: String, view: WebView, attachments: List<TeamAttachment>
+    ): String? {
+        val payload = org.json.JSONArray()
+        for (attachment in attachments) {
+            val file = store.attachmentFile(groupId, attachment)
+            if (!file.exists()) {
+                return "Attachment could not be read: ${attachment.name}"
+            }
+            val bytes = try { file.readBytes() } catch (e: Exception) {
+                return "Attachment could not be read: ${attachment.name}"
+            }
+            payload.put(org.json.JSONObject()
+                .put("name", attachment.name)
+                .put("mimeType", attachment.mimeType)
+                .put("dataBase64", android.util.Base64.encodeToString(
+                    bytes, android.util.Base64.NO_WRAP)))
+        }
+        val result = view.evalJson(webViews.scripts.attachFiles(payload.toString()))
+        return if (result?.optBoolean("ok") == true) null
+        else result?.optString("error")?.trim()?.ifEmpty { null }
+            ?: "The Muse composer did not accept the attachments"
     }
 
     private suspend fun attemptSend(
@@ -661,7 +884,8 @@ class GroupEngine(
             }
             if (!alive(id)) return Outcome.Cancelled
             silent = 0
-            val text = result.optString("text").trim()
+            val markdown = result.optString("markdown").trim()
+            val text = markdown.ifEmpty { result.optString("text").trim() }
             when (result.optString("state").ifEmpty { "streaming" }) {
                 "streaming" -> {
                     if (result.optBoolean("transient")) {
@@ -776,7 +1000,14 @@ class GroupEngine(
         val out = mutableListOf<Member>()
         for (member in group.members) {
             if (!seen.add(member.accountId)) continue
-            store.account(member.accountId)?.let { out.add(Member(it, member.role)) }
+            store.account(member.accountId)?.let { account ->
+                val profile = if (group.isTeam) group.profileFor(member.accountId) else null
+                out.add(Member(
+                    account,
+                    profile?.role?.ifEmpty { null } ?: member.role,
+                    profile?.displayName?.trim()?.ifEmpty { null } ?: account.name
+                ))
+            }
         }
         return out
     }

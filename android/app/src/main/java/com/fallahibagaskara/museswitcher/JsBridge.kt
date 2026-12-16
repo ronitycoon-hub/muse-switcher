@@ -78,9 +78,14 @@ class Scripts(private val context: Context) {
     val raf: String = asset("raf.js")
     val netHook: String = asset("nethook.js")
     val wake: String = asset("wake.js")
+    private val attachTemplate: String = asset("attach-files.js")
     private val sendTemplate: String = asset("group-send.js")
     private val pollTemplate: String = asset("group-poll.js")
     val adapterJson: String = asset("adapter.json").trim()
+
+    /** Desktop build_attach_files_js, files as a JSON array string. */
+    fun attachFiles(filesJson: String): String = attachTemplate
+        .replace("__MUSE_FILES_JSON__", filesJson)
 
     fun groupSend(jobId: String, promptText: String): String = sendTemplate
         .replace("__MUSE_ADAPTER_JSON__", adapterJson)
