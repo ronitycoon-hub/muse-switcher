@@ -2907,7 +2907,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, WK
       }
       if let mBase = p["mobileBaseUrl"] as? String {
         let trimmed = mBase.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.settings.relay.mobileBaseUrl = trimmed.isEmpty ? "https://fallahibagaskara.github.io/muse-switcher/mobile/" : trimmed
+        store.settings.relay.mobileBaseUrl = trimmed.isEmpty ? "https://wisnurafi.github.io/muse-switcher/mobile/" : trimmed
       }
       relayService?.applyConfig(store.settings.relay)
       notice = store.settings.relay.enabled ? "Phone Link (Muse Relay) enabled" : "Phone Link disabled"

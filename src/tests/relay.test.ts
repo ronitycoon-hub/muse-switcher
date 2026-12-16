@@ -19,7 +19,7 @@ test("Relay pairing URL parser handles LAN, Tailscale, and remote E2EE URLs", ()
   });
 
   const remote = parsePairingInput(
-    "https://fallahibagaskara.github.io/muse-switcher/mobile/#relay=wss%3A%2F%2Frelay.example.workers.dev&room=aabbccddeeff001122334455&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "https://wisnurafi.github.io/muse-switcher/mobile/#relay=wss%3A%2F%2Frelay.example.workers.dev&room=aabbccddeeff001122334455&key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   );
   assert.deepEqual(remote, {
     mode: "relay",

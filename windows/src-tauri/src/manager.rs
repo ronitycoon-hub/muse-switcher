@@ -2188,7 +2188,7 @@ impl AppManager {
           if let Some(m) = arg0.get("mobileBaseUrl").and_then(|v| v.as_str()) {
             let trimmed = m.trim();
             st.store.settings.relay.mobile_base_url = if trimmed.is_empty() {
-              "https://fallahibagaskara.github.io/muse-switcher/mobile/".into()
+              "https://wisnurafi.github.io/muse-switcher/mobile/".into()
             } else {
               trimmed.to_string()
             };
