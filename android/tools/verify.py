@@ -360,7 +360,7 @@ for host, want in [("gate.example.com",True),("203.0.113.10",True),("999.1.1.1",
 # ---------- update check (GitHub Releases, once a day, silent) ----------
 update_kt = (ROOT/"app/src/main/java/com/fallahibagaskara/museswitcher/UpdateCheck.kt").read_text()
 check("update: public releases API, no token/cookies, direct connection",
-      "https://api.github.com/repos/fallahibagaskara/muse-switcher/releases/latest" in update_kt
+      "https://api.github.com/repos/wisnurafi/muse-switcher/releases/latest" in update_kt
       and '"Authorization"' not in update_kt and '"Cookie"' not in update_kt
       and "openConnection() as HttpURLConnection" in update_kt
       and "ProxyController.getInstance" not in update_kt)
@@ -431,7 +431,7 @@ for cand, cur, want in [
 ]:
     check(f"update is_newer {cand!r} vs {cur!r} -> {want}", is_newer(cand, cur) == want)
 
-APK_PREFIX = "https://github.com/fallahibagaskara/muse-switcher/releases/download/"
+APK_PREFIX = "https://github.com/wisnurafi/muse-switcher/releases/download/"
 def pick_apk(assets, version):
     best, best_score = None, -1
     for a in assets or []:

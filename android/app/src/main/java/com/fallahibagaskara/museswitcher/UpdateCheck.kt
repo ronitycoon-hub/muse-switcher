@@ -68,13 +68,13 @@ object UpdateCheck {
     const val APK_MIME = "application/vnd.android.package-archive"
 
     private const val API_URL =
-        "https://api.github.com/repos/fallahibagaskara/muse-switcher/releases/latest"
+        "https://api.github.com/repos/wisnurafi/muse-switcher/releases/latest"
     private const val RELEASES_URL =
-        "https://github.com/fallahibagaskara/muse-switcher/releases/latest"
+        "https://github.com/wisnurafi/muse-switcher/releases/latest"
     private const val RELEASE_URL_PREFIX =
-        "https://github.com/fallahibagaskara/muse-switcher/releases/"
+        "https://github.com/wisnurafi/muse-switcher/releases/"
     private const val APK_URL_PREFIX =
-        "https://github.com/fallahibagaskara/muse-switcher/releases/download/"
+        "https://github.com/wisnurafi/muse-switcher/releases/download/"
 
     private const val PREFS = "update_check"
     private const val KEY_LAST_CHECK = "last_check_ms"

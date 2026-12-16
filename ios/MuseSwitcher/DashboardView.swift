@@ -1917,7 +1917,7 @@ final class UpdateChecker: ObservableObject {
             defaults.set(Date(), forKey: Keys.lastCheckAt)
         }
 
-        guard let apiURL = URL(string: "https://api.github.com/repos/fallahibagaskara/muse-switcher/releases/latest") else {
+        guard let apiURL = URL(string: "https://api.github.com/repos/wisnurafi/muse-switcher/releases/latest") else {
             reportManualFailure(manual: manual)
             return
         }

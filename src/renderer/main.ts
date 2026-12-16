@@ -3102,7 +3102,7 @@ function renderModal(): string {
                 </div>
                 <div class="hint-text">
                   Free self-hosted (100,000 free requests per day — paste https:// or wss:// directly):
-                  <a href="#" data-open-url="https://github.com/fallahibagaskara/muse-switcher/tree/main/relay-worker">See the 1-minute deploy guide</a>
+                  <a href="#" data-open-url="https://github.com/wisnurafi/muse-switcher/tree/main/relay-worker">See the 1-minute deploy guide</a>
                 </div>
               </div>
 
