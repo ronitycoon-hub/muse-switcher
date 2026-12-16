@@ -279,7 +279,7 @@ pub struct GroupChatRecord {
   pub workflow_mode: String,
   #[serde(default = "default_hops")]
   pub max_relay_hops: i32,
-  #[serde(default)]
+  #[serde(default, deserialize_with = "deserialize_thread_bindings")]
   pub thread_bindings: HashMap<String, String>,
   #[serde(default)]
   pub orchestrator: Option<MemberKey>,
@@ -289,6 +289,48 @@ pub struct GroupChatRecord {
   pub tasks: Vec<TeamTask>,
   #[serde(default)]
   pub task_activity: Vec<TeamTaskActivity>,
+}
+
+/// The Tauri store writes bindings as a "kind:id" -> url map; the
+/// macOS app writes an array of {member, threadUrl, updatedAtMs}.
+/// Accept both so a macOS backup/store imports here; serialization
+/// stays the map (updatedAtMs is not kept, matching the map shape
+/// macOS already decodes).
+fn deserialize_thread_bindings<'de, D>(
+  deserializer: D,
+) -> Result<HashMap<String, String>, D::Error>
+where
+  D: serde::Deserializer<'de>,
+{
+  #[derive(Deserialize)]
+  #[serde(rename_all = "camelCase")]
+  struct Binding {
+    member: MemberKey,
+    thread_url: String,
+  }
+  #[derive(Deserialize)]
+  #[serde(untagged)]
+  enum Repr {
+    Map(HashMap<String, String>),
+    List(Vec<Binding>),
+  }
+  Ok(match Option::<Repr>::deserialize(deserializer)? {
+    None => HashMap::new(),
+    Some(Repr::Map(map)) => map
+      .into_iter()
+      .filter(|(k, url)| {
+        let mut parts = k.splitn(2, ':');
+        matches!((parts.next(), parts.next()), (Some(kind), Some(id))
+          if !kind.is_empty() && !id.is_empty())
+          && !url.is_empty()
+      })
+      .collect(),
+    Some(Repr::List(list)) => list
+      .into_iter()
+      .filter(|b| !b.member.kind.is_empty() && !b.member.id.is_empty() && !b.thread_url.is_empty())
+      .map(|b| (b.member.key_id(), b.thread_url))
+      .collect(),
+  })
 }
 
 fn default_parallel() -> String {
@@ -1268,5 +1310,74 @@ pub fn save_store_atomic(store: &MuseStoreFile, path: &Path) {
       let _ = fs::copy(&tmp, path);
       let _ = fs::remove_file(&tmp);
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::GroupChatRecord;
+
+  fn group_with_bindings(bindings_json: &str) -> GroupChatRecord {
+    let raw = format!(
+      r#"{{"id":"g1","name":"Team","members":[],"createdAtMs":1,"messages":[],
+          "sharedContext":"","sharedSkills":[],"memberRoles":[],
+          "workflowMode":"room","maxRelayHops":8,
+          "threadBindings":{bindings_json}}}"#
+    );
+    serde_json::from_str(&raw).unwrap()
+  }
+
+  #[test]
+  fn thread_bindings_map_shape_still_reads() {
+    let g = group_with_bindings(r#"{"muse:a":"https://muse.ai/chat/1"}"#);
+    assert_eq!(
+      g.thread_bindings.get("muse:a").map(String::as_str),
+      Some("https://muse.ai/chat/1")
+    );
+  }
+
+  #[test]
+  fn thread_bindings_macos_array_shape_reads() {
+    // Shape macOS GroupChatRecord writes (GroupThreadBinding array).
+    let g = group_with_bindings(
+      r#"[{"member":{"kind":"muse","id":"a"},
+           "threadUrl":"https://muse.ai/chat/1","updatedAtMs":1700000000000},
+          {"member":{"kind":"external","id":"b:c"},
+           "threadUrl":"https://muse.ai/chat/2","updatedAtMs":1700000001000}]"#,
+    );
+    assert_eq!(g.thread_bindings.len(), 2);
+    assert_eq!(
+      g.thread_bindings.get("muse:a").map(String::as_str),
+      Some("https://muse.ai/chat/1")
+    );
+    assert_eq!(
+      g.thread_bindings.get("external:b:c").map(String::as_str),
+      Some("https://muse.ai/chat/2")
+    );
+  }
+
+  #[test]
+  fn thread_bindings_round_trip_serializes_as_map() {
+    let g = group_with_bindings(
+      r#"[{"member":{"kind":"muse","id":"a"},
+           "threadUrl":"https://muse.ai/chat/1","updatedAtMs":1}]"#,
+    );
+    let encoded = serde_json::to_value(&g).unwrap();
+    assert_eq!(
+      encoded["threadBindings"],
+      serde_json::json!({"muse:a": "https://muse.ai/chat/1"})
+    );
+    let again: GroupChatRecord = serde_json::from_value(encoded).unwrap();
+    assert_eq!(again.thread_bindings, g.thread_bindings);
+  }
+
+  #[test]
+  fn thread_bindings_missing_or_empty_is_empty_map() {
+    let raw = r#"{"id":"g1","name":"Team","createdAtMs":1}"#;
+    let g: GroupChatRecord = serde_json::from_str(raw).unwrap();
+    assert!(g.thread_bindings.is_empty());
+    assert!(group_with_bindings("[]").thread_bindings.is_empty());
+    assert!(group_with_bindings("{}").thread_bindings.is_empty());
+    assert!(group_with_bindings("null").thread_bindings.is_empty());
   }
 }

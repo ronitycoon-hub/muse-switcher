@@ -3557,17 +3557,52 @@ impl AppManager {
 
       "importLegacyChromeExport" => {
         if let Some(path) = rfd::FileDialog::new().add_filter("JSON", &["json"]).pick_file() {
-          let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+          let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
+          if meta.len() > PLAIN_BACKUP_MAX_BYTES as u64 {
+            return Err("Legacy backup file is too large".into());
+          }
+          let raw = fs::read(&path).map_err(|e| e.to_string())?;
           let accounts = parse_legacy_chrome_export(&raw)?;
-          let count = accounts.len();
+          // Same duplicate guard as the plain backup import, so
+          // re-importing the same file does not clone accounts.
+          let mut added: Vec<(String, Vec<CookieSpec>)> = Vec::new();
+          let mut skipped = 0usize;
+          let lang;
           {
             let mut st = self.inner.lock().await;
+            lang = st.store.settings.ui_language.clone();
+            let mut known_aliases: HashSet<String> = st
+              .store
+              .accounts
+              .iter()
+              .map(|a| a.alias.trim().to_lowercase())
+              .collect();
+            let mut known_emails: HashSet<String> = st
+              .store
+              .accounts
+              .iter()
+              .filter_map(|a| a.email.as_ref().map(|e| e.trim().to_lowercase()))
+              .collect();
             for item in accounts {
+              let email = extract_email_hint_from_cookies(&item.cookies);
+              let alias_key = item.alias.trim().to_lowercase();
+              let email_key = email.as_ref().map(|e| e.trim().to_lowercase());
+              let duplicate = known_aliases.contains(&alias_key)
+                || email_key.as_ref().is_some_and(|e| known_emails.contains(e));
+              if duplicate {
+                skipped += 1;
+                continue;
+              }
+              known_aliases.insert(alias_key);
+              if let Some(e) = &email_key {
+                known_emails.insert(e.clone());
+              }
               let (exp, sess) = summarize_cookie_expiry(&item.cookies);
+              let id = uuid::Uuid::new_v4().to_string();
               st.store.accounts.push(MuseAccountRecord {
-                id: uuid::Uuid::new_v4().to_string(),
+                id: id.clone(),
                 alias: item.alias,
-                email: extract_email_hint_from_cookies(&item.cookies),
+                email,
                 display_name: None,
                 note: item.note,
                 created_at_ms: item.saved_at,
@@ -3578,7 +3613,11 @@ impl AppManager {
                 quota_text: None,
                 quota_percent: None,
                 quota_detail: None,
-                auth_state: if item.cookies.is_empty() { "unknown".into() } else { "authenticated".into() },
+                auth_state: if item.cookies.is_empty() {
+                  "unknown".into()
+                } else {
+                  "authenticated".into()
+                },
                 cookie_expires_at_ms: exp,
                 cookie_session_only: sess,
                 last_synced_at_ms: None,
@@ -3588,14 +3627,40 @@ impl AppManager {
                 auto_approve: false,
                 auto_approve_mode: "off".into(),
               });
+              added.push((id, item.cookies));
             }
             if st.active_account_id.is_none() {
               st.active_account_id = st.store.accounts.first().map(|a| a.id.clone());
+              st.store.last_active_account_id = st.active_account_id.clone();
             }
-            st.notice = Some(format!("已导入 {count} 个旧版账号"));
+          }
+          // Cookies land in each account's native store (httpOnly
+          // included), never in the store file or a log line.
+          let added_count = added.len();
+          let mut cookie_count = 0usize;
+          let mut unwritten: Vec<String> = Vec::new();
+          for (id, cookies) in &added {
+            if cookies.is_empty() {
+              continue;
+            }
+            let written = self.write_account_cookies(app, id, cookies).await;
+            cookie_count += written;
+            if written == 0 {
+              unwritten.push(id.clone());
+            }
+          }
+          {
+            let mut st = self.inner.lock().await;
+            // Do not claim a signed-in account whose cookies never landed.
+            for acc in st.store.accounts.iter_mut() {
+              if unwritten.contains(&acc.id) {
+                acc.auth_state = "unknown".into();
+              }
+            }
+            st.notice = Some(legacy_import_notice(&lang, added_count, cookie_count, skipped));
           }
           let snap = self.persist_and_emit(app).await;
-          return Ok(json!({ "snapshot": snap, "imported": count }));
+          return Ok(json!({ "snapshot": snap, "imported": added_count }));
         }
         let snap = self.emit_snapshot(app).await;
         Ok(json!({ "snapshot": snap, "imported": 0 }))
@@ -5911,4 +5976,40 @@ fn write_private_file(path: &std::path::Path, body: &[u8]) -> std::io::Result<()
     let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
   }
   file.write_all(body)
+}
+
+fn legacy_import_notice(lang: &str, added: usize, cookies: usize, skipped: usize) -> String {
+  match (lang, skipped) {
+    ("zh-CN", 0) => format!("已从旧版 Chrome 扩展迁移 {added} 个账号（{cookies} 条 Cookie）"),
+    ("zh-CN", _) => {
+      format!("已从旧版 Chrome 扩展迁移 {added} 个账号（{cookies} 条 Cookie），跳过 {skipped} 个重复账号")
+    }
+    ("id-ID", 0) => {
+      format!("Memindahkan {added} akun dari ekstensi Chrome lama ({cookies} cookie)")
+    }
+    ("id-ID", _) => format!(
+      "Memindahkan {added} akun dari ekstensi Chrome lama ({cookies} cookie), melewati {skipped} duplikat"
+    ),
+    (_, 0) => {
+      format!("Migrated {added} account(s) from the legacy Chrome extension ({cookies} cookies)")
+    }
+    _ => format!(
+      "Migrated {added} account(s) from the legacy Chrome extension ({cookies} cookies), skipped {skipped} duplicate(s)"
+    ),
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::legacy_import_notice;
+
+  #[test]
+  fn legacy_notice_covers_three_languages() {
+    assert!(legacy_import_notice("en-US", 2, 5, 0).contains("Migrated 2"));
+    assert!(legacy_import_notice("", 2, 5, 1).contains("skipped 1"));
+    assert!(legacy_import_notice("id-ID", 2, 5, 0).contains("Memindahkan 2"));
+    assert!(legacy_import_notice("id-ID", 2, 5, 1).contains("melewati 1"));
+    assert!(legacy_import_notice("zh-CN", 2, 5, 0).contains("迁移 2"));
+    assert!(legacy_import_notice("zh-CN", 2, 5, 1).contains("跳过 1"));
+  }
 }
