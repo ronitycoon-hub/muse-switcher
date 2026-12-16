@@ -35,3 +35,11 @@ arboard = "3"
 open = "5"
 rfd = "0.15"
 dirs = "5"
+
+# Smaller release binaries on every desktop platform. Panic stays
+# unwind on purpose: abort would take the whole app down with a task.
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"
