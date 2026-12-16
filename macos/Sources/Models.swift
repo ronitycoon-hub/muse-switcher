@@ -286,6 +286,176 @@ struct GroupMemberRole: Codable, Equatable {
   var role: String
 }
 
+struct TeamMemberProfile: Codable, Equatable {
+  var member: MemberKey
+  var displayName: String
+  var role: String
+  var description: String
+  var color: String
+
+  init(member: MemberKey, displayName: String = "", role: String = "", description: String = "", color: String = "") {
+    self.member = member
+    self.displayName = displayName
+    self.role = role
+    self.description = description
+    self.color = color
+  }
+
+  enum CodingKeys: String, CodingKey { case member, displayName, role, description, color }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    member = try c.decode(MemberKey.self, forKey: .member)
+    displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? ""
+    role = try c.decodeIfPresent(String.self, forKey: .role) ?? ""
+    description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+    color = try c.decodeIfPresent(String.self, forKey: .color) ?? ""
+  }
+}
+
+struct TeamReaction: Codable, Equatable {
+  var emoji: String
+  var actor: MemberKey?
+  var actorName: String
+  var createdAtMs: Int64
+
+  init(emoji: String, actor: MemberKey?, actorName: String = "", createdAtMs: Int64 = nowMs()) {
+    self.emoji = emoji
+    self.actor = actor
+    self.actorName = actorName
+    self.createdAtMs = createdAtMs
+  }
+
+  enum CodingKeys: String, CodingKey { case emoji, actor, actorName, createdAtMs }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    emoji = try c.decode(String.self, forKey: .emoji)
+    actor = try c.decodeIfPresent(MemberKey.self, forKey: .actor)
+    actorName = try c.decodeIfPresent(String.self, forKey: .actorName) ?? ""
+    createdAtMs = try c.decodeIfPresent(Int64.self, forKey: .createdAtMs) ?? nowMs()
+  }
+}
+
+struct TeamAttachment: Codable, Equatable {
+  var id: String
+  var name: String
+  var mimeType: String
+  var sizeBytes: Int64
+  var path: String
+  var previewDataUrl: String?
+
+  init(id: String, name: String, mimeType: String = "", sizeBytes: Int64 = 0, path: String = "", previewDataUrl: String? = nil) {
+    self.id = id
+    self.name = name
+    self.mimeType = mimeType
+    self.sizeBytes = sizeBytes
+    self.path = path
+    self.previewDataUrl = previewDataUrl
+  }
+
+  enum CodingKeys: String, CodingKey { case id, name, mimeType, sizeBytes, path, previewDataUrl }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    mimeType = try c.decodeIfPresent(String.self, forKey: .mimeType) ?? ""
+    sizeBytes = try c.decodeIfPresent(Int64.self, forKey: .sizeBytes) ?? 0
+    path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+    previewDataUrl = try c.decodeIfPresent(String.self, forKey: .previewDataUrl)
+  }
+}
+
+struct TeamTask: Codable, Equatable {
+  var id: String
+  var title: String
+  var description: String
+  var status: String // "backlog" | "in_progress" | "waiting_user" | "review" | "done" | "cancelled"
+  var owner: MemberKey?
+  var createdBy: MemberKey?
+  var createdByName: String
+  var priority: String // "low" | "normal" | "high"
+  var projectTag: String?
+  var createdAtMs: Int64
+  var updatedAtMs: Int64
+  var completedAtMs: Int64?
+
+  init(
+    id: String, title: String, description: String = "", status: String = "backlog",
+    owner: MemberKey? = nil, createdBy: MemberKey? = nil, createdByName: String = "",
+    priority: String = "normal", projectTag: String? = nil,
+    createdAtMs: Int64 = nowMs(), updatedAtMs: Int64 = nowMs(), completedAtMs: Int64? = nil
+  ) {
+    self.id = id
+    self.title = title
+    self.description = description
+    self.status = status
+    self.owner = owner
+    self.createdBy = createdBy
+    self.createdByName = createdByName
+    self.priority = priority
+    self.projectTag = projectTag
+    self.createdAtMs = createdAtMs
+    self.updatedAtMs = updatedAtMs
+    self.completedAtMs = completedAtMs
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, title, description, status, owner, createdBy, createdByName
+    case priority, projectTag, createdAtMs, updatedAtMs, completedAtMs
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    title = try c.decode(String.self, forKey: .title)
+    description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+    status = try c.decodeIfPresent(String.self, forKey: .status) ?? "backlog"
+    owner = try c.decodeIfPresent(MemberKey.self, forKey: .owner)
+    createdBy = try c.decodeIfPresent(MemberKey.self, forKey: .createdBy)
+    createdByName = try c.decodeIfPresent(String.self, forKey: .createdByName) ?? ""
+    priority = try c.decodeIfPresent(String.self, forKey: .priority) ?? "normal"
+    projectTag = try c.decodeIfPresent(String.self, forKey: .projectTag)
+    createdAtMs = try c.decodeIfPresent(Int64.self, forKey: .createdAtMs) ?? nowMs()
+    updatedAtMs = try c.decodeIfPresent(Int64.self, forKey: .updatedAtMs) ?? nowMs()
+    completedAtMs = try c.decodeIfPresent(Int64.self, forKey: .completedAtMs)
+  }
+}
+
+struct TeamTaskActivity: Codable, Equatable {
+  var id: String
+  var taskId: String
+  var type: String
+  var actor: MemberKey?
+  var actorName: String
+  var summary: String
+  var createdAtMs: Int64
+
+  init(id: String, taskId: String, type: String = "", actor: MemberKey? = nil, actorName: String = "", summary: String = "", createdAtMs: Int64 = nowMs()) {
+    self.id = id
+    self.taskId = taskId
+    self.type = type
+    self.actor = actor
+    self.actorName = actorName
+    self.summary = summary
+    self.createdAtMs = createdAtMs
+  }
+
+  enum CodingKeys: String, CodingKey { case id, taskId, type, actor, actorName, summary, createdAtMs }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    taskId = try c.decode(String.self, forKey: .taskId)
+    type = try c.decodeIfPresent(String.self, forKey: .type) ?? ""
+    actor = try c.decodeIfPresent(MemberKey.self, forKey: .actor)
+    actorName = try c.decodeIfPresent(String.self, forKey: .actorName) ?? ""
+    summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
+    createdAtMs = try c.decodeIfPresent(Int64.self, forKey: .createdAtMs) ?? nowMs()
+  }
+}
+
 struct GroupThreadBinding: Codable, Equatable {
   var member: MemberKey
   var threadUrl: String
@@ -305,6 +475,63 @@ struct GroupChatMessage: Codable, Equatable {
   var stageLabel: String?
   var hopDepth: Int?
   var autoRoutedChannel: String?
+  var replyToId: String?
+  var mentions: [MemberKey]
+  var reactions: [TeamReaction]
+  var attachments: [TeamAttachment]
+
+  init(
+    id: String, role: String, sender: MemberKey?, senderName: String, content: String,
+    createdAtMs: Int64, status: String, targets: [MemberKey], error: String?,
+    stageLabel: String?, hopDepth: Int?, autoRoutedChannel: String?,
+    replyToId: String? = nil, mentions: [MemberKey] = [],
+    reactions: [TeamReaction] = [], attachments: [TeamAttachment] = []
+  ) {
+    self.id = id
+    self.role = role
+    self.sender = sender
+    self.senderName = senderName
+    self.content = content
+    self.createdAtMs = createdAtMs
+    self.status = status
+    self.targets = targets
+    self.error = error
+    self.stageLabel = stageLabel
+    self.hopDepth = hopDepth
+    self.autoRoutedChannel = autoRoutedChannel
+    self.replyToId = replyToId
+    self.mentions = mentions
+    self.reactions = reactions
+    self.attachments = attachments
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, role, sender, senderName, content, createdAtMs, status, targets
+    case error, stageLabel, hopDepth, autoRoutedChannel
+    case replyToId, mentions, reactions, attachments
+  }
+
+  // Older stores predate the team fields; missing keys mean empty, not
+  // a failed decode that would reset the whole store.
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    role = try c.decode(String.self, forKey: .role)
+    sender = try c.decodeIfPresent(MemberKey.self, forKey: .sender)
+    senderName = try c.decodeIfPresent(String.self, forKey: .senderName) ?? ""
+    content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
+    createdAtMs = try c.decodeIfPresent(Int64.self, forKey: .createdAtMs) ?? nowMs()
+    status = try c.decodeIfPresent(String.self, forKey: .status) ?? "done"
+    targets = try c.decodeIfPresent([MemberKey].self, forKey: .targets) ?? []
+    error = try c.decodeIfPresent(String.self, forKey: .error)
+    stageLabel = try c.decodeIfPresent(String.self, forKey: .stageLabel)
+    hopDepth = try c.decodeIfPresent(Int.self, forKey: .hopDepth)
+    autoRoutedChannel = try c.decodeIfPresent(String.self, forKey: .autoRoutedChannel)
+    replyToId = try c.decodeIfPresent(String.self, forKey: .replyToId)
+    mentions = try c.decodeIfPresent([MemberKey].self, forKey: .mentions) ?? []
+    reactions = try c.decodeIfPresent([TeamReaction].self, forKey: .reactions) ?? []
+    attachments = try c.decodeIfPresent([TeamAttachment].self, forKey: .attachments) ?? []
+  }
 }
 
 struct GroupChatRecord: Codable, Equatable {
@@ -316,9 +543,79 @@ struct GroupChatRecord: Codable, Equatable {
   var sharedContext: String
   var sharedSkills: [GroupSharedSkill]
   var memberRoles: [GroupMemberRole]
-  var workflowMode: String // "parallel" | "review" | "a2a_relay"
+  var workflowMode: String // "parallel" | "review" | "a2a_relay" | "room"
   var maxRelayHops: Int
   var threadBindings: [GroupThreadBinding]
+  // Team room ("room") fields; empty for plain group chats.
+  var orchestrator: MemberKey?
+  var memberProfiles: [TeamMemberProfile]
+  var tasks: [TeamTask]
+  var taskActivity: [TeamTaskActivity]
+
+  init(
+    id: String, name: String, members: [MemberKey], createdAtMs: Int64,
+    messages: [GroupChatMessage], sharedContext: String,
+    sharedSkills: [GroupSharedSkill], memberRoles: [GroupMemberRole],
+    workflowMode: String, maxRelayHops: Int, threadBindings: [GroupThreadBinding],
+    orchestrator: MemberKey? = nil, memberProfiles: [TeamMemberProfile] = [],
+    tasks: [TeamTask] = [], taskActivity: [TeamTaskActivity] = []
+  ) {
+    self.id = id
+    self.name = name
+    self.members = members
+    self.createdAtMs = createdAtMs
+    self.messages = messages
+    self.sharedContext = sharedContext
+    self.sharedSkills = sharedSkills
+    self.memberRoles = memberRoles
+    self.workflowMode = workflowMode
+    self.maxRelayHops = maxRelayHops
+    self.threadBindings = threadBindings
+    self.orchestrator = orchestrator
+    self.memberProfiles = memberProfiles
+    self.tasks = tasks
+    self.taskActivity = taskActivity
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case id, name, members, createdAtMs, messages, sharedContext, sharedSkills
+    case memberRoles, workflowMode, maxRelayHops, threadBindings
+    case orchestrator, memberProfiles, tasks, taskActivity
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+    members = try c.decodeIfPresent([MemberKey].self, forKey: .members) ?? []
+    createdAtMs = try c.decodeIfPresent(Int64.self, forKey: .createdAtMs) ?? nowMs()
+    messages = try c.decodeIfPresent([GroupChatMessage].self, forKey: .messages) ?? []
+    sharedContext = try c.decodeIfPresent(String.self, forKey: .sharedContext) ?? ""
+    sharedSkills = try c.decodeIfPresent([GroupSharedSkill].self, forKey: .sharedSkills) ?? []
+    memberRoles = try c.decodeIfPresent([GroupMemberRole].self, forKey: .memberRoles) ?? []
+    workflowMode = try c.decodeIfPresent(String.self, forKey: .workflowMode) ?? "parallel"
+    maxRelayHops = try c.decodeIfPresent(Int.self, forKey: .maxRelayHops) ?? 2
+    // The Tauri store keeps bindings as a "kind:id" -> url map; accept
+    // both shapes so a backup from Linux/Windows still imports.
+    if let list = try? c.decodeIfPresent([GroupThreadBinding].self, forKey: .threadBindings) {
+      threadBindings = list ?? []
+    } else if let map = try? c.decodeIfPresent([String: String].self, forKey: .threadBindings) {
+      threadBindings = (map ?? [:]).compactMap { key, url in
+        let parts = key.split(separator: ":", maxSplits: 1)
+        guard parts.count == 2 else { return nil }
+        return GroupThreadBinding(
+          member: MemberKey(kind: String(parts[0]), id: String(parts[1])),
+          threadUrl: url, updatedAtMs: 0
+        )
+      }
+    } else {
+      threadBindings = []
+    }
+    orchestrator = try c.decodeIfPresent(MemberKey.self, forKey: .orchestrator)
+    memberProfiles = try c.decodeIfPresent([TeamMemberProfile].self, forKey: .memberProfiles) ?? []
+    tasks = try c.decodeIfPresent([TeamTask].self, forKey: .tasks) ?? []
+    taskActivity = try c.decodeIfPresent([TeamTaskActivity].self, forKey: .taskActivity) ?? []
+  }
 }
 
 struct SiteAdapterConfig: Codable, Equatable {
@@ -458,11 +755,12 @@ struct AppSettings: Codable, Equatable {
   var webdav: WebDavConfig
   var autoCheckUpdates: Bool = true
   var relay: RelayConfig = RelayConfig()
+  var uiLanguage: String = ""
 
   enum CodingKeys: String, CodingKey {
     case theme, minimizeToTray, globalShortcut, autoApprove, isolateSameProxyKeepAlive
     case sameProxyWarmLimit, pauseBackgroundConnections, desktopNotifications
-    case silentSyncIntervalMins, skillsWatchDir, webdav, autoCheckUpdates, relay
+    case silentSyncIntervalMins, skillsWatchDir, webdav, autoCheckUpdates, relay, uiLanguage
   }
 
   init(
@@ -478,7 +776,8 @@ struct AppSettings: Codable, Equatable {
     skillsWatchDir: String,
     webdav: WebDavConfig,
     autoCheckUpdates: Bool = true,
-    relay: RelayConfig = RelayConfig()
+    relay: RelayConfig = RelayConfig(),
+    uiLanguage: String = ""
   ) {
     self.theme = theme
     self.minimizeToTray = minimizeToTray
@@ -493,6 +792,7 @@ struct AppSettings: Codable, Equatable {
     self.webdav = webdav
     self.autoCheckUpdates = autoCheckUpdates
     self.relay = relay
+    self.uiLanguage = uiLanguage
   }
 
   init(from decoder: Decoder) throws {
@@ -511,6 +811,7 @@ struct AppSettings: Codable, Equatable {
     webdav = try c.decodeIfPresent(WebDavConfig.self, forKey: .webdav) ?? WebDavConfig(url: "", username: "", password: "", filename: "muse-switcher-sync.musebackup")
     autoCheckUpdates = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdates) ?? true
     relay = try c.decodeIfPresent(RelayConfig.self, forKey: .relay) ?? RelayConfig()
+    uiLanguage = try c.decodeIfPresent(String.self, forKey: .uiLanguage) ?? ""
   }
 }
 
@@ -1022,8 +1323,16 @@ enum StorePersistence {
   }
 
   static func load(from url: URL) -> MuseStoreFile {
-    guard let data = try? Data(contentsOf: url),
-          var parsed = try? JSONDecoder().decode(MuseStoreFile.self, from: data) else {
+    guard let data = try? Data(contentsOf: url) else {
+      return createDefaultStore()
+    }
+    guard var parsed = try? JSONDecoder().decode(MuseStoreFile.self, from: data) else {
+      // Never let an unreadable store be silently replaced by defaults:
+      // keep the original bytes aside so data can be recovered.
+      let backup = url.deletingLastPathComponent().appendingPathComponent(
+        "\(url.deletingPathExtension().lastPathComponent).unreadable.\(nowMs())"
+      )
+      try? FileManager.default.copyItem(at: url, to: backup)
       return createDefaultStore()
     }
     parsed.plugins = ensureBuiltinPlugins(parsed.plugins)
@@ -1071,6 +1380,12 @@ enum StorePersistence {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
     guard let data = try? encoder.encode(store) else { return }
+    // Keep the previous good store as a one-step rollback.
+    if FileManager.default.fileExists(atPath: url.path) {
+      let bak = dir.appendingPathComponent("\(url.deletingPathExtension().lastPathComponent).bak")
+      try? FileManager.default.removeItem(at: bak)
+      try? FileManager.default.copyItem(at: url, to: bak)
+    }
     let tmp = dir.appendingPathComponent(".muse-store.tmp.\(UUID().uuidString)")
     do {
       try data.write(to: tmp, options: .atomic)

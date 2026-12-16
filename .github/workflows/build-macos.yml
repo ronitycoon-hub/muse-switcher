@@ -8,6 +8,17 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "macos/**"
+      - "src/**"
+      - "scripts/build-app.sh"
+      - "scripts/build-dmg.sh"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-macos.yml"
   workflow_dispatch:
   workflow_call:
 
@@ -36,6 +47,16 @@ jobs:
         run: |
           npm run typecheck
           npm test
+
+      - name: Swift team engine tests
+        run: |
+          swiftc -framework Security \
+            macos/Sources/Models.swift \
+            macos/Sources/GroupEngine.swift \
+            macos/Sources/TeamEngine.swift \
+            macos/Tests/TeamEngineTests.swift \
+            -o /tmp/team-engine-tests
+          /tmp/team-engine-tests
 
       - name: Build macOS app
         run: npm run build:app
