@@ -1,18 +1,15 @@
 name: Release Android APK
 
-# Builds the Android .apk for a version tag and attaches it to that tag's
-# GitHub Release. Monorepo: the same v* tag also runs the macOS, Windows,
-# and iOS workflows; each workflow only uploads (and clobbers) its own asset
-# names, so one release carries every platform. The .apk name deliberately
+# Builds the Android .apk as a workflow artifact. release.yml calls this
+# on a version tag and attaches the .apk to the single GitHub Release it
+# creates with every platform; this workflow never touches a Release
+# itself. The .apk name deliberately
 # contains no ".zip", so the desktop auto-updater can never pick it.
 # Install guide: android/docs/INSTALL-ANDROID.md.
 #
 # When this runs:
-#   - push a version tag (v1.7.5, ...): build the .apk and attach it to that
-#     tag's GitHub Release, creating the release first if it does not exist
-#     yet (same pattern as release-ios.yml, so the order does not matter and
-#     the .apk can never be silently skipped the way the desktop workflows
-#     skip a missing release)
+#   - called by release.yml (workflow_call): on a version tag release.yml
+#     passes release_mode=true; on a manual dry-run it passes false
 #   - manual run (workflow_dispatch): build the .apk and keep it as a
 #     workflow artifact only — for testing the pipeline without a release
 # Pushes to main deliberately do NOT run this: build-android.yml already
@@ -27,13 +24,27 @@ name: Release Android APK
 # only, never attached to a release) may fall back to debug signing.
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_mode:
+        description: "True only when release.yml runs for a version tag: permanent keystore required"
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
 
-# Needed to create the release and upload the .apk to it.
+# Artifact only; release.yml owns the GitHub Release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-apk:
@@ -128,7 +139,7 @@ jobs:
       - name: Prepare release signing (required on version tags)
         id: signing
         env:
-          REF_TYPE: ${{ github.ref_type }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
           REF_NAME: ${{ github.ref_name }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -153,7 +164,7 @@ jobs:
             fi
           done
           if [ -n "$MISSING" ]; then
-            if [ "$REF_TYPE" = "tag" ]; then
+            if [ "$RELEASE_MODE" = "true" ]; then
               echo "::error::Refusing to build release $REF_NAME without the permanent Android signing keystore. Missing repository secret(s):$MISSING"
               echo "::error::Set all four secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) with 'gh secret set', then re-run this workflow. A debug-signed public APK would break in-place updates on the next release."
               exit 1
@@ -235,7 +246,7 @@ jobs:
         env:
           VER: ${{ steps.version.outputs.version }}
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
-          REF_TYPE: ${{ github.ref_type }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
         run: |
           APK_DIR="android/app/build/outputs/apk/release"
           # An unsigned .apk cannot be installed on a phone at all. If that
@@ -266,7 +277,7 @@ jobs:
           if [ -n "$APKSIGNER" ]; then
             CERTS="$("$APKSIGNER" verify --verbose --print-certs "$APK")"
             printf '%s\n' "$CERTS"
-            if [ "$REF_TYPE" = "tag" ] && printf '%s' "$CERTS" | grep -qi 'CN=Android Debug'; then
+            if [ "$RELEASE_MODE" = "true" ] && printf '%s' "$CERTS" | grep -qi 'CN=Android Debug'; then
               echo "::error::Release APK is signed with the Android debug certificate; refusing to publish it. Configure the ANDROID_KEYSTORE_* secrets and re-run."
               exit 1
             fi
@@ -291,42 +302,3 @@ jobs:
           name: MuseSwitcher-${{ steps.version.outputs.version }}-apk
           path: dist/*
           if-no-files-found: error
-
-      - name: Attach APK to GitHub Release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VER: ${{ steps.version.outputs.version }}
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          # Create the release if the tag was pushed on its own; if it was
-          # made first (e.g. gh release create), this just attaches files.
-          # Either order works, and the .apk can never be silently skipped.
-          # The iOS workflow does the same on the same tag, so creation can
-          # race: if "create" loses that race, the release exists a moment
-          # later — re-check instead of failing the job.
-          for attempt in 1 2 3 4 5; do
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              break
-            fi
-            gh release create "$TAG" \
-              --title "Muse Switcher $TAG" \
-              --notes "One release for every platform: macOS, Windows, iOS (.ipa) and Android (.apk) assets are attached by their own workflows as they finish. Android install guide: https://github.com/${REPO}/blob/main/android/docs/INSTALL-ANDROID.md" \
-              || true
-            if gh release view "$TAG" >/dev/null 2>&1; then
-              break
-            fi
-            if [ "$attempt" = "5" ]; then
-              echo "::error::Release $TAG still does not exist after $attempt attempts"
-              exit 1
-            fi
-            sleep 10
-          done
-          # Only this workflow's own two files, named explicitly: --clobber
-          # must never be able to touch another platform's assets.
-          gh release upload "$TAG" \
-            "dist/MuseSwitcher-${VER}.apk" \
-            "dist/MuseSwitcher-${VER}.apk.sha256" \
-            --clobber
-          echo "Uploaded Android APK to GitHub Release $TAG"

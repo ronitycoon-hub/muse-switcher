@@ -4,26 +4,23 @@ name: Release iOS IPA (unsigned)
 # install the app from Windows with Sideloadly/AltStore, signing it on
 # their own machine with their own free Apple ID.
 # See ios/docs/INSTALL-WITHOUT-MAC.md.
-# Monorepo: the same v* tag also runs the macOS and Windows workflows;
-# each workflow only uploads (and clobbers) its own asset names.
+# Artifact only: release.yml attaches the .ipa to the single GitHub
+# Release it creates with every platform.
 #
 # When this runs:
-#   - push a version tag (v1.2.0, v1.3.0, ...): build the .ipa and attach
-#     it to that tag's GitHub Release (creating the release first if it
-#     does not exist yet, so the order does not matter)
+#   - called by release.yml (workflow_call) on a version tag or dry-run
 #   - manual run (workflow_dispatch): build the .ipa and keep it as a
 #     workflow artifact only — for testing the pipeline without a release
 # Pushes to main deliberately do NOT run this: build-ios.yml already proves
 # the project compiles, and macOS runner minutes are the expensive kind.
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
+  workflow_call:
 
-# Needed to create the release and upload the .ipa to it.
+# Artifact only; release.yml owns the GitHub Release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-ipa:
@@ -37,6 +34,9 @@ jobs:
 
       - name: Read version from the project
         id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           # Xcode rewrites the project when a team is selected and drops the
           # quotes (MARKETING_VERSION = 1.3.0;), so accept both spellings.
@@ -48,8 +48,8 @@ jobs:
           # A tag that disagrees with the app version would ship a mislabeled
           # .ipa (the file name comes from the project, the release from the
           # tag). Fail loudly instead.
-          if [ "${{ github.ref_type }}" = "tag" ] && [ "${{ github.ref_name }}" != "v$VER" ]; then
-            echo "::error::Tag ${{ github.ref_name }} does not match MARKETING_VERSION $VER (expected tag v$VER)"
+          if [ "$REF_TYPE" = "tag" ] && [ "$REF_NAME" != "v$VER" ]; then
+            echo "::error::Tag $REF_NAME does not match MARKETING_VERSION $VER (expected tag v$VER)"
             exit 1
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
@@ -118,21 +118,3 @@ jobs:
           name: MuseSwitcher-${{ steps.version.outputs.version }}-unsigned-ipa
           path: dist/*
           if-no-files-found: error
-
-      - name: Attach IPA to GitHub Release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VER: ${{ steps.version.outputs.version }}
-        run: |
-          TAG="${{ github.ref_name }}"
-          # Create the release if the tag was pushed on its own; if it was
-          # made first (e.g. gh release create), this just attaches files.
-          # Either order works, and the .ipa can never be silently skipped.
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" \
-              --title "Muse Switcher iOS $TAG" \
-              --notes "Unsigned IPA for installing without a Mac (Sideloadly/AltStore, your own free Apple ID). Guide: https://github.com/${{ github.repository }}/blob/main/ios/docs/INSTALL-WITHOUT-MAC.md"
-          fi
-          gh release upload "$TAG" dist/* --clobber
-          echo "Uploaded unsigned IPA to GitHub Release $TAG"

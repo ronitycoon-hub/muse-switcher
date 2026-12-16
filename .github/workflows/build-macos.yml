@@ -1,15 +1,18 @@
 name: Build macOS Client
 
+# CI for main, plus reusable build for release.yml (workflow_call).
+# Artifact only: release.yml creates the GitHub Release once, with every
+# platform attached, so this workflow never uploads (or silently skips
+# uploading) on its own.
 on:
   push:
     branches:
       - main
-    tags:
-      - "v*"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-macos:
@@ -64,22 +67,3 @@ jobs:
           name: muse-switcher-macos
           path: dist-release/*
           if-no-files-found: error
-
-      - name: Upload to GitHub Release (if release exists)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG=""
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${{ github.ref_name }}"
-          fi
-          if [ -z "$TAG" ]; then
-            echo "No release tag; skipping release upload."
-            exit 0
-          fi
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG does not exist yet; skipping release upload (download from workflow artifacts instead)."
-            exit 0
-          fi
-          gh release upload "$TAG" dist-release/* --clobber
-          echo "Uploaded macOS artifacts to GitHub Release $TAG"
