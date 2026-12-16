@@ -1,7 +1,17 @@
 # Muse Switcher on Linux
 
 Muse Switcher runs on Arch Linux, Omarchy, Debian, Ubuntu, Fedora, and other
-popular Linux distributions.
+popular Linux distributions. Linux is the reference platform of this fork:
+it was finalized end to end first (Linux FINAL in v2.0.0), and the other
+platforms were then brought to parity.
+
+Everything the desktop app does is here: multi-account isolation, quota
+tracking, group chats, team chat (Room mode) with a configurable
+orchestrator, the local task board, Kantor 3D office, Phone Link /
+Muse Relay, a collapsible toolbar, responsive layout, in-app Help, and
+three interface languages (English, Bahasa Indonesia, Simplified
+Chinese). Downloads and updates come from this repository,
+[wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher).
 
 Download the package for your system from the
 [GitHub Releases page](https://github.com/wisnurafi/muse-switcher/releases/latest):

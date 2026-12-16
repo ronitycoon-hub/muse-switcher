@@ -1,15 +1,16 @@
 # Muse Switcher
 
-> Ultra-light native macOS 14+ (~3 MB) & Windows 10/11 (~3.8 MB) desktop client for Meta Muse (muse.ai) with OS-level multi-account container isolation, instant switching, quota tracking & cross-account handoff, multi-account group chat orchestration, SKILL.md & plugins, and encrypted WebDAV sync. Zero Electron, open-source (MIT).
+> Ultra-light native Linux, macOS 14+, Windows 10/11, iOS 17+ and Android 8.0+ client for Meta Muse (muse.ai) with OS-level multi-account container isolation, instant switching, quota tracking & cross-account handoff, local team chat (Room mode) with a configurable orchestrator, a local task board, Kantor 3D office (desktop), group chat orchestration, SKILL.md & plugins, and encrypted WebDAV sync. Zero Electron, open-source (MIT). Current version: v2.0.0, the first release of this fork; Linux was finalized end to end first (Linux FINAL), then brought to parity on Windows, Android, macOS, and iOS. Downloads and updates come from wisnurafi/muse-switcher. Honest status: Linux, Windows, and Android were QA'd on real devices; macOS and iOS have only had shadow QA so far (CI builds and code-level checks, no real-device QA yet), the macOS build is not notarized, and the iOS .ipa is unsigned. This repository is a fork of fallahibagaskara/muse-switcher, itself a fork of lucaisgrowing/muse-switcher (MIT; both credited in full).
 
 - Homepage (English): https://wisnurafi.github.io/muse-switcher/
 - Homepage (中文): https://wisnurafi.github.io/muse-switcher/zh.html
 - GitHub Repository: https://github.com/wisnurafi/muse-switcher
 - Latest Release: https://github.com/wisnurafi/muse-switcher/releases/latest
 - License: MIT
-- Platforms: macOS 14.0+ (Apple Silicon), Windows 10/11 (x64)
-- Tech Stack: macOS (Swift 6, AppKit, WebKit `WKWebView` / `WKWebsiteDataStore`, CryptoKit) + Windows (Tauri v2, Rust, Edge WebView2) + shared Vite + TypeScript UI
-- Installer Size: ~3.4 MB macOS `.dmg`, ~4 MB Windows `.exe` (no Electron or bundled Chromium)
+- Platforms: Linux x64 (Arch/Omarchy .pkg.tar.zst, AppImage, .deb, .rpm), macOS 14.0+ universal (.zip, .dmg when produced; not notarized), Windows 10/11 x64 (.exe), iOS 17+ (unsigned .ipa), Android 8.0+ (universal .apk, permanent signing key so updates install in place)
+- Languages: English, Bahasa Indonesia (finished task status: Selesai), Simplified Chinese; follows the system language by default
+- Tech Stack: Linux/Windows (Tauri v2, Rust, WebKitGTK / Edge WebView2) + macOS (Swift 6, AppKit, WebKit) + iOS (SwiftUI, WKWebView) + Android (Kotlin, WebView profiles) + shared TypeScript UI
+- Installer Size: ~3.4 MB macOS, ~4 MB Windows (no Electron or bundled Chromium); Linux packages are small except the AppImage, which bundles WebKitGTK
 
 ## Core Capabilities
 
@@ -20,7 +21,8 @@
 5. **Multi-Account Group Chat Orchestration**: Combine multiple isolated Muse accounts with OpenAI-compatible APIs (OpenAI, DeepSeek, Ollama) and local CLIs (Claude Code, Codex CLI) in Parallel, Review Pipeline, or A2A Relay (1–3 hops) workflows with `@Muse` quota-aware auto-routing.
 6. **SKILL.md & Declarative Plugin Hub**: Import/export standard `SKILL.md` files, scan local skills directories, trigger in-page `/slash` completion, auto-approve safe single-use tool prompts (strictly blocking destructive actions), export conversations to Markdown, and install custom JSON plugins.
 7. **End-to-End Encrypted Backup & WebDAV Sync**: Local `.musebackup` export/import (PBKDF2-SHA256 + AES-256-GCM) and WebDAV cloud sync (Jianguoyun, Nextcloud, AList/OpenList, NAS), plus one-click migration from legacy Chrome extension backups and built-in GitHub Releases auto-updater.
-8. **Mobile Companion (Muse Relay)**: Built-in LAN/Tailscale HTTP server and optional self-hosted Cloudflare Worker E2EE (`AES-256-GCM`) WebSocket relay (`relay-worker/`) allowing iOS/Android users to scan an offline QR code and manage all desktop Muse accounts from a standalone mobile PWA — including real desktop `muse.ai` chat history sync (with images & load-earlier), native iOS-style bottom-sheet account switching, live quotas, cross-account handoffs, tool approvals, group chats, plus a desktop 3-step live relay self-check and paste-to-diagnose deployment troubleshooter.
+8. **Team Chat (Room), Task Board & Kantor 3D (v2.0.0)**: Several local teams with members, a configurable orchestrator, mentions, replies, reactions, attachments, and Markdown; a message without a mention goes to the orchestrator. The local task board (Backlog, In progress, Waiting for you, In review, Done, Cancelled) is normally kept updated by the orchestrator, with manual editing as a fallback. Kantor 3D is a procedural low-poly 3D office driven by real team activity, on Linux, Windows, and macOS only (Android/iOS later). Also in v2.0.0: collapsible toolbar, complete in-app Help, responsive layout, and three interface languages.
+9. **Mobile Companion (Muse Relay)**: Built-in LAN/Tailscale HTTP server and optional self-hosted Cloudflare Worker E2EE (`AES-256-GCM`) WebSocket relay (`relay-worker/`) allowing iOS/Android users to scan an offline QR code and manage all desktop Muse accounts from a standalone mobile PWA — including real desktop `muse.ai` chat history sync (with images & load-earlier), native iOS-style bottom-sheet account switching, live quotas, cross-account handoffs, tool approvals, group chats, plus a desktop 3-step live relay self-check and paste-to-diagnose deployment troubleshooter.
 
 ## Frequently Asked Questions
 

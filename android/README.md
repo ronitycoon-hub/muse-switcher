@@ -9,8 +9,12 @@ work, everything) inside a native shell: each account gets its own isolated
 WebView profile with its own cookie jar, so switching accounts is one tap and
 never logs you out of the others.
 
-First Android release: **v1.7.5**, in the same GitHub Release as the macOS,
-Windows, and iOS builds. Version numbers are shared across platforms.
+First Android release: **v1.7.5**, in the same GitHub Release as the Linux,
+macOS, Windows, and iOS builds. Version numbers are shared across
+platforms; the current release is **v2.0.0**, downloaded and updated from
+this repository ([wisnurafi/muse-switcher](https://github.com/wisnurafi/muse-switcher)).
+Release builds are signed with a permanent key, so updates install in
+place over the previous version.
 
 ## Features
 
@@ -24,6 +28,14 @@ Windows, and iOS builds. Version numbers are shared across platforms.
   app).
 - **Group chats** — ask several of your Muse accounts together and compare
   what they answer, like the desktop and iOS apps.
+- **Team chat (Room) and task board** — local teams with a configurable
+  orchestrator, mentions, replies, reactions, attachments, and Markdown,
+  plus the local task board the orchestrator keeps updated (manual editing
+  as a fallback). Team data stays on the device.
+- **Three languages and Help** — English, Bahasa Indonesia (finished tasks
+  are **Selesai**), and Simplified Chinese, following the system language
+  by default, with an in-app Help page and a responsive layout. Kantor 3D
+  is desktop-only for now (Linux, Windows, macOS); Android comes later.
 - **Add accounts** — log in inside the app, or bring accounts over with a
   cookies backup.
 - **Plain cookies backup (JSON)** — export all accounts, import a backup.

@@ -27,8 +27,13 @@ Dua repo sumber itu tetap dicantumkan apa adanya. Lisensinya MIT, lihat
 - Lampiran file di chat tim lewat tombol, seret-tempel, atau paste.
 - Skill `SKILL.md`, plugin, Phone Link / Muse Relay, cadangan terenkripsi,
   sinkronisasi WebDAV, proxy per akun, dan pembaruan otomatis.
+- Kantor 3D: kantor 3D buat tim yang lagi aktif. Baru ada di Linux,
+  Windows, dan macOS; Android dan iOS menyusul.
+- Toolbar yang bisa dilipat, dan tampilan yang responsif dari layar
+  sempit sampai lebar.
 - Bahasa aplikasi English, Bahasa Indonesia, dan 简体中文. Secara bawaan,
-  aplikasi mengikuti bahasa sistem.
+  aplikasi mengikuti bahasa sistem. Status tugas yang beres namanya
+  Selesai.
 - Halaman Bantuan di dalam aplikasi buat panduan singkat.
 
 Data chat tim dan papan tugas disimpan lokal. Data itu tidak dikirim ke
@@ -46,8 +51,24 @@ Buat Linux, pilih paket yang cocok:
 - Debian / Ubuntu: `Muse-Switcher-*-Linux-x64.deb`
 - Fedora: `Muse-Switcher-*-Linux-x64.rpm`
 
-Platform lain juga tersedia di rilis yang sama: macOS `.dmg`, Windows
-`.exe`, iOS `.ipa`, dan Android `.apk`.
+Platform lain juga tersedia di rilis yang sama: macOS `.zip` universal
+(Apple Silicon + Intel, `.dmg` kalau build-nya menghasilkan), Windows
+`.exe`, iOS `.ipa`, dan Android `.apk`. Semua unduhan dan pembaruan
+berasal dari repo ini, wisnurafi/muse-switcher. APK Android ditandatangani
+kunci permanen, jadi update bisa langsung menimpa versi sebelumnya.
+
+## Versi 2.0.0
+
+Ini rilis pertama fork ini. Linux sudah FINAL dari ujung ke ujung, lalu
+fitur dan perbaikannya dibawa ke Windows, Android, macOS, dan iOS: chat
+tim mode Room dengan orkestrator, papan tugas, Kantor 3D (Linux, Windows,
+macOS saja), tiga bahasa, toolbar lipat, Bantuan lengkap, dan tampilan
+responsif.
+
+Catatan jujur: Linux, Windows, dan Android sudah di-QA di perangkat asli.
+macOS dan iOS baru shadow QA (build CI dan cek kode, belum QA perangkat
+asli). Build macOS belum notarized, dan `.ipa` iOS unsigned, harus
+ditandatangani pakai Apple ID sendiri.
 
 Contoh pasang di Arch atau Omarchy:
 
@@ -97,5 +118,5 @@ npm test
 Fitur desktop awal, kuota, chat grup, Phone Link, skill, plugin, sinkronisasi,
 proxy, dan auto-update berasal dari repo upstream. Dashboard, cadangan cookie
 biasa, serta aplikasi iOS dan Android berasal dari fork perantara. Di repo
-ini ditambahkan Linux, chat tim lokal, papan tugas lokal, Bahasa Indonesia,
-dan halaman Bantuan. Fitur lama tidak dihilangkan.
+ini ditambahkan Linux, chat tim lokal, papan tugas lokal, Kantor 3D,
+Bahasa Indonesia, dan halaman Bantuan. Fitur lama tidak dihilangkan.
