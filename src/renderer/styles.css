@@ -1440,21 +1440,51 @@ html, body, #app {
   color: var(--danger);
 }
 
+/* Hover actions float above the card. They used to join the layout on
+   hover (display:none -> flex) while the kbd/expiry/warm pills left it,
+   which changed the card height, shifted the next card under the cursor,
+   and made hover oscillate between two cards at the boundary. Overlay +
+   opacity only: zero layout shift, so hover cannot flicker. */
 .compact-hover-ops {
-  display: none;
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  z-index: 2;
+  display: flex;
   align-items: center;
   gap: 1px;
-  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--card-hover);
+  box-shadow: var(--card-shadow-hover);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-50%) translateX(4px);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s linear 150ms;
 }
 
-.acc-card.compact:hover .compact-hover-ops {
-  display: flex;
+.acc-card.compact:hover .compact-hover-ops,
+.acc-card.compact:focus-within .compact-hover-ops {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(-50%) translateX(0);
+  transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out), visibility 0s;
+}
+
+/* Fade (never remove) the right-hand meta the overlay covers. */
+.acc-card.compact .kbd,
+.acc-card.compact .compact-expiry {
+  transition: opacity 150ms var(--ease-out);
 }
 
 .acc-card.compact:hover .kbd,
 .acc-card.compact:hover .compact-expiry,
-.acc-card.compact:hover .compact-warm-pill {
-  display: none;
+.acc-card.compact:focus-within .kbd,
+.acc-card.compact:focus-within .compact-expiry {
+  opacity: 0;
 }
 
 .acc-main {
@@ -1925,7 +1955,7 @@ button {
 /* ==================== Bento Cards, Settings & Update Card ==================== */
 .section-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -2467,7 +2497,7 @@ code {
 .dash-sub { color: var(--text-muted); font-size: 13px; margin: 0 0 16px; }
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 12px;
 }
 .dash-card {
@@ -2875,14 +2905,29 @@ code {
 .team-task-empty{border:1px dashed var(--border);border-radius:13px;padding:18px 10px;text-align:center;color:var(--text-sub);font-size:12.5px}
 .team-cancelled{margin:0 16px 16px;border:1px solid var(--border);border-radius:16px;padding:12px 14px;background:var(--bg-panel)}
 .team-cancelled summary{cursor:pointer;font-weight:700}
-.team-cancelled-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px}
+.team-cancelled-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:10px;margin-top:12px}
 .help-page{max-width:1040px;margin:0 auto;padding:34px clamp(18px,4vw,48px)}
 .help-page h2{font-size:28px;margin:0 0 8px}
 .help-lead{color:var(--text-sub);font-size:16px;margin:0 0 24px}
-.help-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.help-grid section{border:1px solid var(--border);border-radius:18px;background:var(--bg-panel);padding:18px}
-.help-grid h3{margin:0 0 8px}
-.help-grid p{margin:0;color:var(--text-sub);line-height:1.65}
+.help-list{display:flex;flex-direction:column;gap:10px;max-width:880px}
+.help-card{border:1px solid var(--border);border-radius:16px;background:var(--bg-panel);overflow:hidden;transition:border-color 160ms var(--ease-out),box-shadow 180ms var(--ease-out)}
+.help-card.open{border-color:var(--border-strong);box-shadow:var(--card-shadow)}
+.help-card-head{margin:0}
+.help-card-toggle{width:100%;min-height:56px;display:flex;align-items:center;gap:14px;padding:14px 18px;border:none;background:transparent;color:var(--text-main);font:inherit;text-align:left;cursor:pointer;transition:background-color 150ms var(--ease-out)}
+.help-card-toggle:hover{background:var(--panel-subtle)}
+.help-card-toggle:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.help-card-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.help-card-title{font-size:15px;font-weight:700;letter-spacing:-0.01em}
+.help-card-summary{font-size:13px;color:var(--text-muted);line-height:1.45}
+.help-card-chev{display:inline-flex;flex-shrink:0;color:var(--text-muted);transition:transform 240ms var(--ease-in-out)}
+.help-card-toggle[aria-expanded="true"] .help-card-chev{transform:rotate(180deg)}
+.help-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows 260ms var(--ease-in-out)}
+.help-card.open .help-panel{grid-template-rows:1fr}
+.help-panel-inner{overflow:hidden;min-height:0;padding:0 18px}
+.help-panel-inner p{margin:0 0 10px;color:var(--text-sub);line-height:1.65;font-size:13.5px}
+.help-panel-inner p:last-child{margin-bottom:16px}
+.help-bullets{margin:0 0 16px;padding-left:18px;color:var(--text-sub);line-height:1.65;font-size:13.5px}
+.help-bullets li{margin-bottom:6px}
 .team-editor-members{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding-right:2px}
 .team-editor-member{border:1px solid var(--border);border-radius:15px;padding:12px;background:var(--bg-panel)}
 .team-editor-member-head{display:flex;align-items:center;gap:10px}
@@ -2983,3 +3028,303 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
 .office-bubble-row.mine .team-markdown a { color: #fff; text-decoration: underline; }
 .office-bubble-row.mine .team-markdown code { background: rgba(255,255,255,.18); }
 .office-chat-empty { font-size: 12.5px; color: var(--text-muted); }
+
+/* ==================== Collapsible toolbar ==================== */
+.toolbar-toggle {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.toolbar-toggle-chev {
+  display: inline-flex;
+  transition: transform 240ms var(--ease-in-out);
+}
+
+.toolbar-toggle[aria-expanded="false"] .toolbar-toggle-chev {
+  transform: rotate(180deg);
+}
+
+.toolbar-toggle.has-toolbar-dot::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--chrome-bg);
+}
+
+.toolbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 440px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-width 240ms var(--ease-in-out), opacity 180ms var(--ease-out),
+    transform 240ms var(--ease-in-out), margin 240ms var(--ease-in-out), visibility 0s;
+}
+
+.toolbar-tools > * {
+  flex-shrink: 0;
+}
+
+.toolbar-tools.collapsed {
+  max-width: 0;
+  margin-left: -6px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(8px);
+  transition: max-width 240ms var(--ease-in-out), opacity 150ms var(--ease-out),
+    transform 240ms var(--ease-in-out), margin 240ms var(--ease-in-out),
+    visibility 0s linear 240ms;
+}
+
+/* ==================== Responsive window sizes ====================
+   Desktop layout above 1240px is untouched. Below that the top bar
+   sheds labels before anything can overlap, the sidebar narrows in
+   steps, and scroll areas take over instead of clipping content. */
+.topbar {
+  /* Side columns keep their natural width so the icon row can never be
+     squeezed/clipped; the nav in the middle shrinks and scrolls instead. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+@media (min-width: 1601px) {
+  /* Wide enough for everything: keep the nav dead-center like before. */
+  .topbar {
+    grid-template-columns: 1fr auto 1fr;
+  }
+}
+
+.topbar-nav {
+  justify-self: center;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar-right {
+  flex-shrink: 0;
+}
+
+.toolbar-tools {
+  flex-shrink: 0;
+}
+
+.topbar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.nav-pill {
+  flex-shrink: 0;
+}
+
+.brand-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.workspace {
+  min-width: 0;
+}
+
+.subbar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.subbar::-webkit-scrollbar {
+  display: none;
+}
+
+.subbar > * {
+  flex-shrink: 0;
+}
+
+.subbar .subbar-title {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.office-toolbar {
+  max-width: calc(100% - 20px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.office-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 1600px) {
+  .topbar-nav {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  }
+}
+
+@media (max-width: 1240px) {
+  .nav-pill {
+    padding: 5px 9px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .brand-name {
+    display: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  :root {
+    --sidebar-w: 248px;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* Icon-only nav pills; title/aria-label on each pill keep the name. */
+  .nav-pill > span:not(.nav-count):not(.nav-alert-pill) {
+    display: none;
+  }
+
+  .update-pill {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 900px) {
+  :root {
+    --sidebar-w: 224px;
+  }
+
+  .stage-body {
+    padding: 16px;
+  }
+
+  .canvas-header {
+    flex-wrap: wrap;
+  }
+
+  .toggle-row {
+    flex-wrap: wrap;
+  }
+
+  .field-row {
+    flex-wrap: wrap;
+  }
+
+  .relay-qr-wrap {
+    flex-wrap: wrap;
+  }
+
+  .prompt-skill-select {
+    width: min(158px, 42vw);
+  }
+}
+
+@media (max-width: 760px) {
+  .atelier-card {
+    grid-template-columns: 1fr;
+  }
+
+  .atelier-left {
+    padding: 26px 22px;
+  }
+
+  .help-page {
+    padding-top: 22px;
+  }
+
+  .help-page h2 {
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 680px) {
+  :root {
+    --sidebar-w: min(208px, 58vw);
+  }
+
+  .topbar {
+    padding-right: 8px;
+    gap: 8px;
+  }
+
+  :root[data-platform="win32"] .topbar,
+  :root[data-platform="linux"] .topbar,
+  :root[data-fullscreen="true"] .topbar {
+    padding-left: 8px;
+  }
+
+  .topbar-right {
+    gap: 4px;
+  }
+
+  .top-divider {
+    display: none;
+  }
+
+  #btn-top-primary-cta,
+  #btn-back-workspace {
+    max-width: 40px;
+    min-width: 0;
+    padding-left: 12px;
+    padding-right: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  #btn-top-primary-cta svg {
+    flex-shrink: 0;
+  }
+
+  .acc-ops {
+    flex-wrap: wrap;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-head,
+  .modal-body {
+    padding: 13px 14px;
+  }
+
+  .modal-foot {
+    padding: 11px 14px;
+    flex-wrap: wrap;
+  }
+
+  .sidebar-foot {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+
+  .chat-composer,
+  .team-composer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toolbar-tools,
+  .toolbar-tools.collapsed,
+  .toolbar-toggle-chev,
+  .help-panel,
+  .help-card-chev,
+  .compact-hover-ops {
+    transition: none;
+  }
+}
