@@ -3004,7 +3004,7 @@ function renderModal(): string {
       relayUrl: "",
       roomId: "",
       e2eeKey: "",
-      mobileBaseUrl: "https://fallahibagaskara.github.io/muse-switcher/mobile/",
+      mobileBaseUrl: "https://wisnurafi.github.io/muse-switcher/mobile/",
     };
     const st = snapshot.relayState;
     const lanUrls = st?.lanUrls || [];
