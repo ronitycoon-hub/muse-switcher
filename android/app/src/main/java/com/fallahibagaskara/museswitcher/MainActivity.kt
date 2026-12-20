@@ -3074,12 +3074,12 @@ class MainActivity : Activity() {
         col.addView(ui.button("💡 " + DonCobraPreset.PRODUCT_TEAM_NAME + " (1 tap)") {
             val team = DonCobraPreset.applyProductTeam(store)
             if (team == null) {
-                toast(L("Name accounts Barzini and Paulie first (Clemenza and Tessio join too).",
-                    "Beri nama akun Barzini dan Paulie dulu (Clemenza dan Tessio ikut bergabung).",
-                    "请先把账号命名为 Barzini 和 Paulie（Clemenza 和 Tessio 也会加入）。"))
+                toast(L("Name accounts Corleone and Paulie first (Clemenza and Tessio join too).",
+                    "Beri nama akun Corleone dan Paulie dulu (Clemenza dan Tessio ikut bergabung).",
+                    "请先把账号命名为 Corleone 和 Paulie（Clemenza 和 Tessio 也会加入）。"))
             } else {
                 engine.invalidateKnowledge(team.id)
-                toast(L("Product team ready. Barzini leads.", "Tim produk siap. Barzini jadi pemimpin.", "产品团队已就绪，由 Barzini 带领。"))
+                toast(L("Product team ready. Corleone leads.", "Tim produk siap. Corleone jadi pemimpin.", "产品团队已就绪，由 Corleone 带领。"))
                 show(Screen.TeamThread(team.id))
             }
         })

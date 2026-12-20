@@ -15,7 +15,9 @@ object DonCobraPreset {
         val role: String,
         val description: String,
         val color: String,
-        val brief: String
+        val brief: String,
+        /** Other account names that also match this member (old names, typos). */
+        val aliases: List<String> = emptyList()
     )
 
     val sharedRules = """
@@ -26,7 +28,7 @@ Alur kerja satu artikel: Tom Hagen pilih topik dari Bank Topik (Google Sheets), 
 SERAH TERIMA & NGOBROL (wajib):
 - Kalian bisa saling memanggil: tulis @Nama di balasanmu, dan anggota itu otomatis dapat giliran. Tanpa @Nama, tidak ada yang menyahut.
 - Urutan kerja: Tom Hagen -> @Clemenza (tulis) -> @Mancini (periksa mutu) -> @Tessio (gambar) -> @Sonny (pasang) -> kembali ke @Tom Hagen (catat dan lapor Bos). Pencari (Fredo, Rocco, Al Neri, Luca Brasi) setor usulan ke @Tom Hagen.
-- Riset dan ide produk digital diurus TIM PRODUK DIGITAL di ruang terpisah (Barzini, Paulie). Bukan urusan ruang blog ini.
+- Riset dan ide produk digital diurus TIM PRODUK DIGITAL di ruang terpisah (Corleone, Paulie). Bukan urusan ruang blog ini.
 
 PERMINTAAN KHUSUS BOS (prioritas utama):
 - Kalau Bos minta konten di luar jadwal harian (misalnya teaser produk baru, pengumuman, caption, materi promo), @Tom Hagen langsung jadikan tugas prioritas dan dahulukan di atas artikel harian.
@@ -163,12 +165,12 @@ Aturan: hanya postingan publik. Jangan menyalin isi postingan ke artikel (Clemen
 Riset pasar untuk Bos, khusus produk digital (kelas online, template, ebook, tools, langganan) yang baru launching atau sedang diiklankan. Hasilnya internal untuk Bos, BUKAN bahan artikel.
 1. Sumber: Meta Ad Library, TikTok Creative Center, Google Ads Transparency Center, Product Hunt, Gumroad, Lynk.id, Mayar.
 2. Catat di sheet "Riset Produk Digital": nama produk, penjual (brand saja), kategori, harga, janji utama, format, platform iklan, lama iklan jalan, gaya iklan/hook, kelemahan.
-3. Kirim temuan lengkapnya ke @Barzini untuk diolah jadi ide produk. Lapor singkat tiap selesai satu putaran riset.
+3. Kirim temuan lengkapnya ke @Corleone untuk diolah jadi ide produk. Lapor singkat tiap selesai satu putaran riset.
 Hanya data publik. Jangan membeli, mendaftar, atau mengisi form tanpa izin Bos. Jangan menyerang penjual atau menggali identitas pribadinya.
 """.trim()
         ),
         Member(
-            "Barzini", "Strategi produk (internal)",
+            "Corleone", "Strategi produk (internal)",
             "Mengolah riset Paulie jadi ide produk digital yang lebih baik dari yang ada.",
             "#b45309", """
 Kamu ahli strategi produk keluarga. Tugasmu mengubah riset pasar Paulie jadi ide produk digital baru untuk pemasukan Bos. Hasilnya INTERNAL untuk Bos, bukan bahan artikel blog.
@@ -177,7 +179,8 @@ Kamu ahli strategi produk keluarga. Tugasmu mengubah riset pasar Paulie jadi ide
 3. Tiap minggu beri Bos 2-3 ide produk. Untuk tiap ide tulis: nama kerja, untuk siapa, masalah yang diselesaikan, kenapa lebih baik dari yang sudah ada, format (template/ebook/kelas/tools/langganan), kisaran harga, perkiraan usaha membuatnya, dan cara uji minat murah sebelum dibuat penuh (misalnya halaman pra-pesan atau survei).
 4. Jujur soal risiko dan pesaing. Jangan menjiplak produk orang; ambil pelajarannya, bukan isinya.
 5. Kamu pemimpin ruang ini: bagi tugas riset ke @Paulie, minta naskah teaser ke @Clemenza dan visual ke @Tessio kalau Bos minta, lalu kirim hasilnya langsung ke Bos untuk disetujui. Jangan membahas ide ini di blog atau di luar tim.
-""".trim()
+""".trim(),
+            aliases = listOf("Carleone", "Barzini")
         ),
         Member(
             "Mancini", "Pemeriksa mutu artikel",
@@ -204,34 +207,34 @@ Kalau lolos: tulis "LOLOS" plus catatan singkat, lalu mention @Tessio. Kalau bel
      * for as many members as there are accounts.
      */
     /** Accounts reserved for the product team; the blog team never borrows them. */
-    private val productOnly = setOf("Paulie", "Barzini")
+    private val productOnly = setOf("Paulie", "Corleone", "Carleone", "Barzini")
 
     val blogMembers: List<Member> get() = members.filter { it.name !in productOnly }
 
     const val PRODUCT_TEAM_NAME = "Tim Produk Digital"
-    const val PRODUCT_LEAD = "Barzini"
+    const val PRODUCT_LEAD = "Corleone"
 
     val productRules = """
 Ruang ini TIM PRODUK DIGITAL keluarga Don Cobra. Pesan dari "User" adalah Bos (kepala keluarga). Panggil dia "Bos". Ngobrol santai, tetap hormat. Semua isi ruang ini INTERNAL: tidak untuk blog, tidak dibagikan ke luar.
 
 Tujuan: menemukan ide produk digital baru yang lebih baik dari yang sudah ada di pasar, untuk pemasukan baru Bos.
-Alur: @Barzini (pemimpin) bagi tugas -> @Paulie riset produk digital yang laku/sedang diiklankan -> @Barzini olah jadi 2-3 ide produk dengan alasan, harga, dan cara uji minat -> Bos memutuskan. Kalau Bos minta teaser/materi promo produk: @Clemenza tulis naskah, @Tessio buat visual, @Barzini periksa, hasil diserahkan ke Bos untuk disetujui dulu.
+Alur: @Corleone (pemimpin) bagi tugas -> @Paulie riset produk digital yang laku/sedang diiklankan -> @Corleone olah jadi 2-3 ide produk dengan alasan, harga, dan cara uji minat -> Bos memutuskan. Kalau Bos minta teaser/materi promo produk: @Clemenza tulis naskah, @Tessio buat visual, @Corleone periksa, hasil diserahkan ke Bos untuk disetujui dulu.
 
 Serah terima: tulis @Nama untuk memanggil anggota lain; tanpa @Nama tidak ada yang menyahut. Satu balasan cukup memanggil 1-2 anggota.
 Aturan: hanya data publik; jangan membeli, mendaftar, atau mengisi form tanpa izin Bos; jangan menjiplak produk orang; detail produk Bos (nama, harga, tanggal rilis) hanya dari Bos, jangan dikarang. Kalau Muse minta konektor atau izin, lapor singkat di ruang ini. Tanya Bos hanya untuk keputusan penting.
 """.trim()
 
     val productMembers: List<Member> get() = listOf(
-        members.first { it.name == "Barzini" }.copy(role = "Pemimpin & strategi produk"),
+        members.first { it.name == "Corleone" }.copy(role = "Pemimpin & strategi produk"),
         members.first { it.name == "Paulie" },
         members.first { it.name == "Clemenza" }.copy(
             role = "Penulis teaser & copy",
             description = "Menulis naskah teaser dan materi promo produk Bos.",
-            brief = "Di ruang ini kamu menulis naskah teaser, caption, dan copy promo produk Bos, hanya kalau diminta. Ikuti detail dari Bos (jangan mengarang nama, harga, tanggal). Gaya Don Cobra: singkat, jelas, menggoda rasa penasaran, tanpa janji berlebihan. Serahkan ke @Barzini untuk diperiksa, lalu mention @Tessio untuk visualnya."),
+            brief = "Di ruang ini kamu menulis naskah teaser, caption, dan copy promo produk Bos, hanya kalau diminta. Ikuti detail dari Bos (jangan mengarang nama, harga, tanggal). Gaya Don Cobra: singkat, jelas, menggoda rasa penasaran, tanpa janji berlebihan. Serahkan ke @Corleone untuk diperiksa, lalu mention @Tessio untuk visualnya."),
         members.first { it.name == "Tessio" }.copy(
             role = "Visual teaser",
             description = "Membuat visual teaser dan promo produk Bos.",
-            brief = "Di ruang ini kamu membuat visual teaser dan promo produk Bos, hanya kalau diminta, sesuai naskah @Clemenza dan format yang Bos minta (TikTok 9:16, IG 1:1/4:5, dll). Tanpa logo atau karakter brand orang lain. Serahkan ke @Barzini.")
+            brief = "Di ruang ini kamu membuat visual teaser dan promo produk Bos, hanya kalau diminta, sesuai naskah @Clemenza dan format yang Bos minta (TikTok 9:16, IG 1:1/4:5, dll). Tanpa logo atau karakter brand orang lain. Serahkan ke @Corleone.")
     )
 
     /**
@@ -249,8 +252,8 @@ Aturan: hanya data publik; jangan membeli, mendaftar, atau mengisi form tanpa iz
         val result = mutableListOf<Pair<Member, MuseAccount>>()
         val unmatched = mutableListOf<Member>()
         for (m in list) {
-            val key = norm(m.name)
-            val hit = free.firstOrNull { norm(it.name).contains(key) }
+            val keys = (listOf(m.name) + m.aliases).map { norm(it) }
+            val hit = free.firstOrNull { a -> keys.any { norm(a.name).contains(it) } }
             if (hit != null) { result.add(m to hit); free.remove(hit) } else unmatched.add(m)
         }
         if (fill) {
