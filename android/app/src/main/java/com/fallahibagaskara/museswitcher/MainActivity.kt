@@ -3032,6 +3032,22 @@ class MainActivity : Activity() {
                     "Tambahkan minimal satu akun dulu.", "请先添加至少一个账号。"))
             } else show(Screen.TeamSettings(null))
         })
+        col.addView(ui.spacer(10))
+        col.addView(ui.button("\u26A1 " + DonCobraPreset.TEAM_NAME + " (1 tap)") {
+            if (store.accounts.isEmpty()) {
+                toast(L("Log in Muse accounts first. Name each account after a member: Tom Hagen, Clemenza, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Paulie.", "Login akun Muse dulu. Beri nama akun sesuai anggota: Tom Hagen, Clemenza, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Paulie.", "请先登录 Muse 账号，并按成员命名：Tom Hagen, Clemenza, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Paulie。"))
+            } else {
+                val team = DonCobraPreset.applyTo(store)
+                if (team != null) {
+                    engine.invalidateKnowledge(team.id)
+                    val n = team.members.size
+                    toast(if (n < DonCobraPreset.members.size)
+                        L("Team ready with $n of ${DonCobraPreset.members.size} members. Add accounts and tap again to complete it.", "Tim siap dengan $n dari ${DonCobraPreset.members.size} anggota. Tambah akun lalu tap lagi untuk melengkapi.", "团队已就绪：${DonCobraPreset.members.size} 位中的 $n 位。添加账号后再点一次补全。")
+                    else L("Team ready. Tom Hagen is the orchestrator.", "Tim siap. Tom Hagen jadi orkestrator.", "团队已就绪，Tom Hagen 担任协调者。"))
+                    show(Screen.TeamThread(team.id))
+                }
+            }
+        })
         col.addView(ui.spacer(16))
         val teams = store.groups.filter { it.isTeam }
         if (teams.isEmpty()) {
@@ -3935,6 +3951,14 @@ class MainActivity : Activity() {
         val nameInput = ui.input(
             L("Team name", "Nama tim", "团队名称"), group.name)
         col.addView(nameInput)
+        col.addView(ui.spacer(12))
+        col.addView(ui.label(L("Team rules", "Aturan tim", "团队规则"), 16f, ui.text, true))
+        col.addView(ui.mutedLabel(L(
+            "Every member reads these on each turn. Put the blog URL and start date here.", "Dibaca semua anggota di tiap giliran. Isi URL blog dan tanggal mulai di sini.", "每位成员每轮都会读取。在这里填写博客网址和开始日期。"), 12f))
+        col.addView(ui.spacer(6))
+        val rulesInput = ui.input(L("Team rules", "Aturan tim", "团队规则"), group.sharedContext,
+            multiline = true, minLines = 4)
+        col.addView(rulesInput)
         col.addView(ui.spacer(18))
         col.addView(ui.label(
             L("Members", "Anggota", "成员"), 16f, ui.text, true))
@@ -4101,6 +4125,7 @@ class MainActivity : Activity() {
                 return@button
             }
             group.name = nameInput.text.toString().trim().ifEmpty { L("Team", "Tim", "团队") }
+            group.sharedContext = rulesInput.text.toString().trim().take(8000)
             group.workflowMode = GroupWorkflowMode.ROOM
             group.maxRelayHops = 8
             group.members = picked.map {

@@ -638,13 +638,16 @@ data class TeamMemberProfile(
     var description: String = "",
     var colorHex: String = "#2563eb",
     /** Local photo file name under filesDir/team-avatars, if picked. */
-    var avatarFile: String? = null
+    var avatarFile: String? = null,
+    /** Don Cobra: private job brief, sent only in this member's own turns. */
+    var brief: String = ""
 ) {
     fun toJson() = JSONObject().also { o ->
         o.put("accountId", accountId); o.put("displayName", displayName)
         o.put("role", role); o.put("description", description)
         o.put("colorHex", colorHex)
         avatarFile?.let { o.put("avatarFile", it) }
+        if (brief.isNotEmpty()) o.put("brief", brief)
     }
     companion object {
         fun fromJson(o: JSONObject) = TeamMemberProfile(
@@ -653,7 +656,8 @@ data class TeamMemberProfile(
             role = o.optString("role"),
             description = o.optString("description"),
             colorHex = o.optString("colorHex").ifEmpty { "#2563eb" },
-            avatarFile = o.optString("avatarFile").ifEmpty { null }
+            avatarFile = o.optString("avatarFile").ifEmpty { null },
+            brief = o.optString("brief").take(6000)
         )
     }
 }
