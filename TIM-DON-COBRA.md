@@ -46,3 +46,4 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 - Halaman Muse tiap anggota tetap hangat setelah gilirannya (cache 6 halaman), tidak dibuang lalu dimuat ulang.
 - Jeda setelah Muse berhenti mengetik dipersingkat (2,5–5,5 detik, sebelumnya 4,5–9 detik).
 - Anggota yang jalan bersamaan 3 -> 4; jeda antar mulai 0,8 -> 0,4 detik.
+- Anggota baru: **Barzini** (strategi produk, internal: olah riset Paulie jadi 2-3 ide produk digital per minggu) dan **Mancini** (pemeriksa mutu artikel sebelum gambar/pasang). Tim jadi 11 anggota. Alur: Clemenza -> Mancini -> Tessio -> Sonny.
