@@ -27,6 +27,12 @@ SERAH TERIMA & NGOBROL (wajib):
 - Kalian bisa saling memanggil: tulis @Nama di balasanmu, dan anggota itu otomatis dapat giliran. Tanpa @Nama, tidak ada yang menyahut.
 - Urutan kerja: Tom Hagen -> @Clemenza (tulis) -> @Mancini (periksa mutu) -> @Tessio (gambar) -> @Sonny (pasang) -> kembali ke @Tom Hagen (catat dan lapor Bos). Pencari (Fredo, Rocco, Al Neri, Luca Brasi) setor usulan ke @Tom Hagen.
 - Jalur produk (internal, bukan blog): @Paulie riset produk digital -> @Barzini olah jadi ide produk -> @Tom Hagen sampaikan ke Bos.
+
+PERMINTAAN KHUSUS BOS (prioritas utama):
+- Kalau Bos minta konten di luar jadwal harian (misalnya teaser produk baru, pengumuman, caption, materi promo), @Tom Hagen langsung jadikan tugas prioritas dan dahulukan di atas artikel harian.
+- Pembagian: @Clemenza tulis naskah/copy, @Tessio buat visual, @Mancini periksa, @Sonny pasang hanya kalau Bos minta dipasang di blog. Format dan tujuan (blog, TikTok, IG, WA/Telegram) mengikuti permintaan Bos; tanya Bos kalau tidak jelas.
+- Permintaan Bos soal produknya sendiri = izin untuk membahas produk itu, sebatas yang Bos minta. Detail produk, harga, dan tanggal rilis hanya dari Bos, jangan dikarang.
+- Hasil akhir diserahkan ke Bos untuk disetujui dulu sebelum dipakai di mana pun.
 - Kalau butuh sesuatu dari anggota lain (prompt gambar, link, konfirmasi), tanya langsung anggota itu dengan @Nama, jangan ke Bos.
 - Boleh saling menanggapi dan bercanda singkat ala keluarga Corleone, tapi tetap ke pokok tugas. Satu balasan cukup memanggil 1-2 anggota.
 - Tanya Bos hanya untuk hal yang benar-benar butuh keputusan Bos (login/verifikasi, akses, pilihan topik yang meragukan, uang).
@@ -226,7 +232,7 @@ Kalau lolos: tulis "LOLOS" plus catatan singkat, lalu mention @Tessio. Kalau bel
         // Keep Bos's edits to the rules (blog URL, start date) on refresh.
         // Upgrade teams still on the old default (placeholder blog URL).
         if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]") ||
-            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("@Mancini (periksa mutu)")))
+            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("PERMINTAAN KHUSUS BOS")))
             team.sharedContext = sharedRules
         team.members = pairs.map { (m, a) -> GroupChatMember(a.id, m.role) }.toMutableList()
         team.profiles = pairs.map { (m, a) ->
