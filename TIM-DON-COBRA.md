@@ -21,3 +21,7 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 - Ikon menu jadi kotak pastel berbingkai hitam dengan emoji (gaya kartu pilar di blog).
 - Teks lebih besar; teks panjang dilipat dengan "Baca selengkapnya ▾".
 - Keterangan Chat tim vs Chat grup diperjelas.
+
+## v2.4.0
+- Chat tim gaya Telegram: judul satu baris, tombol ikon kecil (‹, 📋 Tugas, ⋯), pesan saya di kanan (mint), anggota di kiri (putih), tombol Kirim ➤ di samping kotak pesan, Balas/Reaksi/Salin lewat tekan lama pesan.
+- Tombol tidak lagi melebar paksa (minWidth 0) di seluruh aplikasi.

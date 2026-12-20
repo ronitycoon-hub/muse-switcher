@@ -217,6 +217,20 @@ class Ui(val activity: Activity) {
             }
             setPadding(dp(14), dp(8), dp(14 + 4), dp(8 + 4))
             minHeight = dp(44); minimumHeight = dp(44)
+            minWidth = 0; minimumWidth = 0
+            setOnClickListener { onClick() }
+        }
+
+    /** Square 46dp button for one glyph (back, attach, @, send, more). */
+    fun iconButton(glyph: String, fill: Int = card, glyphColor: Int = text, onClick: () -> Unit): Button =
+        Button(activity).apply {
+            text = glyph; isAllCaps = false; textSize = 18f
+            stateListAnimator = null
+            background = brut(fill, 12, 3)
+            setTextColor(glyphColor)
+            setPadding(0, 0, dp(3), dp(3))
+            minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
             setOnClickListener { onClick() }
         }
 
@@ -225,8 +239,9 @@ class Ui(val activity: Activity) {
         stateListAnimator = null
         background = if (selected) brut(accent, 20, 3) else brut(card, 20, 3)
         setTextColor(if (selected) Color.WHITE else this@Ui.text)
-        setPadding(dp(12), dp(4), dp(12), dp(4))
-        minHeight = dp(44); minimumHeight = dp(44)
+        setPadding(dp(12), dp(4), dp(12 + 3), dp(4 + 3))
+        minHeight = dp(40); minimumHeight = dp(40)
+        minWidth = 0; minimumWidth = 0
         setOnClickListener { onClick() }
     }
 

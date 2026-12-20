@@ -3135,20 +3135,22 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(ui.card); setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
         }
-        bar.addView(ui.button("‹") { show(Screen.Teams) }, ui.lp(ui.wrap, end = 8))
+        bar.addView(ui.iconButton("‹") { show(Screen.Teams) }, ui.lp(ui.dp(46), ui.dp(46), end = 10))
         val titles = ui.column()
-        titles.addView(ui.label(group.name.ifEmpty { L("Team", "Tim", "团队") }, 17f, ui.text, true))
+        titles.addView(ui.label(group.name.ifEmpty { L("Team", "Tim", "团队") }, 17f, ui.text, true).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         val orchestrator = teamMembers(group)
             .firstOrNull { it.first == group.orchestratorId }?.second
         titles.addView(ui.mutedLabel(
             L("Room · ${teamMembers(group).size} ", "Ruang · ${teamMembers(group).size} ", "房间 · ${teamMembers(group).size} ") +
                 L("members", "anggota", "位成员") +
-                (orchestrator?.let { " · @$it" } ?: ""), 11f))
+                (orchestrator?.let { " · @$it" } ?: ""), 11f).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         bar.addView(titles, ui.lp(0, weight = 1f))
-        bar.addView(ui.button(L("Tasks", "Tugas", "任务")) {
+        bar.addView(ui.iconButton("📋", ui.yellow) {
             show(Screen.TaskBoard(groupId))
-        }, ui.lp(ui.wrap, end = 8))
-        bar.addView(ui.button("⋯") { teamOverflowMenu(groupId) }, ui.lp(ui.wrap))
+        }.apply { contentDescription = L("Tasks", "Tugas", "任务") }, ui.lp(ui.dp(46), ui.dp(46), start = 8, end = 8))
+        bar.addView(ui.iconButton("⋯") { teamOverflowMenu(groupId) }, ui.lp(ui.dp(46), ui.dp(46)))
         col.addView(bar)
 
         val pinned = ui.column()
@@ -3182,7 +3184,8 @@ class MainActivity : Activity() {
         val composer = ui.input(
             L("Message the team…  @ to mention",
                 "Pesan ke tim…  @ buat mention", "给团队发消息…  @ 提及成员"),
-            drafts[groupId] ?: "", multiline = true, minLines = 2)
+            drafts[groupId] ?: "", multiline = true, minLines = 1)
+        composer.maxLines = 5
         teamComposer = composer
         composer.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -3195,17 +3198,18 @@ class MainActivity : Activity() {
         installPasteImage(composer, groupId)
         val inputRow = ui.row()
         inputRow.setPadding(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(4))
-        inputRow.addView(ui.button("＋") { teamAttachMenu(groupId) },
-            ui.lp(ui.wrap, end = 8))
-        inputRow.addView(ui.button("@") { teamMentionPicker(groupId) },
-            ui.lp(ui.wrap, end = 8))
+        inputRow.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(12))
+        inputRow.gravity = Gravity.BOTTOM
+        inputRow.addView(ui.iconButton("＋") { teamAttachMenu(groupId) },
+            ui.lp(ui.dp(46), ui.dp(46), end = 6))
+        inputRow.addView(ui.iconButton("@") { teamMentionPicker(groupId) },
+            ui.lp(ui.dp(46), ui.dp(46), end = 6))
         inputRow.addView(composer, ui.lp(0, weight = 1f))
-        col.addView(inputRow)
-
+        // Send / stop sits next to the box, like Telegram.
         val actions = ui.row()
-        actions.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(14))
         teamActions = actions
-        col.addView(actions)
+        inputRow.addView(actions, ui.lp(ui.wrap, start = 6))
+        col.addView(inputRow)
 
         updateTeamThread(groupId, scrollToBottom = true)
         return col
@@ -3323,12 +3327,11 @@ class MainActivity : Activity() {
         teamActions?.let { actions ->
             actions.removeAllViews()
             if (engine.isRunning && engine.runningGroupId == groupId) {
-                actions.addView(ui.button(
-                    L("Cancel round", "Batalkan ronde", "取消回合"),
-                    dangerBtn = true) { engine.cancel() },
-                    ui.lp(0, weight = 1f))
+                actions.addView(ui.iconButton("■", ui.pink, ui.danger) { engine.cancel() }.apply {
+                    contentDescription = L("Cancel round", "Batalkan ronde", "取消回合") },
+                    ui.lp(ui.dp(46), ui.dp(46)))
             } else {
-                val send = ui.button(L("Send", "Kirim", "发送"), primary = true) {
+                val send = ui.iconButton("➤", ui.accent, Color.WHITE) {
                     val text = teamComposer?.text?.toString() ?: ""
                     val refusal = engine.sendTeam(
                         groupId, text, teamReplyToId, teamPendingFiles.toList())
@@ -3343,7 +3346,7 @@ class MainActivity : Activity() {
                     }
                 }
                 send.contentDescription = L("Send", "Kirim", "发送")
-                actions.addView(send, ui.lp(0, weight = 1f))
+                actions.addView(send, ui.lp(ui.dp(46), ui.dp(46)))
             }
         }
         if (scrollToBottom || nearBottom) {
@@ -3688,13 +3691,11 @@ class MainActivity : Activity() {
         bubbleCol.addView(head)
         bubbleCol.addView(ui.spacer(4))
 
+        // Telegram-like bubbles in blog colours: mine = mint on the right,
+        // members = white on the left, both with a black ink outline.
         val bubble = ui.column()
-        val tint = Color.argb(if (ui.dark) 46 else 30,
-            Color.red(color), Color.green(color), Color.blue(color))
-        bubble.background = ui.rounded(
-            if (isUser) ui.accent else tint, 16,
-            if (isUser) null else color)
-        bubble.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(10))
+        bubble.background = ui.rounded(if (isUser) ui.mint else ui.card, 16, ui.ink)
+        bubble.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
 
         // Reply quote.
         val reply = m.replyToId?.let { id ->
@@ -3703,17 +3704,17 @@ class MainActivity : Activity() {
         if (reply != null) {
             val quote = ui.column()
             quote.background = ui.rounded(
-                if (isUser) Color.argb(40, 255, 255, 255) else ui.card, 10)
+                ui.yellow, 10)
             quote.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6))
             val who = if (reply.isUser) L("You", "Kamu", "你") else reply.senderName
             quote.addView(ui.label(who, 12f,
-                if (isUser) Color.WHITE else memberColor(group, reply.accountId),
+                memberColor(group, reply.accountId),
                 true))
             quote.addView(ui.label(
                 Markdown.plainText(reply.content)
                     .replace(Regex("\\s+"), " ").take(180)
                     .ifEmpty { L("Attachment", "Lampiran", "附件") },
-                12f, if (isUser) Color.WHITE else ui.muted))
+                12f, ui.muted))
             bubble.addView(quote)
             bubble.addView(ui.spacer(8))
         }
@@ -3725,8 +3726,8 @@ class MainActivity : Activity() {
         when {
             m.content.isNotEmpty() -> bubble.addView(
                 MarkdownView(ui).render(m.content, mentionColors,
-                    if (isUser) Color.WHITE else ui.text,
-                    linkColor = if (isUser) Color.WHITE else ui.accent))
+                    ui.text,
+                    linkColor = ui.accent))
             !isUser && !m.status.isTerminal -> bubble.addView(ui.label(
                 progress ?: when (m.status) {
                     GroupChatStatus.QUEUED -> L(
@@ -3743,9 +3744,10 @@ class MainActivity : Activity() {
         m.error?.let {
             bubble.addView(ui.spacer(6))
             bubble.addView(ui.label(it, 13f,
-                if (isUser) Color.WHITE else ui.danger))
+                ui.danger))
         }
-        bubbleCol.addView(bubble)
+        bubbleCol.addView(bubble, ui.lp(ui.wrap))
+        bubble.setOnLongClickListener { teamMessageMenu(group.id, m); true }
 
         // Reactions row.
         if (m.reactions.isNotEmpty()) {
@@ -3768,39 +3770,22 @@ class MainActivity : Activity() {
             bubbleCol.addView(reactionsRow)
         }
 
-        // Actions: agent Reply / React / More-copy; user Reply / Copy /
-        // More-delete (desktop order), all 44dp targets.
-        bubbleCol.addView(ui.spacer(4))
-        val actions = ui.row()
-        actions.addView(ui.button(L("Reply", "Balas", "回复")) {
-            teamReplyToId = m.id
-            teamReplyGroupId = group.id
-            drawTeamReplyBar(group.id)
-            teamComposer?.requestFocus()
-        }, ui.lp(ui.wrap, end = 8))
-        if (isUser) {
-            actions.addView(ui.button(L("Copy", "Salin", "复制")) {
-                copyText(m.content)
-            }, ui.lp(ui.wrap, end = 8))
-        } else {
-            actions.addView(ui.button(L("React", "Reaksi", "回应")) {
-                reactionPicker(group, m)
-            }, ui.lp(ui.wrap, end = 8))
-        }
-        actions.addView(ui.button("⋯") { teamMessageMenu(group.id, m) },
-            ui.lp(ui.wrap))
+        // Reply / React / Copy / Pin live in the long-press menu (like
+        // Telegram); only Retry stays visible on a failed message.
         if (!isUser && m.status in listOf(
                 GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN,
                 GroupChatStatus.TIMED_OUT)) {
-            actions.addView(ui.button(L("Retry", "Coba lagi", "重试")) {
+            bubbleCol.addView(ui.spacer(4))
+            bubbleCol.addView(ui.button(L("Retry", "Coba lagi", "重试")) {
                 engine.retry(group.id, m.id)?.let {
                     alert(L("Not retried", "Tidak dicoba lagi", "未重试"), it)
                 }
-            }, ui.lp(ui.wrap, start = 8))
+            }, ui.lp(ui.wrap))
         }
-        bubbleCol.addView(actions)
+        bubbleCol.addView(ui.spacer(10))
 
-        row.addView(bubbleCol, ui.lp(0, weight = 1f))
+        if (isUser) { bubbleCol.gravity = Gravity.END; row.gravity = Gravity.END }
+        row.addView(bubbleCol, ui.lp(0, weight = 1f, start = if (isUser) 48 else 0, end = if (isUser) 0 else 32))
         outer.addView(row)
         outer.setOnLongClickListener { teamMessageMenu(group.id, m); true }
         return outer
