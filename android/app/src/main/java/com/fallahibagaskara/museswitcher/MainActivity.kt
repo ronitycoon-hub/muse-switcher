@@ -3063,11 +3063,24 @@ class MainActivity : Activity() {
                 if (team != null) {
                     engine.invalidateKnowledge(team.id)
                     val n = team.members.size
-                    toast(if (n < DonCobraPreset.members.size)
-                        L("Team ready with $n of ${DonCobraPreset.members.size} members. Add accounts and tap again to complete it.", "Tim siap dengan $n dari ${DonCobraPreset.members.size} anggota. Tambah akun lalu tap lagi untuk melengkapi.", "团队已就绪：${DonCobraPreset.members.size} 位中的 $n 位。添加账号后再点一次补全。")
+                    toast(if (n < DonCobraPreset.blogMembers.size)
+                        L("Team ready with $n of ${DonCobraPreset.blogMembers.size} members. Add accounts and tap again to complete it.", "Tim siap dengan $n dari ${DonCobraPreset.blogMembers.size} anggota. Tambah akun lalu tap lagi untuk melengkapi.", "团队已就绪：${DonCobraPreset.blogMembers.size} 位中的 $n 位。添加账号后再点一次补全。")
                     else L("Team ready. Tom Hagen is the orchestrator.", "Tim siap. Tom Hagen jadi orkestrator.", "团队已就绪，Tom Hagen 担任协调者。"))
                     show(Screen.TeamThread(team.id))
                 }
+            }
+        })
+        col.addView(ui.spacer(10))
+        col.addView(ui.button("💡 " + DonCobraPreset.PRODUCT_TEAM_NAME + " (1 tap)") {
+            val team = DonCobraPreset.applyProductTeam(store)
+            if (team == null) {
+                toast(L("Name accounts Barzini and Paulie first (Clemenza and Tessio join too).",
+                    "Beri nama akun Barzini dan Paulie dulu (Clemenza dan Tessio ikut bergabung).",
+                    "请先把账号命名为 Barzini 和 Paulie（Clemenza 和 Tessio 也会加入）。"))
+            } else {
+                engine.invalidateKnowledge(team.id)
+                toast(L("Product team ready. Barzini leads.", "Tim produk siap. Barzini jadi pemimpin.", "产品团队已就绪，由 Barzini 带领。"))
+                show(Screen.TeamThread(team.id))
             }
         })
         col.addView(ui.spacer(16))

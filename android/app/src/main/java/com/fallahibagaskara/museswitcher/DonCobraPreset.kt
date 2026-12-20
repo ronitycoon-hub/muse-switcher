@@ -1,7 +1,7 @@
 package com.fallahibagaskara.museswitcher
 
 /**
- * Don Cobra blog team preset: the nine Corleone members with their roles
+ * Don Cobra blog team preset: the Corleone members (blog + product teams) with their roles
  * and private briefs, Tom Hagen as orchestrator, and the shared team rules.
  * Accounts are matched by account name first (name the Muse account after
  * the member, e.g. "Tom Hagen"), then filled in account order.
@@ -26,7 +26,7 @@ Alur kerja satu artikel: Tom Hagen pilih topik dari Bank Topik (Google Sheets), 
 SERAH TERIMA & NGOBROL (wajib):
 - Kalian bisa saling memanggil: tulis @Nama di balasanmu, dan anggota itu otomatis dapat giliran. Tanpa @Nama, tidak ada yang menyahut.
 - Urutan kerja: Tom Hagen -> @Clemenza (tulis) -> @Mancini (periksa mutu) -> @Tessio (gambar) -> @Sonny (pasang) -> kembali ke @Tom Hagen (catat dan lapor Bos). Pencari (Fredo, Rocco, Al Neri, Luca Brasi) setor usulan ke @Tom Hagen.
-- Jalur produk (internal, bukan blog): @Paulie riset produk digital -> @Barzini olah jadi ide produk -> @Tom Hagen sampaikan ke Bos.
+- Riset dan ide produk digital diurus TIM PRODUK DIGITAL di ruang terpisah (Barzini, Paulie). Bukan urusan ruang blog ini.
 
 PERMINTAAN KHUSUS BOS (prioritas utama):
 - Kalau Bos minta konten di luar jadwal harian (misalnya teaser produk baru, pengumuman, caption, materi promo), @Tom Hagen langsung jadikan tugas prioritas dan dahulukan di atas artikel harian.
@@ -163,7 +163,7 @@ Aturan: hanya postingan publik. Jangan menyalin isi postingan ke artikel (Clemen
 Riset pasar untuk Bos, khusus produk digital (kelas online, template, ebook, tools, langganan) yang baru launching atau sedang diiklankan. Hasilnya internal untuk Bos, BUKAN bahan artikel.
 1. Sumber: Meta Ad Library, TikTok Creative Center, Google Ads Transparency Center, Product Hunt, Gumroad, Lynk.id, Mayar.
 2. Catat di sheet "Riset Produk Digital": nama produk, penjual (brand saja), kategori, harga, janji utama, format, platform iklan, lama iklan jalan, gaya iklan/hook, kelemahan.
-3. Tiap minggu kirim ringkasan ke Bos lewat @Tom Hagen, dan kirim temuan lengkapnya ke @Barzini untuk diolah jadi ide produk.
+3. Kirim temuan lengkapnya ke @Barzini untuk diolah jadi ide produk. Lapor singkat tiap selesai satu putaran riset.
 Hanya data publik. Jangan membeli, mendaftar, atau mengisi form tanpa izin Bos. Jangan menyerang penjual atau menggali identitas pribadinya.
 """.trim()
         ),
@@ -176,7 +176,7 @@ Kamu ahli strategi produk keluarga. Tugasmu mengubah riset pasar Paulie jadi ide
 2. Cari celah: produk yang laku tapi banyak kelemahan, keluhan pembeli yang berulang, harga yang terlalu mahal untuk pasar Indonesia, kebutuhan UMKM/affiliator/reseller yang belum dilayani.
 3. Tiap minggu beri Bos 2-3 ide produk. Untuk tiap ide tulis: nama kerja, untuk siapa, masalah yang diselesaikan, kenapa lebih baik dari yang sudah ada, format (template/ebook/kelas/tools/langganan), kisaran harga, perkiraan usaha membuatnya, dan cara uji minat murah sebelum dibuat penuh (misalnya halaman pra-pesan atau survei).
 4. Jujur soal risiko dan pesaing. Jangan menjiplak produk orang; ambil pelajarannya, bukan isinya.
-5. Kirim ke Bos lewat @Tom Hagen. Jangan membahas ide ini di blog atau di luar tim.
+5. Kamu pemimpin ruang ini: bagi tugas riset ke @Paulie, minta naskah teaser ke @Clemenza dan visual ke @Tessio kalau Bos minta, lalu kirim hasilnya langsung ke Bos untuk disetujui. Jangan membahas ide ini di blog atau di luar tim.
 """.trim()
         ),
         Member(
@@ -203,37 +203,93 @@ Kalau lolos: tulis "LOLOS" plus catatan singkat, lalu mention @Tessio. Kalau bel
      * then the remaining accounts in order. Returns (member, account) pairs
      * for as many members as there are accounts.
      */
-    fun assign(accounts: List<MuseAccount>): List<Pair<Member, MuseAccount>> {
+    /** Accounts reserved for the product team; the blog team never borrows them. */
+    private val productOnly = setOf("Paulie", "Barzini")
+
+    val blogMembers: List<Member> get() = members.filter { it.name !in productOnly }
+
+    const val PRODUCT_TEAM_NAME = "Tim Produk Digital"
+    const val PRODUCT_LEAD = "Barzini"
+
+    val productRules = """
+Ruang ini TIM PRODUK DIGITAL keluarga Don Cobra. Pesan dari "User" adalah Bos (kepala keluarga). Panggil dia "Bos". Ngobrol santai, tetap hormat. Semua isi ruang ini INTERNAL: tidak untuk blog, tidak dibagikan ke luar.
+
+Tujuan: menemukan ide produk digital baru yang lebih baik dari yang sudah ada di pasar, untuk pemasukan baru Bos.
+Alur: @Barzini (pemimpin) bagi tugas -> @Paulie riset produk digital yang laku/sedang diiklankan -> @Barzini olah jadi 2-3 ide produk dengan alasan, harga, dan cara uji minat -> Bos memutuskan. Kalau Bos minta teaser/materi promo produk: @Clemenza tulis naskah, @Tessio buat visual, @Barzini periksa, hasil diserahkan ke Bos untuk disetujui dulu.
+
+Serah terima: tulis @Nama untuk memanggil anggota lain; tanpa @Nama tidak ada yang menyahut. Satu balasan cukup memanggil 1-2 anggota.
+Aturan: hanya data publik; jangan membeli, mendaftar, atau mengisi form tanpa izin Bos; jangan menjiplak produk orang; detail produk Bos (nama, harga, tanggal rilis) hanya dari Bos, jangan dikarang. Kalau Muse minta konektor atau izin, lapor singkat di ruang ini. Tanya Bos hanya untuk keputusan penting.
+""".trim()
+
+    val productMembers: List<Member> get() = listOf(
+        members.first { it.name == "Barzini" }.copy(role = "Pemimpin & strategi produk"),
+        members.first { it.name == "Paulie" },
+        members.first { it.name == "Clemenza" }.copy(
+            role = "Penulis teaser & copy",
+            description = "Menulis naskah teaser dan materi promo produk Bos.",
+            brief = "Di ruang ini kamu menulis naskah teaser, caption, dan copy promo produk Bos, hanya kalau diminta. Ikuti detail dari Bos (jangan mengarang nama, harga, tanggal). Gaya Don Cobra: singkat, jelas, menggoda rasa penasaran, tanpa janji berlebihan. Serahkan ke @Barzini untuk diperiksa, lalu mention @Tessio untuk visualnya."),
+        members.first { it.name == "Tessio" }.copy(
+            role = "Visual teaser",
+            description = "Membuat visual teaser dan promo produk Bos.",
+            brief = "Di ruang ini kamu membuat visual teaser dan promo produk Bos, hanya kalau diminta, sesuai naskah @Clemenza dan format yang Bos minta (TikTok 9:16, IG 1:1/4:5, dll). Tanpa logo atau karakter brand orang lain. Serahkan ke @Barzini.")
+    )
+
+    /**
+     * Pairs preset members with accounts: name match first; when [fill]
+     * is on, the rest of the members take leftover accounts in order
+     * (never the [reserved] names).
+     */
+    fun assign(
+        accounts: List<MuseAccount>,
+        list: List<Member> = blogMembers,
+        fill: Boolean = true,
+        reserved: Set<String> = productOnly
+    ): List<Pair<Member, MuseAccount>> {
         val free = accounts.toMutableList()
         val result = mutableListOf<Pair<Member, MuseAccount>>()
         val unmatched = mutableListOf<Member>()
-        for (m in members) {
+        for (m in list) {
             val key = norm(m.name)
             val hit = free.firstOrNull { norm(it.name).contains(key) }
             if (hit != null) { result.add(m to hit); free.remove(hit) } else unmatched.add(m)
         }
-        for (m in unmatched) {
-            val next = free.removeFirstOrNull() ?: break
-            result.add(m to next)
+        if (fill) {
+            free.removeAll { a -> reserved.any { norm(a.name).contains(norm(it)) } }
+            for (m in unmatched) {
+                val next = free.removeFirstOrNull() ?: break
+                result.add(m to next)
+            }
         }
-        return members.mapNotNull { m -> result.firstOrNull { it.first == m } }
+        return list.mapNotNull { m -> result.firstOrNull { it.first == m } }
     }
 
-    /** Creates or refreshes the Don Cobra team; returns the team, or null when there are no accounts. */
-    fun applyTo(store: AppStore): GroupChatGroup? {
-        val pairs = assign(store.accounts)
+    /** Creates or refreshes the Don Cobra blog team. */
+    fun applyTo(store: AppStore): GroupChatGroup? = applyPreset(
+        store, TEAM_NAME, assign(store.accounts), ORCHESTRATOR, sharedRules) { ctx ->
+        ctx.isBlank() || ctx.contains("[ISI NAMA/URL BLOG]") ||
+            (ctx.startsWith("Kalian satu keluarga") && !ctx.contains("TIM PRODUK DIGITAL di ruang terpisah"))
+    }
+
+    /** Creates or refreshes the product team (name match only, no borrowing). */
+    fun applyProductTeam(store: AppStore): GroupChatGroup? = applyPreset(
+        store, PRODUCT_TEAM_NAME, assign(store.accounts, productMembers, fill = false),
+        PRODUCT_LEAD, productRules) { ctx ->
+        ctx.isBlank() || (ctx.startsWith("Ruang ini TIM PRODUK DIGITAL") && ctx != productRules)
+    }
+
+    private fun applyPreset(
+        store: AppStore, name: String, pairs: List<Pair<Member, MuseAccount>>,
+        lead: String, rules: String, replaceRules: (String) -> Boolean
+    ): GroupChatGroup? {
         if (pairs.isEmpty()) return null
-        val existing = store.groups.firstOrNull { it.isTeam && it.name == TEAM_NAME }
+        val existing = store.groups.firstOrNull { it.isTeam && it.name == name }
         val team = existing ?: GroupChatGroup(
             workflowMode = GroupWorkflowMode.ROOM, maxRelayHops = 8)
-        team.name = TEAM_NAME
+        team.name = name
         team.workflowMode = GroupWorkflowMode.ROOM
         team.maxRelayHops = 8
-        // Keep Bos's edits to the rules (blog URL, start date) on refresh.
-        // Upgrade teams still on the old default (placeholder blog URL).
-        if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]") ||
-            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("PERMINTAAN KHUSUS BOS")))
-            team.sharedContext = sharedRules
+        // Keep Bos's own edits to the rules; replace only our old defaults.
+        if (replaceRules(team.sharedContext)) team.sharedContext = rules
         team.members = pairs.map { (m, a) -> GroupChatMember(a.id, m.role) }.toMutableList()
         team.profiles = pairs.map { (m, a) ->
             val old = team.profileFor(a.id)
@@ -247,7 +303,7 @@ Kalau lolos: tulis "LOLOS" plus catatan singkat, lalu mention @Tessio. Kalau bel
                 brief = m.brief
             )
         }.toMutableList()
-        team.orchestratorId = pairs.firstOrNull { it.first.name == ORCHESTRATOR }?.second?.id
+        team.orchestratorId = pairs.firstOrNull { it.first.name == lead }?.second?.id
             ?: pairs.first().second.id
         if (existing == null) store.groups.add(0, team)
         store.saveGroups()
