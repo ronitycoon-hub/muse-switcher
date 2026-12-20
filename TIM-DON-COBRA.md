@@ -15,3 +15,9 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 - Anggota baru Fredo (pencari Threads); Clemenza menulis ulang bahan dengan gaya Don Cobra.
 - Aturan tim: blog www.doncobra.com, artikel wajib ada praktik + tautan resmi alat, FAQ dan Baca Juga. Tim lama berisi placeholder diperbarui saat tombol ⚡ ditekan lagi.
 - Tambah akun: tombol nama anggota sekali tap.
+
+## v2.3.0
+- Ikon aplikasi baru: foto profil Don Cobra dengan cincin ungu/putih/teal di latar kuning (sama dengan blog).
+- Ikon menu jadi kotak pastel berbingkai hitam dengan emoji (gaya kartu pilar di blog).
+- Teks lebih besar; teks panjang dilipat dengan "Baca selengkapnya ▾".
+- Keterangan Chat tim vs Chat grup diperjelas.

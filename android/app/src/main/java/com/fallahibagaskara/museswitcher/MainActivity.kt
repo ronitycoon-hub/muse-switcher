@@ -747,9 +747,9 @@ class MainActivity : Activity() {
         groupChatsInner.addView(ui.label(L("Group Chats", "Chat grup", "群聊"), 17f, ui.text, true))
         groupChatsInner.addView(ui.spacer(12))
         val gcRow = ui.row()
-        gcRow.addView(ui.gradientTile("👥", 52, 22f))
+        gcRow.addView(ui.gradientTile("💬", 52, 24f))
         gcRow.addView(
-            ui.mutedLabel(L("Your groups, with @mentions, roles, review and A2A relay.", "Grup kamu, dengan @mention, peran, review, dan A2A relay.", "你的群组，支持 @提及、角色、评审和 A2A 接力。"), 15f),
+            ui.mutedLabel(L("Free chat with several accounts. Call one with @name. No leader, no task board.", "Ngobrol bebas dengan beberapa akun, panggil pakai @nama. Tanpa pemimpin dan papan tugas.", "与多个账号自由聊天，用 @名字 呼叫。没有领队和任务板。"), 15f),
             ui.lp(0, weight = 1f, start = 14))
         gcRow.addView(ui.label("›", 22f, ui.muted))
         groupChatsInner.addView(gcRow)
@@ -758,7 +758,7 @@ class MainActivity : Activity() {
             // iOS emptyState.
             val empty = ui.column()
             empty.gravity = Gravity.CENTER_HORIZONTAL
-            empty.addView(ui.gradientTile("👥", 84, 34f, 42))
+            empty.addView(ui.gradientTile("👋", 84, 36f, 42, ui.yellow))
             empty.addView(ui.spacer(16))
             empty.addView(ui.label(L("No accounts yet", "Belum ada akun", "还没有账号"), 20f, ui.text, true))
             empty.addView(ui.spacer(6))
@@ -832,16 +832,16 @@ class MainActivity : Activity() {
             L("Team chat", "Chat tim", "团队聊天"), 17f, ui.text, true))
         teamInner.addView(ui.spacer(12))
         val teamRow = ui.row()
-        teamRow.addView(ui.gradientTile("👥", 52, 22f))
+        teamRow.addView(ui.gradientTile("🤝", 52, 24f, fill = ui.mint))
         val teamCount = store.groups.count { it.isTeam }
         val openTasks = store.groups.filter { it.isTeam }
             .sumOf { g -> g.tasks.count { it.status != "done" && it.status != "cancelled" } }
         teamRow.addView(
             ui.mutedLabel(
                 if (teamCount == 0) L(
-                    "One room, an orchestrator, and a task board for your agents.",
-                    "Satu ruang, satu orkestrator, dan papan tugas buat agent kamu.",
-                    "一个房间、一位协调者和一块任务板，管理你的 Agent。")
+                    "For Tim Don Cobra: one room, a leader who hands out the work, and a task board.",
+                    "Untuk Tim Don Cobra: satu ruang, ada pemimpin yang membagi tugas, dan papan tugas.",
+                    "用于 Tim Don Cobra：一个房间、一位分派工作的领队和任务板。")
                 else L(
                     "$teamCount team(s) · $openTasks open task(s)",
                     "$teamCount tim · $openTasks tugas terbuka",
@@ -1050,7 +1050,7 @@ class MainActivity : Activity() {
         bkInner.addView(ui.label(L("Backup", "Cadangan", "备份"), 17f, ui.text, true))
         bkInner.addView(ui.spacer(12))
         val bkRow = ui.row()
-        bkRow.addView(ui.colorTile("⇪", "#007AFF", 36, 18f, 9))
+        bkRow.addView(ui.colorTile("🗂", "#FFF1BF", 40, 20f, 10))
         val bkCol = ui.column()
         bkCol.addView(ui.label(L("Export / Import backup", "Ekspor / Impor cadangan", "导出 / 导入备份"), 15f, ui.text, true))
         bkCol.addView(ui.mutedLabel(L("Plain cookies backup (JSON)", "Cadangan cookie polos (JSON)", "明文 Cookie 备份（JSON）"), 12f))
@@ -1192,7 +1192,7 @@ class MainActivity : Activity() {
         // line appears under the row only when there is one.
         val inner = ui.column()
         val row = ui.row()
-        row.addView(ui.colorTile("↻", "#34C759", 36, 18f, 9))
+        row.addView(ui.colorTile("🔄", "#FFE2E2", 40, 20f, 10))
         val textCol = ui.column()
         textCol.addView(ui.label(L("Check for updates", "Cek pembaruan", "检查更新"), 15f, ui.text, true))
         textCol.addView(ui.mutedLabel(

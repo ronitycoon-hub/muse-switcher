@@ -152,17 +152,47 @@ class Ui(val activity: Activity) {
     val match: Int get() = ViewGroup.LayoutParams.MATCH_PARENT
 
     fun title(s: String, size: Float = 24f): TextView = TextView(activity).apply {
-        text = s; textSize = size; setTextColor(this@Ui.text)
+        text = s; textSize = size * textScale; setTextColor(this@Ui.text)
         typeface = hand
     }
 
+    /** Handwriting reads smaller than system text, so every label is scaled up a bit. */
+    val textScale = 1.15f
+
     fun label(s: String, size: Float = 15f, color: Int = text, bold: Boolean = false): TextView =
         TextView(activity).apply {
-            text = s; textSize = size; setTextColor(color)
+            textSize = size * textScale; setTextColor(color)
             typeface = hand
             if (bold) paint.isFakeBoldText = true
-            setLineSpacing(0f, 1.15f)
+            setLineSpacing(dp(2).toFloat(), 1.2f)
+            collapsible(this, s)
         }
+
+    /**
+     * Long help text starts folded (first ~160 chars) with a
+     * "Read more" link; a tap toggles the full text.
+     */
+    fun collapsible(tv: TextView, full: String, limit: Int = 220) {
+        if (full.length <= limit) { tv.text = full; return }
+        var cut = full.lastIndexOf(' ', 160).let { if (it < 80) 160 else it }
+        val more = L(" Read more ▾", " Baca selengkapnya ▾", " 展开 ▾")
+        val less = L(" Close ▴", " Tutup ▴", " 收起 ▴")
+        fun styled(body: String, tail: String): CharSequence =
+            android.text.SpannableStringBuilder(body).apply {
+                val st = length; append(tail)
+                setSpan(android.text.style.ForegroundColorSpan(accent), st, length, 0)
+                setSpan(android.text.style.UnderlineSpan(), st, length, 0)
+            }
+        val folded = styled(full.substring(0, cut).trimEnd() + "…", more)
+        val open = styled(full, less)
+        var expanded = false
+        tv.text = folded
+        tv.isClickable = true
+        tv.setOnClickListener {
+            expanded = !expanded
+            tv.text = if (expanded) open else folded
+        }
+    }
 
     fun mutedLabel(s: String, size: Float = 13f): TextView = label(s, size, muted)
 
@@ -177,7 +207,7 @@ class Ui(val activity: Activity) {
 
     fun button(s: String, primary: Boolean = false, dangerBtn: Boolean = false, onClick: () -> Unit): Button =
         Button(activity).apply {
-            text = s; isAllCaps = false; textSize = 14f
+            text = s; isAllCaps = false; textSize = 15f * textScale
             typeface = hand
             stateListAnimator = null
             when {
@@ -203,7 +233,7 @@ class Ui(val activity: Activity) {
     fun input(hintText: String, value: String = "", multiline: Boolean = false, minLines: Int = 1): EditText =
         EditText(activity).apply {
             hint = hintText; setText(value)
-            textSize = 15f; setTextColor(this@Ui.text); setHintTextColor(muted)
+            textSize = 16f * textScale; setTextColor(this@Ui.text); setHintTextColor(muted)
             typeface = hand
             background = brut(card, 12, 3)
             setPadding(dp(14), dp(12), dp(14 + 3), dp(12 + 3))
@@ -383,14 +413,13 @@ class Ui(val activity: Activity) {
     }
 
     /** Square tile with the hero gradient — the Group Chats icon on iOS (52dp, 15dp radius). */
-    fun gradientTile(glyph: String, sizeDp: Int = 52, glyphSize: Float = 22f, radiusDp: Int = 15): TextView =
+    fun gradientTile(glyph: String, sizeDp: Int = 52, glyphSize: Float = 22f, radiusDp: Int = 15, fill: Int = lilac): TextView =
         TextView(activity).apply {
             text = glyph; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); textSize = glyphSize
+            setTextColor(Color.BLACK); textSize = glyphSize
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                colors = intArrayOf(heroStart, heroEnd)
-                orientation = GradientDrawable.Orientation.TL_BR
+                setColor(fill)
                 cornerRadius = dp(radiusDp).toFloat()
                 setStroke(dp(2), ink)
             }
@@ -401,7 +430,7 @@ class Ui(val activity: Activity) {
     fun colorTile(glyph: String, colorHex: String, sizeDp: Int = 36, glyphSize: Float = 18f, radiusDp: Int = 9): TextView =
         TextView(activity).apply {
             text = glyph; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); textSize = glyphSize
+            setTextColor(Color.BLACK); textSize = glyphSize
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 setColor(try { Color.parseColor(colorHex) } catch (e: Exception) { accent })
