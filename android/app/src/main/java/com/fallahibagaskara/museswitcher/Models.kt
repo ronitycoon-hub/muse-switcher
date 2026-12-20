@@ -991,6 +991,20 @@ class AppStore(context: Context) {
 
     fun avatarDir(): File = File(dir, "team-avatars").apply { mkdirs() }
 
+    /**
+     * The account's photo wherever it is shown: the first photo set for
+     * this account in any team, so one upload works everywhere.
+     */
+    fun accountPhoto(accountId: String?): File? {
+        if (accountId == null) return null
+        for (g in groups) for (p in g.profiles) {
+            if (p.accountId != accountId) continue
+            val f = avatarFile(p) ?: continue
+            if (f.exists()) return f
+        }
+        return null
+    }
+
     private fun readJson(name: String): JSONObject? = StoreFiles.readJson(dir, name)
 
     private fun writeJson(name: String, o: JSONObject) =

@@ -49,3 +49,6 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 - Anggota baru: **Corleone** (strategi produk, internal: olah riset Paulie jadi 2-3 ide produk digital per minggu) dan **Mancini** (pemeriksa mutu artikel sebelum gambar/pasang). Tim jadi 11 anggota. Alur: Clemenza -> Mancini -> Tessio -> Sonny.
 - Aturan "Permintaan khusus Bos": konten di luar jadwal (teaser produk, pengumuman, promo) jadi prioritas, dikerjakan Clemenza/Tessio/Mancini, diserahkan ke Bos untuk disetujui dulu.
 - **Dua tim terpisah:** tombol ⚡ Tim Blog Don Cobra (9 anggota: Tom Hagen, Clemenza, Mancini, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Fredo) dan tombol 💡 Tim Produk Digital (Corleone pemimpin, Paulie riset, Clemenza teaser/copy, Tessio visual). Akun Paulie dan Corleone tidak dipinjam tim blog.
+
+## v2.7.1
+- Foto profil berlaku per akun di semua tempat (kartu akun, Kelola, Chat tim, Chat grup, pengaturan tim, tim lain). Cukup pasang sekali di salah satu tim.

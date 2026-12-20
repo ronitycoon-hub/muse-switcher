@@ -961,7 +961,7 @@ class MainActivity : Activity() {
             for (acc in store.accounts) {
                 val inner = ui.column()
                 val r = ui.row()
-                r.addView(ui.avatar(acc.name, acc.colorHex, 52))
+                r.addView(ui.avatarPhoto(acc.name, acc.colorHex, store.accountPhoto(acc.id), 52))
                 val names = ui.column()
                 names.addView(ui.label(acc.name, 17f, ui.text, true))
                 names.addView(ui.mutedLabel(
@@ -1923,7 +1923,7 @@ class MainActivity : Activity() {
                 if (checked) manageSelected.add(acc.id) else manageSelected.remove(acc.id)
             }
             r.addView(box)
-            r.addView(ui.avatar(acc.name, acc.colorHex, 38))
+            r.addView(ui.avatarPhoto(acc.name, acc.colorHex, store.accountPhoto(acc.id), 38))
             val nameCol = ui.column()
             nameCol.addView(ui.label("  ${acc.name}", 16f, ui.text, true))
             acc.proxy?.let { proxy ->
@@ -2712,7 +2712,7 @@ class MainActivity : Activity() {
         if (m.isUser) {
             r.addView(ui.label(L("Me", "Saya", "我"), 14f, ui.accent, true), ui.lp(0, weight = 1f))
         } else {
-            r.addView(ui.avatar(m.senderName, m.colorHex ?: "#2462EA", 30))
+            r.addView(ui.avatarPhoto(m.senderName, m.colorHex ?: "#2462EA", store.accountPhoto(m.accountId), 30))
             var head = "  " + m.senderName
             m.stageLabel?.let { head += " · $it" }
             if (m.autoRouted) head += " · @Muse"
@@ -3032,8 +3032,8 @@ class MainActivity : Activity() {
         val profile = group.profileFor(accountId)
         val color = profile?.colorHex
             ?: store.account(accountId)?.colorHex ?: "#2563eb"
-        return ui.avatarPhoto(name, color,
-            profile?.let { store.avatarFile(it) }, sizeDp)
+        val own = profile?.let { store.avatarFile(it) }?.takeIf { it.exists() }
+        return ui.avatarPhoto(name, color, own ?: store.accountPhoto(accountId), sizeDp)
     }
 
     private fun teamsScreen(): View {
@@ -4090,7 +4090,8 @@ class MainActivity : Activity() {
                 photoSlot.removeAllViews()
                 photoSlot.addView(ui.avatarPhoto(
                     nameField.text.toString().ifEmpty { account.name },
-                    form.color, store.avatarFile(profile), 44))
+                    form.color, store.avatarFile(profile)?.takeIf { it.exists() }
+                        ?: store.accountPhoto(account.id), 44))
             }
             drawPhoto()
             photoRow.addView(photoSlot, ui.lp(ui.wrap, end = 12))
