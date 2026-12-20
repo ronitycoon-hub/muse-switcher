@@ -710,7 +710,7 @@ class MainActivity : Activity() {
         val col = ui.column()
         // iOS navigation title + "+" toolbar button.
         val titleRow = ui.row()
-        titleRow.addView(ui.title("Tim Don Cobra", 27f), ui.lp(0, weight = 1f))
+        titleRow.addView(ui.title(L("Tim Don Cobra", "Tim Don Cobra", "Tim Don Cobra"), 27f), ui.lp(0, weight = 1f))
         titleRow.addView(ui.button("+", primary = true) { show(Screen.AddAccount) }, ui.lp(ui.wrap))
         col.addView(titleRow)
         col.addView(ui.spacer(16))
@@ -1788,7 +1788,7 @@ class MainActivity : Activity() {
             .filter { n -> store.accounts.none { it.name.equals(n, true) } }
         if (freeNames.isNotEmpty()) {
             col.addView(ui.spacer(8))
-            col.addView(ui.mutedLabel("Tap nama anggota Tim Don Cobra:", 12f))
+            col.addView(ui.mutedLabel(L("Tap a Tim Don Cobra member name:", "Tap nama anggota Tim Don Cobra:", "点选 Tim Don Cobra 成员名称："), 12f))
             val chipRow = ui.row()
             freeNames.forEach { n ->
                 chipRow.addView(ui.chip(n, false) { nameInput.setText(n); nameInput.setSelection(n.length) },
