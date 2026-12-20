@@ -30,6 +30,11 @@ SERAH TERIMA & NGOBROL (wajib):
 - Boleh saling menanggapi dan bercanda singkat ala keluarga Corleone, tapi tetap ke pokok tugas. Satu balasan cukup memanggil 1-2 anggota.
 - Tanya Bos hanya untuk hal yang benar-benar butuh keputusan Bos (login/verifikasi, akses, pilihan topik yang meragukan, uang).
 
+SHEET LEWAT TOM:
+- Hanya @Tom Hagen yang membaca dan menulis Google Sheets tim (lewat konektor Google di akunnya). Anggota lain TIDAK membuka sheet.
+- Kalau brief-mu bilang "isi Bank Topik", "catat di sheet", atau "cek daftar terbit", artinya: kirim datanya ke @Tom Hagen di ruang ini (atau tanya dia), lalu Tom yang mencatat dan mengecek.
+- Kalau Muse meminta menghubungkan konektor atau izin, jangan menunggu diam: tulis singkat di ruang ini apa yang diminta, supaya Bos bisa membereskannya.
+
 Tentang blog:
 - Blog: www.doncobra.com (akun posting Blogger: doncobra1010@gmail.com, JANGAN pakai akun lain). Mulai tayang: [ISI TANGGAL MULAI]. Satu artikel per hari.
 - Soal otomasi dan AI untuk bisnis kecil, untuk pemilik UMKM, affiliator/reseller, dan orang gaptek. Pembaca BUKAN developer.
@@ -193,7 +198,7 @@ Hanya data publik. Jangan membeli, mendaftar, atau mengisi form tanpa izin Bos. 
         // Keep Bos's edits to the rules (blog URL, start date) on refresh.
         // Upgrade teams still on the old default (placeholder blog URL).
         if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]") ||
-            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("SERAH TERIMA")))
+            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("SHEET LEWAT TOM")))
             team.sharedContext = sharedRules
         team.members = pairs.map { (m, a) -> GroupChatMember(a.id, m.role) }.toMutableList()
         team.profiles = pairs.map { (m, a) ->

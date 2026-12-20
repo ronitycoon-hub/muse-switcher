@@ -710,7 +710,11 @@ class MainActivity : Activity() {
         val col = ui.column()
         // iOS navigation title + "+" toolbar button.
         val titleRow = ui.row()
-        titleRow.addView(ui.title(L("Tim Don Cobra", "Tim Don Cobra", "Tim Don Cobra"), 27f), ui.lp(0, weight = 1f))
+        val titleCol = ui.column()
+        titleCol.addView(ui.title(L("Tim Don Cobra", "Tim Don Cobra", "Tim Don Cobra"), 27f).apply {
+            paint.isFakeBoldText = true })
+        titleCol.addView(ui.mutedLabel(L("RW Management internal asset", "Aset internal RW Management", "RW Management 内部资产"), 13f))
+        titleRow.addView(titleCol, ui.lp(0, weight = 1f))
         titleRow.addView(ui.button("+", primary = true) { show(Screen.AddAccount) }, ui.lp(ui.wrap))
         col.addView(titleRow)
         col.addView(ui.spacer(16))

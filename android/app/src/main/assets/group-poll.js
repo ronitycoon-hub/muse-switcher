@@ -703,7 +703,7 @@
     const timedOut = stillUnsent
       ? (elapsedMs >= 20000)
       : isAsyncAgent
-        ? (elapsedMs >= 95000)
+        ? (elapsedMs >= 240000)
         : (!isGenerating && elapsedMs >= 65000);
     if (timedOut) {
       cleanupJob();

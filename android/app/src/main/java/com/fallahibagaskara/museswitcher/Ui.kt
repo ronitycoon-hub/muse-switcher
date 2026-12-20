@@ -58,9 +58,8 @@ class Ui(val activity: Activity) {
     val indigo = accent
 
     /** Handwriting font of the blog (Architects Daughter, SIL OFL). */
-    val hand: Typeface = try {
-        Typeface.createFromAsset(activity.assets, "fonts/ArchitectsDaughter-Regular.ttf")
-    } catch (e: Exception) { Typeface.DEFAULT_BOLD }
+    // Plain system font: the handwriting font was hard to read in the app.
+    val hand: Typeface = Typeface.DEFAULT
 
     /** Fill + 2.5dp black outline + hard black offset shadow (blog .card / .btn). */
     fun brut(fill: Int, radiusDp: Int = 16, shadowDp: Int = 4): Drawable = object : Drawable() {
@@ -157,7 +156,7 @@ class Ui(val activity: Activity) {
     }
 
     /** Handwriting reads smaller than system text, so every label is scaled up a bit. */
-    val textScale = 1.15f
+    val textScale = 1.05f
 
     fun label(s: String, size: Float = 15f, color: Int = text, bold: Boolean = false): TextView =
         TextView(activity).apply {

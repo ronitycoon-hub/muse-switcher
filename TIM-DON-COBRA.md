@@ -32,3 +32,9 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 
 ## v2.5.1
 - Perbaikan: status pesan (Menunggu balasan, dll.) pindah ke baris sendiri di bawah nama, tidak lagi turun per huruf.
+
+## v2.6.0
+- Font kembali ke font sistem (lebih mudah dibaca); gaya kotak, warna, dan ikon blog tetap.
+- Di bawah judul dasbor: "Aset internal RW Management".
+- Waktu tunggu jawaban Muse 95 detik -> 4 menit.
+- Aturan tim: hanya Tom Hagen yang membuka/mengisi Google Sheets (konektor di akunnya); anggota lain setor lewat chat. Kalau Muse minta konektor/izin, anggota melapor di ruang.
