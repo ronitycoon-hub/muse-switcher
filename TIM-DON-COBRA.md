@@ -38,3 +38,6 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 - Di bawah judul dasbor: "Aset internal RW Management".
 - Waktu tunggu jawaban Muse 95 detik -> 4 menit.
 - Aturan tim: hanya Tom Hagen yang membuka/mengisi Google Sheets (konektor di akunnya); anggota lain setor lewat chat. Kalau Muse minta konektor/izin, anggota melapor di ruang.
+
+## v2.6.1
+- Perbaikan: foto profil anggota di chat tetap bulat kecil (36dp), tidak lagi membesar sampai mendorong teks jadi satu kata per baris.

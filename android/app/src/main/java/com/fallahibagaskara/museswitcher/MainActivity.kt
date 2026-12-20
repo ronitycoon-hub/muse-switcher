@@ -3462,7 +3462,7 @@ class MainActivity : Activity() {
             val name = teamMembers(group).firstOrNull { it.first == accountId }
                 ?.second ?: label
             row.addView(memberAvatar(group, accountId, name, 28),
-                ui.lp(ui.wrap, end = 10))
+                ui.lp(ui.dp(28), ui.dp(28), end = 10))
             row.addView(ui.label(label, 14f, memberColor(group, accountId), true),
                 ui.lp(0, weight = 1f))
         } else {
@@ -3659,7 +3659,7 @@ class MainActivity : Activity() {
         row.gravity = Gravity.TOP
         if (!isUser) {
             row.addView(memberAvatar(group, m.accountId, m.senderName, 36),
-                ui.lp(ui.wrap, end = 10))
+                ui.lp(ui.dp(36), ui.dp(36), end = 10))
         }
         val bubbleCol = ui.column()
         // Head: name bold in the member color, role, orchestrator badge.
@@ -4283,7 +4283,7 @@ class MainActivity : Activity() {
         }
         if (task.ownerId != null && ownerName != null) {
             ownerRow.addView(memberAvatar(group, task.ownerId, ownerName, 28),
-                ui.lp(ui.wrap, end = 8))
+                ui.lp(ui.dp(28), ui.dp(28), end = 8))
             ownerRow.addView(ui.label(ownerName, 13f,
                 memberColor(group, task.ownerId), true), ui.lp(0, weight = 1f))
         } else {
