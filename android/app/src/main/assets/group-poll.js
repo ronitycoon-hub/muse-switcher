@@ -661,10 +661,10 @@
         (job.lastText.length < 24 && !/[。！？.!?]$/.test(job.lastText))
         || /(?:[:：\-—*•]|^(?:#{1,6}\s+|\d+[.、]\s*)[^\n。！？.!?]{1,28})$/.test(lastLine);
       const neededStableMs = isAsyncAgent
-        ? (looksIncomplete ? 9000 : (job.lastText.length < 40 ? 6000 : 4500))
+        ? (looksIncomplete ? 5500 : (job.lastText.length < 40 ? 3500 : 2500))
         : (looksIncomplete ? 3600 : (job.lastText.length < 24 ? 1800 : 1400));
-      const quietFallbackMs = Math.max(neededStableMs + 1500, isAsyncAgent ? 7500 : 4200);
-      const noDomFallbackMs = Math.max(neededStableMs + 2000, isAsyncAgent ? 9000 : 4800);
+      const quietFallbackMs = Math.max(neededStableMs + 1200, isAsyncAgent ? 4500 : 3500);
+      const noDomFallbackMs = Math.max(neededStableMs + 1500, isAsyncAgent ? 5500 : 4000);
       const hardStableCapMs = isAsyncAgent ? 30000 : 22000;
       if (
         (!effectiveGenerating && stableMs >= neededStableMs)

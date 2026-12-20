@@ -41,3 +41,8 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 
 ## v2.6.1
 - Perbaikan: foto profil anggota di chat tetap bulat kecil (36dp), tidak lagi membesar sampai mendorong teks jadi satu kata per baris.
+
+## v2.7.0 (lebih cepat)
+- Halaman Muse tiap anggota tetap hangat setelah gilirannya (cache 6 halaman), tidak dibuang lalu dimuat ulang.
+- Jeda setelah Muse berhenti mengetik dipersingkat (2,5–5,5 detik, sebelumnya 4,5–9 detik).
+- Anggota yang jalan bersamaan 3 -> 4; jeda antar mulai 0,8 -> 0,4 detik.

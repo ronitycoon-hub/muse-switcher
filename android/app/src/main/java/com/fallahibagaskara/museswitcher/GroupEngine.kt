@@ -34,7 +34,7 @@ class GroupEngine(
     private val onUpdate: () -> Unit
 ) {
     companion object {
-        const val MAX_CONCURRENT = 3
+        const val MAX_CONCURRENT = 4
         private const val POLL_DEADLINE_MS = 300_000L
         private const val COOLDOWN_MS = 120_000L
         private const val STICKY_MAX_USED = 85
@@ -464,7 +464,7 @@ class GroupEngine(
     private suspend fun waitForStartSlot(id: String): Boolean {
         val now = System.currentTimeMillis()
         val startAt = maxOf(now, nextStartAllowed)
-        nextStartAllowed = startAt + 800
+        nextStartAllowed = startAt + 400
         if (startAt > now) delay(startAt - now)
         return alive(id)
     }
@@ -650,9 +650,8 @@ class GroupEngine(
                 view?.let { v ->
                     mountedWebViews.removeAll { it === v }
                     onMountChanged?.invoke()
-                    if (wasCold && queueRemains(groupId, messageId) &&
-                        webViews.existing(accountId) === v
-                    ) webViews.discard(accountId)
+                    // Keep the page warm for this member's next turn;
+                    // WebViewManager evicts the oldest past MAX_CACHED.
                 }
             }
             activeAccountIds.remove(accountId)
