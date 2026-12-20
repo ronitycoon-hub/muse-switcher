@@ -31,24 +31,71 @@ import android.widget.TextView
  * green/orange/red quota bars.
  */
 class Ui(val activity: Activity) {
-    val dark: Boolean =
-        (activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-            Configuration.UI_MODE_NIGHT_YES
+    // Tim Don Cobra: always the light "blog" look (www.doncobra.com) —
+    // cream grid wall, black ink outlines, hard offset shadows, marker colours.
+    val dark: Boolean = false
 
-    val bg = if (dark) Color.parseColor("#101218") else Color.parseColor("#F4F5F8")
-    val card = if (dark) Color.parseColor("#1B1E29") else Color.WHITE
-    val text = if (dark) Color.parseColor("#F2F3F7") else Color.parseColor("#16181F")
-    val muted = if (dark) Color.parseColor("#9AA0B4") else Color.parseColor("#6B7186")
-    val line = if (dark) Color.parseColor("#2A2E3E") else Color.parseColor("#E3E6EE")
-    val accent = Color.parseColor("#2462EA")
+    val bg = Color.parseColor("#F2FBFB")
+    val card = Color.WHITE
+    val text = Color.parseColor("#000000")
+    val muted = Color.parseColor("#4A4A55")
+    val line = Color.parseColor("#000000")
+    val ink = Color.parseColor("#000000")
+    val accent = Color.parseColor("#8B5CF6")
+    val teal = Color.parseColor("#0E9F94")
+    val coral = Color.parseColor("#FF8A7A")
+    val sun = Color.parseColor("#FFD23F")
+    val pink = Color.parseColor("#FFE2E2")
+    val yellow = Color.parseColor("#FFF1BF")
+    val lilac = Color.parseColor("#E6E1FF")
+    val mint = Color.parseColor("#D8F5EF")
     val danger = Color.parseColor("#DC2626")
     val warn = Color.parseColor("#F59E0B")
 
-    // iOS AppTheme.heroGradient: SwiftUI .indigo -> .blue, top-leading to
-    // bottom-trailing. Used for the dashboard summary card and icon tiles.
-    val heroStart = Color.parseColor("#5856D6")
-    val heroEnd = Color.parseColor("#007AFF")
-    val indigo = heroStart
+    // Hero = the blog ticker gradient: teal -> purple.
+    val heroStart = teal
+    val heroEnd = accent
+    val indigo = accent
+
+    /** Handwriting font of the blog (Architects Daughter, SIL OFL). */
+    val hand: Typeface = try {
+        Typeface.createFromAsset(activity.assets, "fonts/ArchitectsDaughter-Regular.ttf")
+    } catch (e: Exception) { Typeface.DEFAULT_BOLD }
+
+    /** Fill + 2.5dp black outline + hard black offset shadow (blog .card / .btn). */
+    fun brut(fill: Int, radiusDp: Int = 16, shadowDp: Int = 4): Drawable = object : Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            val sh = dp(shadowDp).toFloat(); val r = dp(radiusDp).toFloat()
+            val sw = dp(2).toFloat() + dp(1) / 2f
+            p.style = Paint.Style.FILL; p.color = ink
+            canvas.drawRoundRect(RectF(b.left + sh, b.top + sh, b.right.toFloat(), b.bottom.toFloat()), r, r, p)
+            val face = RectF(b.left + sw / 2, b.top + sw / 2, b.right - sh - sw / 2, b.bottom - sh - sw / 2)
+            p.color = fill
+            canvas.drawRoundRect(face, r, r, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = ink
+            canvas.drawRoundRect(face, r, r, p)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /** Page wall: cream with faint 32dp grid, like the blog background. */
+    fun wall(): Drawable = object : Drawable() {
+        private val p = Paint().apply { color = Color.argb(15, 17, 17, 17); strokeWidth = 1f }
+        override fun draw(canvas: Canvas) {
+            val b = bounds
+            canvas.drawColor(bg)
+            val step = dp(32).toFloat()
+            var x = b.left.toFloat(); while (x < b.right) { canvas.drawLine(x, b.top.toFloat(), x, b.bottom.toFloat(), p); x += step }
+            var y = b.top.toFloat(); while (y < b.bottom) { canvas.drawLine(b.left.toFloat(), y, b.right.toFloat(), y, p); y += step }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: ColorFilter?) {}
+        override fun getOpacity(): Int = PixelFormat.OPAQUE
+    }
 
     /** Quota color by how much is LEFT (iOS AppTheme.quotaColor): red <= 10, orange <= 30, else green. */
     fun quotaColor(remainingPercent: Int): Int = when {
@@ -78,7 +125,7 @@ class Ui(val activity: Activity) {
             shape = GradientDrawable.RECTANGLE
             setColor(fill)
             cornerRadius = dp(radiusDp).toFloat()
-            if (stroke != null) setStroke(dp(1), stroke)
+            if (stroke != null) setStroke(dp(2), stroke)
         }
 
     fun column(vararg children: View): LinearLayout = LinearLayout(activity).apply {
@@ -106,13 +153,14 @@ class Ui(val activity: Activity) {
 
     fun title(s: String, size: Float = 24f): TextView = TextView(activity).apply {
         text = s; textSize = size; setTextColor(this@Ui.text)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = hand
     }
 
     fun label(s: String, size: Float = 15f, color: Int = text, bold: Boolean = false): TextView =
         TextView(activity).apply {
             text = s; textSize = size; setTextColor(color)
-            if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = hand
+            if (bold) paint.isFakeBoldText = true
             setLineSpacing(0f, 1.15f)
         }
 
@@ -121,9 +169,8 @@ class Ui(val activity: Activity) {
     fun cardView(content: View, onClick: (() -> Unit)? = null): LinearLayout =
         LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = rounded(card, 20, line)
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            elevation = dp(1).toFloat()
+            background = brut(card, 16, 5)
+            setPadding(dp(16), dp(14), dp(16 + 5), dp(14 + 5))
             addView(content)
             if (onClick != null) { isClickable = true; setOnClickListener { onClick() } }
         }
@@ -131,20 +178,22 @@ class Ui(val activity: Activity) {
     fun button(s: String, primary: Boolean = false, dangerBtn: Boolean = false, onClick: () -> Unit): Button =
         Button(activity).apply {
             text = s; isAllCaps = false; textSize = 14f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = hand
+            stateListAnimator = null
             when {
-                primary -> { background = rounded(accent, 12); setTextColor(Color.WHITE) }
-                dangerBtn -> { background = rounded(card, 12, line); setTextColor(danger) }
-                else -> { background = rounded(card, 12, line); setTextColor(this@Ui.text) }
+                primary -> { background = brut(accent, 12, 4); setTextColor(Color.WHITE) }
+                dangerBtn -> { background = brut(pink, 12, 4); setTextColor(danger) }
+                else -> { background = brut(card, 12, 4); setTextColor(this@Ui.text) }
             }
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(14), dp(8), dp(14 + 4), dp(8 + 4))
             minHeight = dp(44); minimumHeight = dp(44)
             setOnClickListener { onClick() }
         }
 
     fun chip(s: String, selected: Boolean, onClick: () -> Unit): Button = Button(activity).apply {
-        text = s; isAllCaps = false; textSize = 13f
-        background = if (selected) rounded(accent, 20) else rounded(card, 20, line)
+        text = s; isAllCaps = false; textSize = 13f; typeface = hand
+        stateListAnimator = null
+        background = if (selected) brut(accent, 20, 3) else brut(card, 20, 3)
         setTextColor(if (selected) Color.WHITE else this@Ui.text)
         setPadding(dp(12), dp(4), dp(12), dp(4))
         minHeight = dp(44); minimumHeight = dp(44)
@@ -155,8 +204,9 @@ class Ui(val activity: Activity) {
         EditText(activity).apply {
             hint = hintText; setText(value)
             textSize = 15f; setTextColor(this@Ui.text); setHintTextColor(muted)
-            background = rounded(card, 12, line)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            typeface = hand
+            background = brut(card, 12, 3)
+            setPadding(dp(14), dp(12), dp(14 + 3), dp(12 + 3))
             if (multiline) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
                 gravity = Gravity.TOP or Gravity.START
@@ -175,17 +225,17 @@ class Ui(val activity: Activity) {
     /** Small capsule badge, like the iOS proxy badge on account cards. */
     fun badge(s: String, active: Boolean): TextView = TextView(activity).apply {
         text = s; textSize = 12f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        setTextColor(if (active) indigo else muted)
-        background = rounded(
-            if (active) Color.argb(31, 88, 86, 214) else line, 12)
+        typeface = hand
+        setTextColor(Color.BLACK)
+        background = rounded(if (active) mint else Color.WHITE, 12, ink)
         setPadding(dp(8), dp(3), dp(8), dp(3))
         maxLines = 1
         ellipsize = android.text.TextUtils.TruncateAt.END
     }
 
     fun check(s: String, checked: Boolean): CheckBox = CheckBox(activity).apply {
-        text = s; isChecked = checked; textSize = 15f; setTextColor(this@Ui.text)
+        text = s; isChecked = checked; textSize = 15f; setTextColor(this@Ui.text); typeface = hand
+        buttonTintList = android.content.res.ColorStateList.valueOf(accent)
         minHeight = dp(44)
     }
 
@@ -194,10 +244,11 @@ class Ui(val activity: Activity) {
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         textSize = sizeDp * 0.42f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = hand
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(try { Color.parseColor(colorHex) } catch (e: Exception) { accent })
+            setStroke(dp(2), ink)
         }
         layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
     }
@@ -230,7 +281,7 @@ class Ui(val activity: Activity) {
     }
 
     fun scroll(content: View): ScrollView = ScrollView(activity).apply {
-        setBackgroundColor(bg)
+        background = wall()
         isFillViewport = true
         addView(content)
     }
@@ -247,7 +298,7 @@ class Ui(val activity: Activity) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
             val r = height / 2f
-            paint.color = line
+            paint.color = Color.parseColor("#E6E6E6")
             canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), r, r, paint)
             val pct = remainingPercent.coerceIn(0, 100)
             if (pct == 0) return
@@ -255,7 +306,7 @@ class Ui(val activity: Activity) {
             val w = maxOf(height.toFloat(), width * pct / 100f)
             canvas.drawRoundRect(RectF(0f, 0f, w, height.toFloat()), r, r, paint)
         }
-    }.apply { layoutParams = LinearLayout.LayoutParams(match, dp(8)) }
+    }.apply { layoutParams = LinearLayout.LayoutParams(match, dp(10)) }
 
     /**
      * The iOS hero gradient (indigo -> blue, diagonal) with the two
@@ -268,21 +319,18 @@ class Ui(val activity: Activity) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun draw(canvas: Canvas) {
             val b = bounds
-            paint.shader = LinearGradient(
-                b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
-                heroStart, heroEnd, Shader.TileMode.CLAMP
-            )
-            val r = dp(20).toFloat()
-            canvas.drawRoundRect(
-                RectF(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat()), r, r, paint
-            )
+            val sh = dp(6).toFloat(); val r = dp(18).toFloat(); val sw = dp(3).toFloat()
+            paint.style = Paint.Style.FILL; paint.shader = null; paint.color = ink
+            canvas.drawRoundRect(RectF(b.left + sh, b.top + sh, b.right.toFloat(), b.bottom.toFloat()), r, r, paint)
+            val face = RectF(b.left + sw / 2, b.top + sw / 2, b.right - sh - sw / 2, b.bottom - sh - sw / 2)
+            paint.shader = LinearGradient(face.left, face.top, face.right, face.bottom, heroStart, heroEnd, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(face, r, r, paint)
             paint.shader = null
-            // iOS: 170dp circle, white 12%, centred just off the top-right corner.
-            paint.color = Color.argb(31, 255, 255, 255)
-            canvas.drawCircle(b.right - dp(30).toFloat(), b.top + dp(10).toFloat(), dp(85).toFloat(), paint)
-            // iOS: 110dp circle, white 8%, centred on the bottom-right edge.
-            paint.color = Color.argb(20, 255, 255, 255)
-            canvas.drawCircle(b.right - dp(25).toFloat(), b.bottom.toFloat(), dp(55).toFloat(), paint)
+            paint.color = Color.argb(40, 255, 210, 63)
+            canvas.drawCircle(face.right - dp(30), face.top + dp(10), dp(70).toFloat(), paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = sw; paint.color = ink
+            canvas.drawRoundRect(face, r, r, paint)
+            paint.style = Paint.Style.FILL
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(colorFilter: ColorFilter?) {}
@@ -294,21 +342,17 @@ class Ui(val activity: Activity) {
         TextView(activity).apply {
             text = s; textSize = size
             setTextColor(Color.argb(alpha, 255, 255, 255))
-            if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = hand
             setLineSpacing(0f, 1.15f)
         }
 
     /** White capsule button with indigo text — the "Open" pill on the iOS summary card. */
     fun whitePillButton(s: String, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = s; textSize = 15f; gravity = Gravity.CENTER
-        setTextColor(indigo)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            setColor(Color.WHITE)
-            cornerRadius = dp(20).toFloat()
-        }
-        setPadding(dp(14), dp(7), dp(14), dp(7))
+        setTextColor(Color.BLACK)
+        typeface = hand
+        background = brut(sun, 20, 3)
+        setPadding(dp(14), dp(7), dp(14 + 3), dp(7 + 3))
         isClickable = true; setOnClickListener { onClick() }
     }
 
@@ -316,7 +360,7 @@ class Ui(val activity: Activity) {
     fun ghostPillButton(s: String, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = s; textSize = 12f; gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = hand
         background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             setColor(Color.argb(51, 255, 255, 255))
@@ -330,7 +374,7 @@ class Ui(val activity: Activity) {
     fun ghostCircle(glyph: String, sizeDp: Int = 36, glyphSize: Float = 16f): TextView = TextView(activity).apply {
         text = glyph; gravity = Gravity.CENTER
         setTextColor(Color.WHITE); textSize = glyphSize
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = hand
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.argb(51, 255, 255, 255))
@@ -348,6 +392,7 @@ class Ui(val activity: Activity) {
                 colors = intArrayOf(heroStart, heroEnd)
                 orientation = GradientDrawable.Orientation.TL_BR
                 cornerRadius = dp(radiusDp).toFloat()
+                setStroke(dp(2), ink)
             }
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
         }
@@ -361,6 +406,7 @@ class Ui(val activity: Activity) {
                 shape = GradientDrawable.RECTANGLE
                 setColor(try { Color.parseColor(colorHex) } catch (e: Exception) { accent })
                 cornerRadius = dp(radiusDp).toFloat()
+                setStroke(dp(2), ink)
             }
             layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
         }
@@ -368,11 +414,12 @@ class Ui(val activity: Activity) {
     /** Small grey capsule with the count in it, like the "Accounts (N)" badge on iOS. */
     fun countPill(s: String): TextView = TextView(activity).apply {
         text = s; textSize = 12f; gravity = Gravity.CENTER
-        setTextColor(muted)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        setTextColor(Color.BLACK)
+        typeface = hand
         background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            setColor(line)
+            setColor(yellow)
+            setStroke(dp(2), ink)
             cornerRadius = dp(12).toFloat()
         }
         setPadding(dp(8), dp(3), dp(8), dp(3))
@@ -382,7 +429,7 @@ class Ui(val activity: Activity) {
     fun textButton(s: String, onClick: () -> Unit): TextView = TextView(activity).apply {
         text = s; textSize = 15f
         setTextColor(accent)
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = hand
         setPadding(dp(8), dp(10), dp(8), dp(10))
         minHeight = dp(44); gravity = Gravity.CENTER_VERTICAL
         isClickable = true; setOnClickListener { onClick() }
@@ -400,8 +447,7 @@ class Ui(val activity: Activity) {
     fun heroCard(content: View): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         background = heroDrawable()
-        setPadding(dp(20), dp(20), dp(20), dp(20))
-        elevation = dp(1).toFloat()
+        setPadding(dp(20), dp(20), dp(20 + 6), dp(20 + 6))
         addView(content)
     }
 }

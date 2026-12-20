@@ -2,10 +2,16 @@
 
 Fork dari wisnurafi/muse-switcher (MIT, kredit penuh ke pembuat asli dan repo sumbernya). Tambahan di fork ini (Android):
 
-- Tombol **⚡ Tim Blog Don Cobra (1 tap)** di menu Tim: membuat tim 8 anggota (Tom Hagen, Clemenza, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Paulie) lengkap dengan peran, brief pribadi tiap anggota, dan Tom Hagen sebagai orkestrator.
+- Tombol **⚡ Tim Blog Don Cobra (1 tap)** di menu Tim: membuat tim 9 anggota (Tom Hagen, Clemenza, Tessio, Sonny, Luca Brasi, Rocco, Al Neri, Fredo, Paulie) lengkap dengan peran, brief pribadi tiap anggota, dan Tom Hagen sebagai orkestrator.
 - Akun dicocokkan dari nama akun (namai akun Muse sesuai nama anggota). Kalau tidak cocok, diisi berurutan.
 - **Aturan tim** (bisa diedit di Kelola tim) dikirim ke semua anggota di tiap giliran. Brief pribadi hanya dikirim ke anggota itu sendiri.
 - Nama aplikasi "Tim Don Cobra", package `com.ronitycoon.doncobra` (bisa dipasang berdampingan dengan Muse Switcher asli).
 - Update otomatis dari rilis repo ini. Rilis dibuat otomatis oleh workflow `doncobra-android.yml` tiap ada perubahan di `android/`.
 
 Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) → Tim → ⚡ Tim Blog Don Cobra → Kelola tim → isi URL blog dan tanggal mulai di Aturan tim.
+
+## v2.2.0
+- Tampilan mengikuti blog www.doncobra.com: latar krem bergaris kotak, bingkai hitam dengan bayangan tegas, warna ungu/teal/koral/kuning, font Architects Daughter (SIL OFL, lisensi di `android/app/src/main/assets/fonts/`).
+- Anggota baru Fredo (pencari Threads); Clemenza menulis ulang bahan dengan gaya Don Cobra.
+- Aturan tim: blog www.doncobra.com, artikel wajib ada praktik + tautan resmi alat, FAQ dan Baca Juga. Tim lama berisi placeholder diperbarui saat tombol ⚡ ditekan lagi.
+- Tambah akun: tombol nama anggota sekali tap.

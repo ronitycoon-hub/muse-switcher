@@ -655,7 +655,7 @@ class MainActivity : Activity() {
         if (snap == null) {
             // iOS quotaSection, unchecked: tinted box, "Open to check quota · last opened …".
             val box = ui.row()
-            box.background = ui.rounded(ui.line, 12)
+            box.background = ui.rounded(ui.yellow, 12, ui.ink)
             box.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10))
             box.addView(ui.mutedLabel("◉", 15f))
             val text = if (webViews.quota.isRefreshing(acc.id)) L("Checking quota…", "Memeriksa kuota…", "正在检查额度…")
@@ -710,7 +710,7 @@ class MainActivity : Activity() {
         val col = ui.column()
         // iOS navigation title + "+" toolbar button.
         val titleRow = ui.row()
-        titleRow.addView(ui.title("Muse Switcher", 27f), ui.lp(0, weight = 1f))
+        titleRow.addView(ui.title("Tim Don Cobra", 27f), ui.lp(0, weight = 1f))
         titleRow.addView(ui.button("+", primary = true) { show(Screen.AddAccount) }, ui.lp(ui.wrap))
         col.addView(titleRow)
         col.addView(ui.spacer(16))
@@ -1781,7 +1781,25 @@ class MainActivity : Activity() {
         val col = ui.column()
         col.addView(header(L("Add account", "Tambah akun", "添加账号")) { show(Screen.Dashboard) })
         col.addView(ui.spacer(16))
-        col.addView(nameInput); col.addView(ui.spacer(10)); col.addView(emailInput)
+        col.addView(nameInput)
+        // Tim Don Cobra: one-tap member names, so the team preset matches
+        // each account to its role without typing.
+        val freeNames = DonCobraPreset.members.map { it.name }
+            .filter { n -> store.accounts.none { it.name.equals(n, true) } }
+        if (freeNames.isNotEmpty()) {
+            col.addView(ui.spacer(8))
+            col.addView(ui.mutedLabel("Tap nama anggota Tim Don Cobra:", 12f))
+            val chipRow = ui.row()
+            freeNames.forEach { n ->
+                chipRow.addView(ui.chip(n, false) { nameInput.setText(n); nameInput.setSelection(n.length) },
+                    ui.lp(ui.wrap, end = 8))
+            }
+            col.addView(android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(chipRow)
+            }, ui.lp(top = 6))
+        }
+        col.addView(ui.spacer(10)); col.addView(emailInput)
         col.addView(ui.spacer(10)); col.addView(proxyInput)
         col.addView(ui.spacer(6))
         col.addView(ui.mutedLabel(L(

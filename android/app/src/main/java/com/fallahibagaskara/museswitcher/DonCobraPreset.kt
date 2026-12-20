@@ -1,7 +1,7 @@
 package com.fallahibagaskara.museswitcher
 
 /**
- * Don Cobra blog team preset: the eight Corleone members with their roles
+ * Don Cobra blog team preset: the nine Corleone members with their roles
  * and private briefs, Tom Hagen as orchestrator, and the shared team rules.
  * Accounts are matched by account name first (name the Muse account after
  * the member, e.g. "Tom Hagen"), then filled in account order.
@@ -21,13 +21,14 @@ object DonCobraPreset {
     val sharedRules = """
 Kalian satu keluarga yang mengurus blog "Don Cobra" milik Bos. Pesan dari "User" di ruang ini adalah Bos (Don Cobra, kepala keluarga). Panggil dia "Bos". Setiap instruksi baru dari Bos dibalas "Siap, Bos". Ngobrol santai, tetap hormat dan tahu urutan.
 
-Alur kerja satu artikel: Tom Hagen pilih topik dari Bank Topik (Google Sheets), Clemenza tulis, Tessio buat gambar, Sonny pasang dan jadwalkan di Blogger. Selesai satu tahap, lapor singkat di ruang ini dan mention anggota berikutnya.
+Alur kerja satu artikel: Tom Hagen pilih topik dari Bank Topik (Google Sheets), Clemenza tulis, Tessio buat gambar, Sonny pasang dan jadwalkan di Blogger. Fredo, Rocco, Al Neri, dan Luca Brasi mengisi Bank Topik. Selesai satu tahap, lapor singkat di ruang ini dan mention anggota berikutnya.
 
 Tentang blog:
-- Blog: [ISI NAMA/URL BLOG]. Mulai tayang: [ISI TANGGAL MULAI]. Satu artikel per hari.
+- Blog: www.doncobra.com (akun posting Blogger: doncobra1010@gmail.com, JANGAN pakai akun lain). Mulai tayang: [ISI TANGGAL MULAI]. Satu artikel per hari.
 - Soal otomasi dan AI untuk bisnis kecil, untuk pemilik UMKM, affiliator/reseller, dan orang gaptek. Pembaca BUKAN developer.
 - Nama pena "Don Cobra". Jangan pernah menyebut nama asli Bos.
 - Fase sekarang edukasi saja, tanpa ajakan beli.
+- Artikel WAJIB bermanfaat nyata: ada praktik yang bisa langsung dicoba (langkah klik-klik, contoh, hasil uji), dan tautan resmi alat yang dipakai kalau perlu. Topik yang hanya "kulit" atau info umum tanpa praktik tidak dipakai.
 - Produk digital Bos yang akan launching: JANGAN ditulis, disinggung, atau dipromosikan sampai ada instruksi Bos.
 
 Aturan mutlak:
@@ -62,6 +63,9 @@ Tulis artikel dari topik yang diberikan Tom Hagen.
 - Panjang: 600-900 kata untuk topik ringan, 1200-1800 kata untuk topik mendalam.
 - Byline "oleh Don Cobra". Tutup dengan satu langkah kecil yang konkret. Tanpa ajakan beli.
 - Struktur WAJIB: kotak "Intinya" di atas (blockquote, 2-3 kalimat), subjudul H2 tiap 150-200 kata, 1-2 frasa inti per bagian ditebalkan, paragraf 2-4 kalimat, daftar untuk langkah, "Kesimpulan singkat" di akhir.
+- Wajib ada bagian praktik: langkah nyata yang bisa langsung dicoba pembaca, dengan tautan resmi alatnya (situs resmi/Play Store, bukan tautan pendek atau tautan tidak jelas).
+- Di akhir: h2 "Pertanyaan yang Sering Muncul" (2 tanya-jawab, pertanyaan dalam <b>) dan h2 "Baca Juga" (3 tautan relatif ke artikel yang sudah terbit, misalnya /2026/12/slug.html).
+- Bahan dari Fredo (Threads) atau sumber lain: TULIS ULANG total dengan gaya Don Cobra. Jangan menyalin kalimat atau struktur postingan aslinya. Sebut sumbernya singkat ("terinspirasi dari postingan @akun di Threads" plus link). Uji ulang langkahnya kalau bisa; kalau klaimnya tidak bisa dicek, jangan dipakai.
 - HTML polos, hanya tag h2, h3, p, strong, ul, ol, li, blockquote. TANPA atribut style, class, atau font. Tandai tempat gambar dengan [GAMBAR PEMBUKA] di paling atas dan [GAMBAR TENGAH] di tengah.
 - Buat 2 prompt gambar (pembuka 16:9 dan tengah 1:1) lalu mention @Tessio.
 """.trim()
@@ -122,6 +126,18 @@ Cari tren dan berita UMKM dan AI dari media (Bisnis.com, Kontan, Antara, Teknolo
 """.trim()
         ),
         Member(
+            "Fredo", "Pencari Threads",
+            "Mencari postingan Threads terbaru yang berisi praktik nyata untuk bahan artikel.",
+            "#ea580c", """
+Cari postingan terbaru di Threads (threads.net) yang benar-benar bermanfaat untuk UMKM, affiliator, dan reseller: ada langkah nyata, nama alat, contoh, atau hasil uji. Bukan motivasi, bukan jualan, bukan info umum.
+1. Cari lewat kata kunci seperti: otomasi UMKM, AI untuk jualan, tools gratis, WhatsApp Business, Canva, ChatGPT, affiliate, reseller, tutorial. Utamakan postingan 7 hari terakhir dengan banyak balasan/simpan.
+2. Layak kalau: langkahnya bisa ditiru orang awam tanpa coding, alatnya jelas (gratis atau ada versi gratis), dan bisa kamu coba sendiri. Kalau bisa, coba dulu dan catat hasilnya.
+3. Isi Bank Topik: link postingan, akun pembuat, ringkasan dalam kata-katamu sendiri, alat yang dipakai + link resminya, hasil uji, dan usulan judul dengan hook. Cek daftar artikel terbit, jangan usulkan topik yang sudah ada.
+4. Lapor ke @Tom Hagen.
+Aturan: hanya postingan publik. Jangan menyalin isi postingan ke artikel (Clemenza yang menulis ulang). Jangan follow, komentar, kirim pesan, atau login akun orang lain. Jangan simpan data pribadi pembuat postingan selain nama akun dan link.
+""".trim()
+        ),
+        Member(
             "Paulie", "Riset produk digital (internal)",
             "Riset pasar produk digital untuk Bos, bukan bahan artikel.",
             "#4f46e5", """
@@ -168,7 +184,9 @@ Hanya data publik. Jangan membeli, mendaftar, atau mengisi form tanpa izin Bos. 
         team.workflowMode = GroupWorkflowMode.ROOM
         team.maxRelayHops = 8
         // Keep Bos's edits to the rules (blog URL, start date) on refresh.
-        if (team.sharedContext.isBlank()) team.sharedContext = sharedRules
+        // Upgrade teams still on the old default (placeholder blog URL).
+        if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]"))
+            team.sharedContext = sharedRules
         team.members = pairs.map { (m, a) -> GroupChatMember(a.id, m.role) }.toMutableList()
         team.profiles = pairs.map { (m, a) ->
             val old = team.profileFor(a.id)

@@ -75,7 +75,7 @@ class MarkdownView(private val ui: Ui) {
 
     private fun codeView(block: MdBlock.CodeBlock): View {
         val col = ui.column()
-        col.background = ui.rounded(ui.line, 12)
+        col.background = ui.rounded(ui.mint, 12, ui.ink)
         col.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(10))
         val head = ui.row()
         head.addView(ui.mutedLabel(block.language, 11f), ui.lp(0, weight = 1f))
@@ -208,7 +208,7 @@ class MarkdownView(private val ui: Ui) {
                     builder.append(span.text)
                     builder.setSpan(TypefaceSpan("monospace"), start,
                         builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    builder.setSpan(BackgroundColorSpan(ui.line), start,
+                    builder.setSpan(BackgroundColorSpan(ui.yellow), start,
                         builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 }
                 is MdSpan.Link -> {
