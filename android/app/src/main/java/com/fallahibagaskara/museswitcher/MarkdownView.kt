@@ -170,10 +170,12 @@ class MarkdownView(private val ui: Ui) {
         }
         return TextView(ui.activity).apply {
             text = builder
-            textSize = size
+            textSize = size * ui.textScale
             setTextColor(textColor)
-            if (bold) typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            setLineSpacing(0f, 1.2f)
+            // Same handwriting font as the rest of the app (and the blog).
+            typeface = ui.hand
+            if (bold) paint.isFakeBoldText = true
+            setLineSpacing(ui.dp(2).toFloat(), 1.2f)
             setTextIsSelectable(true)
             movementMethod = android.text.method.LinkMovementMethod.getInstance()
             highlightColor = Color.TRANSPARENT
