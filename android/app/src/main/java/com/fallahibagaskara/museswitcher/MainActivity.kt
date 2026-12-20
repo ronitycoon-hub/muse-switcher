@@ -3664,7 +3664,9 @@ class MainActivity : Activity() {
         head.addView(ui.label(displayName, 14f, color, true))
         val profile = group.profileFor(m.accountId)
         if (!isUser && !profile?.role.isNullOrBlank()) {
-            head.addView(ui.badge(profile!!.role, false), ui.lp(ui.wrap, start = 8))
+            head.addView(ui.badge(profile!!.role, false).apply {
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, ui.lp(ui.wrap, start = 8))
         }
         if (!isUser && group.orchestratorId == m.accountId) {
             head.addView(ui.badge(
@@ -3678,17 +3680,21 @@ class MainActivity : Activity() {
             .format(Date(m.date))
         head.addView(ui.mutedLabel(
             "  $time" + if (m.editedAt != null)
-                " · " + L("edited", "diedit", "已编辑") else "", 11f))
+                " · " + L("edited", "diedit", "已编辑") else "", 11f).apply { maxLines = 1 })
+        var statusLine: TextView? = null
         if (!isUser && m.status != GroupChatStatus.DONE) {
             val statusColor = when (m.status) {
                 GroupChatStatus.FAILED, GroupChatStatus.NEEDS_LOGIN,
                 GroupChatStatus.TIMED_OUT -> ui.danger
                 else -> ui.accent
             }
-            head.addView(ui.label("  " + statusLabel(m.status), 11f,
-                statusColor, true))
+            // Own line under the name: in the head row it was squeezed to
+            // one letter per line when name + role + time filled the width.
+            statusLine = ui.label(statusLabel(m.status), 11f, statusColor, true).apply {
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         }
         bubbleCol.addView(head)
+        statusLine?.let { bubbleCol.addView(it) }
         bubbleCol.addView(ui.spacer(4))
 
         // Telegram-like bubbles in blog colours: mine = mint on the right,

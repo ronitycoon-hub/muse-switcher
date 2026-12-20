@@ -29,3 +29,6 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 ## v2.5.0
 - Jawaban anggota memakai font yang sama dengan aplikasi (Architects Daughter).
 - Aturan tim: anggota saling serah terima dan menanggapi dengan @Nama (Tom Hagen -> Clemenza -> Tessio -> Sonny -> Tom Hagen), tanya Bos hanya untuk keputusan penting. Tim yang memakai aturan bawaan diperbarui saat tombol ⚡ ditekan lagi.
+
+## v2.5.1
+- Perbaikan: status pesan (Menunggu balasan, dll.) pindah ke baris sendiri di bawah nama, tidak lagi turun per huruf.
