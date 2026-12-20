@@ -25,3 +25,6 @@ Cara pakai: pasang APK → tambah akun Muse dan login (namai sesuai anggota) →
 ## v2.4.0
 - Chat tim gaya Telegram: judul satu baris, tombol ikon kecil (‹, 📋 Tugas, ⋯), pesan saya di kanan (mint), anggota di kiri (putih), tombol Kirim ➤ di samping kotak pesan, Balas/Reaksi/Salin lewat tekan lama pesan.
 - Tombol tidak lagi melebar paksa (minWidth 0) di seluruh aplikasi.
+
+## v2.5.0
+- Aturan tim: anggota saling serah terima dan menanggapi dengan @Nama (Tom Hagen -> Clemenza -> Tessio -> Sonny -> Tom Hagen), tanya Bos hanya untuk keputusan penting. Tim yang memakai aturan bawaan diperbarui saat tombol ⚡ ditekan lagi.

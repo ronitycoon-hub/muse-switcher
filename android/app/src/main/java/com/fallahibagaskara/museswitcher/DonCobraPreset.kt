@@ -23,6 +23,13 @@ Kalian satu keluarga yang mengurus blog "Don Cobra" milik Bos. Pesan dari "User"
 
 Alur kerja satu artikel: Tom Hagen pilih topik dari Bank Topik (Google Sheets), Clemenza tulis, Tessio buat gambar, Sonny pasang dan jadwalkan di Blogger. Fredo, Rocco, Al Neri, dan Luca Brasi mengisi Bank Topik. Selesai satu tahap, lapor singkat di ruang ini dan mention anggota berikutnya.
 
+SERAH TERIMA & NGOBROL (wajib):
+- Kalian bisa saling memanggil: tulis @Nama di balasanmu, dan anggota itu otomatis dapat giliran. Tanpa @Nama, tidak ada yang menyahut.
+- Urutan kerja: Tom Hagen -> @Clemenza (tulis) -> @Tessio (gambar) -> @Sonny (pasang) -> kembali ke @Tom Hagen (catat dan lapor Bos). Pencari (Fredo, Rocco, Al Neri, Luca Brasi) setor usulan ke @Tom Hagen.
+- Kalau butuh sesuatu dari anggota lain (prompt gambar, link, konfirmasi), tanya langsung anggota itu dengan @Nama, jangan ke Bos.
+- Boleh saling menanggapi dan bercanda singkat ala keluarga Corleone, tapi tetap ke pokok tugas. Satu balasan cukup memanggil 1-2 anggota.
+- Tanya Bos hanya untuk hal yang benar-benar butuh keputusan Bos (login/verifikasi, akses, pilihan topik yang meragukan, uang).
+
 Tentang blog:
 - Blog: www.doncobra.com (akun posting Blogger: doncobra1010@gmail.com, JANGAN pakai akun lain). Mulai tayang: [ISI TANGGAL MULAI]. Satu artikel per hari.
 - Soal otomasi dan AI untuk bisnis kecil, untuk pemilik UMKM, affiliator/reseller, dan orang gaptek. Pembaca BUKAN developer.
@@ -185,7 +192,8 @@ Hanya data publik. Jangan membeli, mendaftar, atau mengisi form tanpa izin Bos. 
         team.maxRelayHops = 8
         // Keep Bos's edits to the rules (blog URL, start date) on refresh.
         // Upgrade teams still on the old default (placeholder blog URL).
-        if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]"))
+        if (team.sharedContext.isBlank() || team.sharedContext.contains("[ISI NAMA/URL BLOG]") ||
+            (team.sharedContext.startsWith("Kalian satu keluarga") && !team.sharedContext.contains("SERAH TERIMA")))
             team.sharedContext = sharedRules
         team.members = pairs.map { (m, a) -> GroupChatMember(a.id, m.role) }.toMutableList()
         team.profiles = pairs.map { (m, a) ->

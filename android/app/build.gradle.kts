@@ -38,8 +38,8 @@ android {
         applicationId = "com.ronitycoon.doncobra"
         minSdk = 26
         targetSdk = 35
-        versionCode = 53
-        versionName = "2.4.0"
+        versionCode = 54
+        versionName = "2.5.0"
     }
 
     signingConfigs {
